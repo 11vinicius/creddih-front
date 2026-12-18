@@ -15,6 +15,9 @@
   import { useFormValidation } from '@/composables/useFormValidation'
   import { EyeCloseIcon, EyeIcon } from '@/icons/layout'
   import { validateSignIn, type SignInFormData } from './schema'
+  import { useRouter } from 'vue-router'  
+
+  const router = useRouter()
 
   const showPassword = ref(false)
 
@@ -24,7 +27,7 @@
   )
 
   const onSubmit = handleSubmit(async () => {
-    // handle submit action
+    await router.push('/')
   })  
 </script>
 
