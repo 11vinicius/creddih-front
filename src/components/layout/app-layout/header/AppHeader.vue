@@ -45,7 +45,16 @@ onBeforeUnmount(() => {
       <div
         class="flex w-full items-center justify-between gap-2 border-b border-gray-200 px-3 py-3 sm:gap-4 xl:justify-normal xl:border-b-0 xl:px-0 xl:py-4 dark:border-gray-800"
       >
-        
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Toggle Sidebar"
+          class="flex h-10 w-10 items-center justify-center rounded-lg border-gray-200 text-gray-500 hover:bg-gray-100 xl:h-11 xl:w-11 dark:border-gray-800 dark:text-gray-400 dark:hover:bg-gray-800"
+          @click="toggleSidebar"
+        >
+          <XIcon v-if="openMobile" class="size-5" />
+          <MenuTwoIcon v-else class="size-5" />
+        </Button>
       </div>
 
       <!-- Right side content -->
