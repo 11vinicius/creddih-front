@@ -9,7 +9,6 @@ import { useSidebar } from '@/composables/useSidebar'
 import { HorizontalDotsIcon, MenuTwoIcon, SearchIcon, XIcon } from '@/icons/layout'
 import NotificationDropdown from '../../header/notification-dropdown/NotificationDropdown.vue'
 import ThemeToggleButton from '../../header/theme-toggler/ThemeToggler.vue'
-import UserDropdown from '../../header/user-dropdown/UserDropdown.vue'
 import { cn } from '@/utils/cn'
 
 const inputRef = ref<InstanceType<typeof InputGroupInput> | null>(null)
@@ -69,7 +68,6 @@ onBeforeUnmount(() => {
         <div class="2xsm:gap-3 flex items-center gap-2">
           <ThemeToggleButton />
         </div>
-        <UserDropdown />
       </div>
     </div>
   </header>

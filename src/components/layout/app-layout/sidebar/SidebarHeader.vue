@@ -15,7 +15,7 @@ defineProps<AppSidebarHeaderProps>()
       <template v-if="showContent">
         <img
           class="dark:hidden"
-          src="/images/logo/logo.svg"
+          src="/images/logo/logo.png"
           alt="Logo"
           width="150"
           height="40"
@@ -23,7 +23,7 @@ defineProps<AppSidebarHeaderProps>()
         />
         <img
           class="hidden dark:block"
-          src="/images/logo/logo-dark.svg"
+          src="/images/logo/logo-white.png"
           alt="Logo"
           width="150"
           height="40"
@@ -32,7 +32,7 @@ defineProps<AppSidebarHeaderProps>()
       </template>
       <img
         v-else
-        src="/images/logo/logo-icon.svg"
+        src="/images/logo/logo-icon.png"
         alt="Logo"
         width="32"
         height="32"
