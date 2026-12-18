@@ -14,17 +14,17 @@ interface TooltipSeriesItem {
 const { isDarkMode } = useTheme()
 const monthLabels = {
   jan: 'Jan',
-  feb: 'Feb',
+  feb: 'Fev',
   mar: 'Mar',
-  apr: 'Apr',
-  may: 'May',
+  apr: 'Abr',
+  may: 'Mai',
   jun: 'Jun',
   jul: 'Jul',
-  aug: 'Aug',
-  sep: 'Sep',
-  oct: 'Oct',
+  aug: 'Ago',
+  sep: 'Set',
+  oct: 'Out',
   nov: 'Nov',
-  dec: 'Dec',
+  dec: 'Dez',
 } as const
 
 const selectedTab = ref<StatisticTab>('overview')

@@ -1,3 +1,4 @@
+
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ApexOptions } from 'apexcharts'
@@ -9,6 +10,7 @@ import MonthlyStats from './MonthlyStats.vue'
 const { isDarkMode } = useTheme()
 
 const series = [75.55]
+
 const options = computed<ApexOptions>(() => ({
   colors: ['#9CB9FF'],
   chart: {
@@ -29,7 +31,7 @@ const options = computed<ApexOptions>(() => ({
       track: {
         background: isDarkMode.value ? '#1E2640' : '#E4E7EC',
         strokeWidth: '100%',
-        margin: 5, // margin is in pixels
+        margin: 5,
       },
       dataLabels: {
         name: {
@@ -41,7 +43,7 @@ const options = computed<ApexOptions>(() => ({
           offsetY: -35,
           color: isDarkMode.value ? '#FFFFFF' : '#1D2939',
           formatter: function (val: number) {
-            return val + '%'
+            return val.toFixed(2).replace('.', ',') + '%'
           },
         },
       },
@@ -75,8 +77,9 @@ const options = computed<ApexOptions>(() => ({
   stroke: {
     lineCap: 'round',
   },
-  labels: ['Progress'],
+  labels: ['Progresso'],
 }))
+
 </script>
 
 <template>
@@ -89,10 +92,16 @@ const options = computed<ApexOptions>(() => ({
       <CardHeader />
 
       <div>
-        <div class="relative">
+        <div class="relative flex flex-col justify-center items-center">
           <div id="chartDarkStyle" class="max-h-45 flex overflow-hidden">
-            <VueApexCharts type="radialBar" :height="330" :options="options" :series="series" />
+            <VueApexCharts
+              type="radialBar"
+              :height="330"
+              :options="options"
+              :series="series"
+            />
           </div>
+            <h1>Porcentagem para Bater a Meta</h1>
         </div>
       </div>
     </div>

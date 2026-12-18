@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
+import { Icon } from '@iconify/vue'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { SidebarMenuItem as UiSidebarMenuItem } from '@/components/ui/sidebar'
 import { ChevronDownIcon } from '@/icons/layout'
@@ -45,7 +46,7 @@ const isPanelOpen = computed(() => props.showContent && props.isOpen)
         "
       >
         <span :class="cn(isItemActive ? 'menu-item-icon-active' : 'menu-item-icon-inactive')">
-          <component :is="nav.icon" class="size-6 stroke-[1.5px]" />
+          <Icon :icon="nav.icon" class="size-6 stroke-[1.5px]" />
         </span>
         <span v-if="showContent" class="menu-item-text">{{ nav.name }}</span>
         <span
@@ -87,7 +88,7 @@ const isPanelOpen = computed(() => props.showContent && props.isOpen)
       :class="cn('group menu-item', isItemActive ? 'menu-item-active' : 'menu-item-inactive')"
     >
       <span :class="cn(isItemActive ? 'menu-item-icon-active' : 'menu-item-icon-inactive')">
-        <component :is="nav.icon" class="size-6 stroke-[1.5px]" />
+        <Icon :icon="nav.icon" class="size-6 stroke-[1.5px]" />
       </span>
       <span v-if="showContent" class="menu-item-text">{{ nav.name }}</span>
     </RouterLink>

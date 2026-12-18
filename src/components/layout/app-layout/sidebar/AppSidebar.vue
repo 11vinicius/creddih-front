@@ -7,10 +7,11 @@ import AppSidebarHeader from './SidebarHeader.vue'
 import SidebarNavGroup from './SidebarNavGroup.vue'
 import SidebarWidget from './SidebarWidget.vue'
 import type { MenuType, NavItem } from './types'
+import { Icon } from '@iconify/vue'
 
 const menuSections: { type: MenuType; label: string; items: NavItem[] }[] = [
   { type: 'main', label: 'Menu', items: navItems },
-  { type: 'others', label: 'Others', items: othersItems },
+  // { type: 'others', label: 'Others', items: othersItems },
 ]
 
 const findMatchingSubmenu = (path: string) => {
@@ -70,7 +71,7 @@ const handleSubmenuToggle = (index: number, menuType: MenuType) => {
           />
         </div>
       </nav>
-      <SidebarWidget v-if="showContent" />
+      <!-- <SidebarWidget v-if="showContent" /> -->
     </SidebarContent>
   </Sidebar>
 </template>

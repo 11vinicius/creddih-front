@@ -1,5 +1,3 @@
-import type { Component } from 'vue'
-
 export type MenuType = 'main' | 'others'
 
 export interface SubItem {
@@ -11,8 +9,8 @@ export interface SubItem {
 }
 
 export interface NavItem {
+  icon: string
   name: string
-  icon: Component
   path?: string
   new?: boolean
   target?: string

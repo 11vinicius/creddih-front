@@ -15,5 +15,8 @@ import MetricCard from './MetricCard.vue'
     <MetricCard title="Rejeitadas Hoje" value="5,359" change="9.05%" direction="down">
       <template #icon><CloseIcon /></template>
     </MetricCard>
+    <MetricCard title="Clientes Cadastrado" value="5,359" change="9.05%" direction="down">
+      <template #icon><CloseIcon /></template>
+    </MetricCard>
   </div>
 </template>

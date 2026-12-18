@@ -1,5 +1,7 @@
+
 <script setup lang="ts">
 import flatpickr from 'flatpickr'
+import { Portuguese } from 'flatpickr/dist/l10n/pt.js'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
@@ -17,9 +19,9 @@ const emit = defineEmits<{
 }>()
 
 const tabLabels: Record<StatisticTab, string> = {
-  overview: 'Overview',
-  sales: 'Sales',
-  revenue: 'Revenue',
+  overview: 'Visão geral',
+  sales: 'Empréstimos Realizados',
+  revenue: 'Receita',
 }
 
 const tabs: StatisticTab[] = ['overview', 'sales', 'revenue']
@@ -35,19 +37,26 @@ onMounted(() => {
   startDate.setDate(today.getDate() - 30)
 
   const instance = flatpickr(datePickerRef.value, {
+    locale: Portuguese,
     mode: 'range',
     static: true,
     monthSelectorType: 'static',
     dateFormat: 'd M',
     defaultDate: [startDate, today],
     clickOpens: true,
+
     prevArrow:
       '<svg class="stroke-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12.5 15L7.5 10L12.5 5" stroke="" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+
     nextArrow:
       '<svg class="stroke-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7.5 15L12.5 10L7.5 5" stroke="" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+
     onChange: (selectedDates) => {
       if (selectedDates.length === 2) {
-        emit('dateRangeChange', [selectedDates[0], selectedDates[1]])
+        emit('dateRangeChange', [
+          selectedDates[0],
+          selectedDates[1],
+        ])
       }
     },
   })
@@ -63,8 +72,13 @@ onBeforeUnmount(() => {
 <template>
   <div class="mb-6 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
     <div>
-      <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Statistics</h3>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Target you've set for each month</p>
+      <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
+        Estatísticas
+      </h3>
+
+      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        Meta definida para cada mês
+      </p>
     </div>
 
     <div class="flex flex-wrap items-center gap-3 sm:justify-end">
@@ -94,10 +108,12 @@ onBeforeUnmount(() => {
         <CalendarIcon
           class="pointer-events-none absolute start-3 top-1/2 z-10 -translate-y-1/2 text-gray-500 dark:text-gray-400"
         />
+
         <input
           ref="datePickerRef"
           class="h-9 w-40 cursor-pointer rounded-lg border border-gray-200 bg-white ps-9 pe-3 text-sm font-medium text-gray-700 shadow-theme-xs outline-none hover:bg-gray-50 focus:border-brand-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700/50"
-          placeholder="Select date range"
+          placeholder="Selecionar período"
+          readonly
         />
       </div>
     </div>
