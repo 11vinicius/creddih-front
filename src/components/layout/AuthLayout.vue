@@ -18,11 +18,9 @@ import ThemeToggler from '@/components/full-width-pages/auth/ThemeToggler.vue'
 
           <div class="flex max-w-xs flex-col items-center">
             <RouterLink to="/" class="mb-4 block">
-              <img width="231" height="48" src="/images/logo/auth-logo.svg" alt="Logo" />
+              <img width="231" height="48" src="/images/logo/logo-white.png" alt="Logo" />
             </RouterLink>
-            <p class="text-center text-gray-400 dark:text-white/60">
-              Free and Open-Source Tailwind CSS Admin Dashboard Template
-            </p>
+            
           </div>
         </div>
       </div>

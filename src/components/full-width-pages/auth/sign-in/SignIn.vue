@@ -1,46 +1,103 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
-import { ChevronLeftIcon } from '@/icons/layout'
-import AuthDivider from '../Divider.vue'
-import SignInFormFields from './Form.vue'
-import SignInHeader from './Header.vue'
-import SocialButtons from './SocialButton.vue'
+
+
+  import { ref } from 'vue'
+  import { Button } from '@/components/ui/button'
+  import { Checkbox } from '@/components/ui/checkbox'
+  import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+  import { Input } from '@/components/ui/input'
+  import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupButton,
+    InputGroupInput,
+  } from '@/components/ui/input-group'
+  import { useFormValidation } from '@/composables/useFormValidation'
+  import { EyeCloseIcon, EyeIcon } from '@/icons/layout'
+  import { validateSignIn, type SignInFormData } from './schema'
+
+  const showPassword = ref(false)
+
+  const { values, errorOf, touch, handleSubmit, isSubmitting } = useFormValidation<SignInFormData>(
+    { email: '', password: '', keepLoggedIn: false },
+    validateSignIn,
+  )
+
+  const onSubmit = handleSubmit(async () => {
+    // handle submit action
+  })  
 </script>
 
 <template>
   <div class="flex w-full flex-1 flex-col lg:w-1/2">
-    <div class="mx-auto mb-5 w-full max-w-md sm:pt-10">
-      <RouterLink
-        to="/"
-        class="inline-flex items-center text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
-      >
-        <ChevronLeftIcon class="rtl:rotate-180" />
-        Back to dashboard
-      </RouterLink>
-    </div>
 
     <div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
       <div>
         <SignInHeader />
 
         <div>
-          <SocialButtons />
-          <AuthDivider />
-          <SignInFormFields />
+          <form class="space-y-5" novalidate @submit="onSubmit">
+            <Field :data-invalid="Boolean(errorOf('email'))">
+              <FieldLabel class="mb-1.5 block"> Email <span class="text-red-500">*</span> </FieldLabel>
+              <Input
+                v-model="values.email"
+                type="email"
+                placeholder="info@gmail.com"
+                :aria-invalid="errorOf('email') ? 'true' : undefined"
+                @blur="touch('email')"
+              />
+              <FieldError :errors="[{ message: errorOf('email') }]" />
+            </Field>
 
-          <div class="mt-5">
-            <p
-              class="text-center text-sm font-normal text-gray-700 sm:text-start dark:text-gray-400"
-            >
-              Don't have an account?
-              <RouterLink
-                to="/signup"
-                class="text-brand-500 hover:text-brand-600 dark:text-brand-400"
-              >
-                Sign Up
-              </RouterLink>
-            </p>
-          </div>
+            <Field :data-invalid="Boolean(errorOf('password'))">
+              <FieldLabel class="mb-1.5 block"> Password <span class="text-red-500">*</span> </FieldLabel>
+              <InputGroup>
+                <InputGroupInput
+                  v-model="values.password"
+                  :type="showPassword ? 'text' : 'password'"
+                  placeholder="Enter your password"
+                  :aria-invalid="errorOf('password') ? 'true' : undefined"
+                  @blur="touch('password')"
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                    class="text-gray-500 dark:text-gray-400"
+                    @click="showPassword = !showPassword"
+                  >
+                    <EyeIcon v-if="showPassword" class="fill-current" />
+                    <EyeCloseIcon v-else class="fill-current" />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+              <FieldError :errors="[{ message: errorOf('password') }]" />
+            </Field>
+
+            <div class="flex items-center justify-between">
+              <Field orientation="horizontal" class="w-auto items-center gap-3">
+                <Checkbox
+                  id="keep-logged-in"
+                  :model-value="values.keepLoggedIn"
+                  @update:model-value="values.keepLoggedIn = Boolean($event)"
+                />
+                <FieldLabel
+                  for="keep-logged-in"
+                  class="text-theme-sm block cursor-pointer font-normal text-gray-700 dark:text-gray-400"
+                >
+                  Salvar Login
+                </FieldLabel>
+              </Field>
+            </div>
+
+            <div>
+              <Button class="w-full" size="lg" type="submit" :disabled="isSubmitting">
+                {{ isSubmitting ? 'Carregando ...' : 'Entrar' }}
+              </Button>
+            </div>
+          </form>
+
+       
         </div>
       </div>
     </div>
