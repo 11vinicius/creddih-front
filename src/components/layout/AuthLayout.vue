@@ -17,10 +17,7 @@ import ThemeToggler from '@/components/full-width-pages/auth/ThemeToggler.vue'
           <GridShape />
 
           <div class="flex max-w-xs flex-col items-center">
-            <RouterLink to="/" class="mb-4 block">
-              <img width="231" height="48" src="/images/logo/logo-white.png" alt="Logo" />
-            </RouterLink>
-            
+              <img width="236" height="50" src="/images/logo/logo-white.png" alt="Logo" />
           </div>
         </div>
       </div>

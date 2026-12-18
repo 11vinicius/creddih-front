@@ -32,10 +32,9 @@
   <div class="flex w-full flex-1 flex-col lg:w-1/2">
 
     <div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
-      <div>
-        <SignInHeader />
-
-        <div>
+          <div class="flex max-w-xs flex-col mb-12 lg:hidden items-center">
+              <img width="236" height="50" src="/images/logo/logo.png" alt="Logo" />
+          </div>
           <form class="space-y-5" novalidate @submit="onSubmit">
             <Field :data-invalid="Boolean(errorOf('email'))">
               <FieldLabel class="mb-1.5 block"> Email <span class="text-red-500">*</span> </FieldLabel>
@@ -96,10 +95,6 @@
               </Button>
             </div>
           </form>
-
-       
-        </div>
       </div>
     </div>
-  </div>
 </template>
