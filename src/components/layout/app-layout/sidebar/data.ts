@@ -65,16 +65,14 @@ export const navItems: NavItem[] = [
     name: 'Cobrar',
     path: '/profile',
   },
-  // {
-  //   icon: 'lucide:bar-chart-3',
-  //   name: 'Relatórios',
-  //   path: '/profile1',
-  // },
-  // {
-  //   icon: 'lucide:receipt-text',
-  //   name: 'Extratos',
-  //   path: '/profile2',
-  // },
+    {
+    icon: 'lucide:folder-plus',
+    name: 'Cadastros',
+    subItems: [
+      { name: 'Usuários', path: '/cliente/' },
+      { name: 'Clientes', path: '/cliente/criar' },
+    ],
+  },
 ]
 
 

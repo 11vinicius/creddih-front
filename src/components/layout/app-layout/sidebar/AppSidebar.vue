@@ -1,17 +1,23 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { Sidebar, SidebarContent, useSidebar } from '@/components/ui/sidebar'
-import { navItems, othersItems } from './data'
+import { useRoute, useRouter } from 'vue-router'
+import { Icon } from '@iconify/vue'
+import { Button } from '@/components/ui/button'
+import {
+  Sidebar,
+  SidebarContent,
+    useSidebar,
+} from '@/components/ui/sidebar'
+import { clearAuth } from '@/services/api'
+import { navItems } from './data'
 import AppSidebarHeader from './SidebarHeader.vue'
 import SidebarNavGroup from './SidebarNavGroup.vue'
-import SidebarWidget from './SidebarWidget.vue'
 import type { MenuType, NavItem } from './types'
-import { Icon } from '@iconify/vue'
+
+const router = useRouter()
 
 const menuSections: { type: MenuType; label: string; items: NavItem[] }[] = [
   { type: 'main', label: 'Menu', items: navItems },
-  // { type: 'others', label: 'Others', items: othersItems },
 ]
 
 const findMatchingSubmenu = (path: string) => {
@@ -24,6 +30,11 @@ const findMatchingSubmenu = (path: string) => {
     }
   }
   return null
+}
+
+async function handleLogout() {
+  clearAuth()
+  await router.push('/signin')
 }
 
 const route = useRoute()
@@ -73,5 +84,18 @@ const handleSubmenuToggle = (index: number, menuType: MenuType) => {
       </nav>
       <!-- <SidebarWidget v-if="showContent" /> -->
     </SidebarContent>
+
+    <SidebarFooter class="border-t px-5 py-4">
+      <Button
+        class="w-full justify-center gap-2"
+        size="lg"
+        type="button"
+        variant="outline"
+        @click="handleLogout"
+      >
+        <Icon icon="lucide:log-out" class="h-5 w-5 shrink-0" />
+        <span v-if="showContent">Sair</span>
+      </Button>
+    </SidebarFooter>
   </Sidebar>
 </template>

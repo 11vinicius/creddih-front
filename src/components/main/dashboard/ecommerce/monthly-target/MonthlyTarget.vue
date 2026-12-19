@@ -89,7 +89,6 @@ const options = computed<ApexOptions>(() => ({
     <div
       class="shadow-default flex flex-1 flex-col justify-between rounded-2xl bg-white px-5 pt-5 pb-5 sm:px-6 sm:pt-6 sm:pb-11"
     >
-      <CardHeader />
 
       <div>
         <div class="relative flex flex-col justify-center items-center">
@@ -101,7 +100,7 @@ const options = computed<ApexOptions>(() => ({
               :series="series"
             />
           </div>
-            <h1>Porcentagem para Bater a Meta</h1>
+            <h1>Meta a Bater</h1>
         </div>
       </div>
     </div>
