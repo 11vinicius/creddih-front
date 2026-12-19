@@ -70,6 +70,11 @@ export const navItems: NavItem[] = [
     name: 'Clientes',
     path: '/cliente/',
   },
+  {
+    icon: 'lucide:users',
+    name: 'Emprestimos',
+    path: '/emprestimos/',
+  },
 ]
 
 

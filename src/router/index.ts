@@ -16,28 +16,52 @@ const router = createRouter({
       component: () => import('../views/Dashboard/Dashboard.vue'),
     },
     {
-        path: '/cliente',
-        // Opcional: se tiver um layout compartilhado, coloque `component: () => import('../layouts/CadastrosLayout.vue')`
-        meta: { requiresAuth: true },
-        children: [
-          {
-            path: '',
-            name: 'listagemUsuarios',
-            component: () => import('../views/Cliente/Lista.vue'),
-          },
-          {
-            path: 'criar',
-            name: 'CadastrosUsuarios',
-            component: () => import('../views/Cliente/Cadastro.vue'),
-          },
-          {
-            path: 'editar/:id',
-            name: 'EditarUsuarios',
-            component: () => import('../views/Cliente/Edit.vue'),
-            props: true,
-          }
-        ],
-      },
+      path: '/cliente',
+      // Opcional: se tiver um layout compartilhado, coloque `component: () => import('../layouts/CadastrosLayout.vue')`
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: '',
+          name: 'listagemUsuarios',
+          component: () => import('../views/Cliente/Lista.vue'),
+        },
+        {
+          path: 'criar',
+          name: 'CadastrosUsuarios',
+          component: () => import('../views/Cliente/Cadastro.vue'),
+        },
+        {
+          path: 'editar/:id',
+          name: 'EditarUsuarios',
+          component: () => import('../views/Cliente/Edit.vue'),
+          props: true,
+        }
+      ],
+    },
+
+    {
+      path: '/emprestimos',
+      // Opcional: se tiver um layout compartilhado, coloque `component: () => import('../layouts/CadastrosLayout.vue')`
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: '',
+          name: 'listagemEmprestimos',
+          component: () => import('../views/Emprestimos/Lista.vue'),
+        },
+        {
+          path: 'criar',
+          name: 'CadastrosEmprestimos',
+          component: () => import('../views/Emprestimos/Cadastro.vue'),
+        },
+        {
+          path: 'editar/:id',
+          name: 'EditarEmprestimos',
+          component: () => import('../views/Emprestimos/Edit.vue'),
+          props: true,
+        }
+      ],
+    },
     {
       path: '/calendar',
       name: 'Calendar',
