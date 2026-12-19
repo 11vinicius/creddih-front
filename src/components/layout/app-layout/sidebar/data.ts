@@ -69,8 +69,8 @@ export const navItems: NavItem[] = [
     icon: 'lucide:folder-plus',
     name: 'Cadastros',
     subItems: [
-      { name: 'Usuários', path: '/cliente/' },
-      { name: 'Clientes', path: '/cliente/criar' },
+      { name: 'Clientes', path: '/cliente/' },
+      // { name: 'Clientes', path: '/cliente/criar' },
     ],
   },
 ]
