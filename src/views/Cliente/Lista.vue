@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table' // ajuste o caminho se necessário
 import { api } from '@/services/api' // ajuste o caminho para o seu api.ts
+
+interface SessionUser {
+  id?: number
+  name?: string
+  email?: string
+  roles?: string[]
+}
 
 interface Cliente {
   id: number
@@ -62,6 +70,20 @@ interface PaginatedClientesResponse {
   to: number | null
   total: number
 }
+
+const isAdmin = computed(() => {
+  if (typeof window === 'undefined') return false
+
+  const rawUser = sessionStorage.getItem('user') || localStorage.getItem('user')
+  if (!rawUser) return false
+
+  try {
+    const parsed = JSON.parse(rawUser) as SessionUser
+    return Array.isArray(parsed.roles) && parsed.roles.includes('admin')
+  } catch {
+    return false
+  }
+})
 
 const clientes = ref<Cliente[]>([])
 const loading = ref(false)
@@ -337,13 +359,23 @@ onBeforeUnmount(() => {
                 </TableCell>
 
                 <TableCell class="whitespace-nowrap px-4 py-3 text-right">
-                  <button
-                    type="button"
-                    class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
-                    @click="abrirDetalhes(cliente)"
+                  <div class="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                      @click="abrirDetalhes(cliente)"
+                    >
+                      Detalhes
+                    </button>
+
+                  <RouterLink
+                    v-if="isAdmin"
+                    :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
+                    class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
                   >
-                    Detalhes
-                  </button>
+                    Editar
+                  </RouterLink>
+                  </div>
                 </TableCell>
               </TableRow>
             </TableBody>
@@ -416,13 +448,22 @@ onBeforeUnmount(() => {
                 {{ clienteSelecionado.email }} · CPF {{ formatCpf(clienteSelecionado.cpf) }}
               </p>
             </div>
-            <button
-              type="button"
-              class="rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-              @click="fecharDetalhes"
-            >
-              ✕
-            </button>
+            <div class="flex items-center gap-2">
+              <RouterLink
+                v-if="isAdmin && clienteSelecionado"
+                :to="{ name: 'EditarUsuarios', params: { id: clienteSelecionado.id } }"
+                class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
+              >
+                Editar
+              </RouterLink>
+              <button
+                type="button"
+                class="rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                @click="fecharDetalhes"
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           <div class="mt-5 grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">

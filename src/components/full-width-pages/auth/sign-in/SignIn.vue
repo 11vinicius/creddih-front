@@ -113,15 +113,7 @@ const onSubmit = handleSubmit(async () => {
           <FieldError :errors="[{ message: errorOf('password') }]" />
         </Field>
 
-        <div class="flex items-center justify-between">
-          <Field orientation="horizontal" class="w-auto items-center gap-3">
-            <Checkbox
-              id="keep-logged-in"
-              :model-value="values.keepLoggedIn"
-              @update:model-value="values.keepLoggedIn = Boolean($event)"
-            />
-          </Field>
-        </div>
+       
 
         <p v-if="loginError" class="text-sm text-red-500">
           {{ loginError }}

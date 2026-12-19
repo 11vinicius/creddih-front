@@ -353,11 +353,22 @@ onUnmounted(() => {
 <template>
   <AdminLayout>
     <div class="w-full max-w-6xl mx-auto p-6">
-      <div class="mb-6">
-        <h1 class="text-2xl font-semibold">Cadastro de cliente</h1>
-        <p class="text-sm text-gray-500">
-          Preencha as informações do cliente abaixo.
-        </p>
+      <div class="mb-6 flex items-center justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-semibold">Cadastro de cliente</h1>
+          <p class="text-sm text-gray-500">
+            Preencha as informações do cliente abaixo.
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          class="cursor-pointer"
+          @click="router.push('/cliente')"
+        >
+          Voltar para clientes
+        </Button>
       </div>
 
       <!-- Abas -->

@@ -30,6 +30,12 @@ const router = createRouter({
             name: 'CadastrosUsuarios',
             component: () => import('../views/Cliente/Cadastro.vue'),
           },
+          {
+            path: 'editar/:id',
+            name: 'EditarUsuarios',
+            component: () => import('../views/Cliente/Edit.vue'),
+            props: true,
+          }
         ],
       },
     {
