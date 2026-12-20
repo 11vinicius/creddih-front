@@ -71,6 +71,7 @@ const onSubmit = handleSubmit(async () => {
         <img width="236" height="50" src="/images/logo/logo.png" alt="Logo" />
       </div>
 
+      <h1 class="font-bold mb-8 text-xl ">Login</h1>
       <form class="space-y-5" novalidate @submit="onSubmit">
         <Field :data-invalid="Boolean(errorOf('email'))">
           <FieldLabel class="mb-1.5 block">

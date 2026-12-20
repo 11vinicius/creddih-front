@@ -472,9 +472,10 @@ onBeforeUnmount(() => {
                 v-model="form.periodicidade"
                 class="w-full h-10 rounded-md border px-3 text-sm cursor-pointer"
               >
-                <option value="mensal">Mensal</option>
-                <option value="quinzenal">Quinzenal</option>
+                <option value="diaria">Diária</option>
                 <option value="semanal">Semanal</option>
+                <option value="quinzenal">Quinzenal</option>
+                <option value="mensal">Mensal</option>
               </select>
             </div>
 

@@ -55,24 +55,24 @@ export const navItems: NavItem[] = [
     name: 'Dashboard',
     path: '/',
   },
-  {
-    icon: 'lucide:wallet',
-    name: 'Financeiro',
-    path: '/calendar',
-  },
-  {
-    icon: 'lucide:hand-coins',
-    name: 'Cobrar',
-    path: '/profile',
-  },
+  // {
+  //   icon: 'lucide:wallet',
+  //   name: 'Financeiro',
+  //   path: '/calendar',
+  // },
+  // {
+  //   icon: 'lucide:hand-coins',
+  //   name: 'Cobrar',
+  //   path: '/profile',
+  // },
   {
     icon: 'lucide:users',
     name: 'Clientes',
     path: '/cliente/',
   },
   {
-    icon: 'lucide:users',
-    name: 'Emprestimos',
+    icon: 'lucide:hand-coins',
+    name: 'Empréstimos',
     path: '/emprestimos/',
   },
 ]
