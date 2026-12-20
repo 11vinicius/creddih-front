@@ -108,6 +108,11 @@ function normalizeKey(value: string | null | undefined): string {
     .trim()
 }
 
+function podePagarParcela(emprestimo: Emprestimo | null | undefined): boolean {
+  if (!emprestimo || !emprestimo.id) return false
+  return isAdmin.value && normalizeKey(emprestimo.status) !== 'quitado'
+}
+
 function getDocumentUrl(path: string | null | undefined): string | null {
   if (!path) return null
   if (/^https?:\/\//i.test(path)) return path
@@ -433,7 +438,7 @@ onBeforeUnmount(() => {
                     </button>
 
                     <RouterLink
-                      v-if="isAdmin && emprestimo.id"
+                      v-if="podePagarParcela(emprestimo)"
                       :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
                       class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
                     >
@@ -520,7 +525,7 @@ onBeforeUnmount(() => {
                 {{ formatStatus(emprestimoSelecionado.status) }}
               </span>
               <RouterLink
-                v-if="isAdmin && emprestimoSelecionado.id"
+                v-if="podePagarParcela(emprestimoSelecionado)"
                 :to="{ name: 'EditarEmprestimos', params: { id: emprestimoSelecionado.id } }"
                 class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
                 @click="fecharDetalhes"

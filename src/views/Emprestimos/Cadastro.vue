@@ -81,9 +81,9 @@ function formatarClienteOption(cli: ClienteOption): string {
 
 const form = reactive({
   cliente_id: '',
-  valor_principal: '1000',
-  taxa_juros_mensal: '40',
-  quantidade_parcelas: '2',
+  valor_principal: '0',
+  taxa_juros_mensal: '0',
+  quantidade_parcelas: '0',
   periodicidade: 'mensal' as Periodicidade,
   tipo_calculo: 'price',
   data_contratacao: hojeISO(),
