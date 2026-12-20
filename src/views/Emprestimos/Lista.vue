@@ -99,6 +99,15 @@ const storageBaseUrl = computed(() => {
   return `${apiUrl.replace(/\/api\/?$/, '')}/storage`
 })
 
+function normalizeKey(value: string | null | undefined): string {
+  if (!value) return ''
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+}
+
 function getDocumentUrl(path: string | null | undefined): string | null {
   if (!path) return null
   if (/^https?:\/\//i.test(path)) return path
@@ -141,7 +150,7 @@ function formatPeriodicidade(periodicidade: string | null | undefined): string {
     quinzenal: 'Quinzenal',
     mensal: 'Mensal',
   }
-  return map[periodicidade.toLowerCase()] || periodicidade
+  return map[normalizeKey(periodicidade)] || periodicidade
 }
 
 function formatTipoCalculo(tipo: string | null | undefined): string {
@@ -151,7 +160,7 @@ function formatTipoCalculo(tipo: string | null | undefined): string {
     sac: 'SAC',
     simples: 'Juros Simples',
   }
-  return map[tipo.toLowerCase()] || tipo
+  return map[normalizeKey(tipo)] || tipo
 }
 
 function formatStatus(status: string | null | undefined): string {
@@ -160,12 +169,12 @@ function formatStatus(status: string | null | undefined): string {
 }
 
 function statusBadgeClass(status: string | null | undefined): string {
-  switch (status?.toLowerCase()) {
+  switch (normalizeKey(status)) {
     case 'ativo':
     case 'em_andamento':
     case 'pago':
-    case 'quitado':
       return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20'
+    case 'quitado':
     case 'atrasado':
     case 'inadimplente':
     case 'cancelado':
@@ -197,11 +206,20 @@ async function fetchEmprestimos(page = currentPage.value) {
 
     const { data } = await api.get<PaginatedEmprestimosResponse>('/emprestimos', { params })
 
-    const lista = Array.isArray(data?.data) ? data.data.filter(Boolean) : []
+    let lista = Array.isArray(data?.data) ? data.data.filter(Boolean) : []
+    const temFiltroLocal = Boolean(periodicidadeFilter.value)
+
+    if (periodicidadeFilter.value) {
+      const alvoPeriodicidade = normalizeKey(periodicidadeFilter.value)
+      lista = lista.filter(
+        (item) => normalizeKey(item.periodicidade) === alvoPeriodicidade,
+      )
+    }
+
     emprestimos.value = lista
     currentPage.value = data?.current_page ?? 1
     lastPage.value = Math.max(1, data?.last_page ?? 1)
-    total.value = data?.total ?? lista.length
+    total.value = temFiltroLocal ? lista.length : (data?.total ?? lista.length)
     fromItem.value = data?.from ?? (lista.length ? 1 : null)
     toItem.value = data?.to ?? (lista.length ? lista.length : null)
   } catch (err: any) {
@@ -259,7 +277,7 @@ onBeforeUnmount(() => {
           </p>
         </div>
         <RouterLink
-          to="/emprestimo/criar"
+          to="/emprestimos/criar"
           class="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800"
         >
           Novo Empréstimo
@@ -421,7 +439,7 @@ onBeforeUnmount(() => {
                       :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
                       class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
                     >
-                      Editar
+                      Pagar Parcela
                     </RouterLink>
                   </div>
                 </TableCell>
@@ -509,7 +527,7 @@ onBeforeUnmount(() => {
                 class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
                 @click="fecharDetalhes"
               >
-                Editar
+                Pagar Parcela
               </RouterLink>
               <button
                 type="button"
