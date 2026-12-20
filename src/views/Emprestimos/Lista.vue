@@ -318,10 +318,8 @@ onBeforeUnmount(() => {
           >
             <option value="">Todos</option>
             <option value="ativo">Ativo</option>
-            <option value="pendente">Pendente</option>
             <option value="atrasado">Atrasado</option>
             <option value="quitado">Quitado</option>
-            <option value="cancelado">Cancelado</option>
           </select>
         </div>
       </div>
