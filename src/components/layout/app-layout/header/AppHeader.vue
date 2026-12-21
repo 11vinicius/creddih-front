@@ -14,6 +14,8 @@ interface SessionUser {
   id: number
   name: string
   email: string
+  whatsapp?: string
+  cpf?: string
   roles?: string[]
 }
 
@@ -31,6 +33,18 @@ const loadSessionUser = () => {
     sessionUser.value = null
   }
 }
+
+const formatCpf = (cpf: string) => {
+  const digits = cpf.replace(/\D/g, '')
+  if (digits.length !== 11) return cpf
+  return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
+}
+
+const secondaryInfo = computed(() => {
+  if (!sessionUser.value) return ''
+  if (sessionUser.value.cpf) return `CPF: ${formatCpf(sessionUser.value.cpf)}`
+  return sessionUser.value.email
+})
 
 const isAdmin = computed(() => {
   const roles = sessionUser.value?.roles ?? []
@@ -81,9 +95,42 @@ onBeforeUnmount(() => {
 
       <!-- Right side content -->
       <div
-        class="flex w-full items-center justify-end gap-2 px-3 py-2.5 xl:w-auto xl:px-0 xl:py-0"
+        class="flex w-full items-center justify-end gap-3 px-3 py-2.5 xl:w-auto xl:px-0 xl:py-0"
       >
         <!-- <ThemeToggleButton /> -->
+
+        <!-- Dados do usuário -->
+        <div
+          v-if="sessionUser"
+          class="flex items-center gap-2.5 pr-1 text-right"
+        >
+          <div class="flex min-w-0 flex-col leading-tight">
+            <span class="truncate text-sm font-medium text-gray-800 dark:text-gray-100">
+              {{ sessionUser.name }}
+            </span>
+            <span class="truncate text-xs text-gray-500 dark:text-gray-400">
+              {{ secondaryInfo }}
+            </span>
+          </div>
+          <div
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="size-4"
+              aria-hidden="true"
+            >
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+          </div>
+        </div>
 
         <Button
           v-if="isAdmin"
