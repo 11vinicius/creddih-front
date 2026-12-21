@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
@@ -92,7 +92,6 @@ const fromItem = ref<number | null>(null)
 const toItem = ref<number | null>(null)
 
 const emprestimoSelecionado = ref<Emprestimo | null>(null)
-let searchTimeout: ReturnType<typeof setTimeout> | null = null
 let activeRequestId = 0
 
 const storageBaseUrl = computed(() => {
@@ -321,12 +320,6 @@ async function fetchEmprestimos(page = currentPage.value) {
           )
           acumulados.push(...matches)
         }
-
-        // lista = acumulados
-        // avisoBuscaLocal.value =
-        //   apiLastPage > MAX_PAGES_FALLBACK
-        //     ? `Pesquisa local executada nas primeiras ${MAX_PAGES_FALLBACK} páginas (servidor ignorou o filtro).`
-        //     : 'Pesquisa local executada em todas as páginas (servidor ignorou o filtro).'
       } else {
         lista = []
       }
@@ -349,18 +342,10 @@ async function fetchEmprestimos(page = currentPage.value) {
   }
 }
 
-watch(search, () => {
-  if (searchTimeout) clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    currentPage.value = 1
-    fetchEmprestimos(1)
-  }, 350)
-})
-
-watch([statusFilter, periodicidadeFilter], () => {
+function dispararBusca() {
   currentPage.value = 1
   fetchEmprestimos(1)
-})
+}
 
 function goToPage(page: number) {
   if (page < 1 || page > lastPage.value || page === currentPage.value) return
@@ -377,10 +362,6 @@ function fecharDetalhes() {
 
 onMounted(() => {
   fetchEmprestimos(1)
-})
-
-onBeforeUnmount(() => {
-  if (searchTimeout) clearTimeout(searchTimeout)
 })
 </script>
 
@@ -402,42 +383,54 @@ onBeforeUnmount(() => {
         </RouterLink>
       </div>
 
-      <div class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
-        <div class="sm:col-span-2">
-          <label class="mb-1 block text-xs font-medium text-slate-600">Buscar</label>
-          <input
-            v-model="search"
-            type="text"
-            placeholder="ID, cliente, CPF ou valor..."
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
-          />
-        </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-4">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div class="min-w-0 flex-1">
+            <label class="mb-1 block text-xs font-medium text-slate-600">Buscar</label>
+            <input
+              v-model="search"
+              type="text"
+              placeholder="ID, cliente, CPF ou valor..."
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+              @keydown.enter.prevent="dispararBusca"
+            />
+          </div>
 
-        <div>
-          <label class="mb-1 block text-xs font-medium text-slate-600">Periodicidade</label>
-          <select
-            v-model="periodicidadeFilter"
-            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-          >
-            <option value="">Todas</option>
-            <option value="diaria">Diária</option>
-            <option value="semanal">Semanal</option>
-            <option value="quinzenal">Quinzenal</option>
-            <option value="mensal">Mensal</option>
-          </select>
-        </div>
+          <div class="w-full shrink-0 sm:w-44">
+            <label class="mb-1 block text-xs font-medium text-slate-600">Periodicidade</label>
+            <select
+              v-model="periodicidadeFilter"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            >
+              <option value="">Todas</option>
+              <option value="diaria">Diária</option>
+              <option value="semanal">Semanal</option>
+              <option value="quinzenal">Quinzenal</option>
+              <option value="mensal">Mensal</option>
+            </select>
+          </div>
 
-        <div>
-          <label class="mb-1 block text-xs font-medium text-slate-600">Status</label>
-          <select
-            v-model="statusFilter"
-            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+          <div class="w-full shrink-0 sm:w-44">
+            <label class="mb-1 block text-xs font-medium text-slate-600">Status</label>
+            <select
+              v-model="statusFilter"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            >
+              <option value="">Todos</option>
+              <option value="ativo">Ativo</option>
+              <option value="atrasado">Atrasado</option>
+              <option value="quitado">Quitado</option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            :disabled="loading"
+            class="shrink-0 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
+            @click="dispararBusca"
           >
-            <option value="">Todos</option>
-            <option value="ativo">Ativo</option>
-            <option value="atrasado">Atrasado</option>
-            <option value="quitado">Quitado</option>
-          </select>
+            {{ loading ? 'Buscando...' : 'Buscar' }}
+          </button>
         </div>
       </div>
 
