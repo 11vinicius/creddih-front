@@ -89,13 +89,13 @@ const onSubmit = handleSubmit(async () => {
 
         <Field :data-invalid="Boolean(errorOf('password'))">
           <FieldLabel class="mb-1.5 block">
-            Password <span class="text-red-500">*</span>
+            Senha <span class="text-red-500">*</span>
           </FieldLabel>
           <InputGroup>
             <InputGroupInput
               v-model="values.password"
               :type="showPassword ? 'text' : 'password'"
-              placeholder="Enter your password"
+              placeholder="Digite a senha "
               :aria-invalid="errorOf('password') ? 'true' : undefined"
               @blur="touch('password')"
             />

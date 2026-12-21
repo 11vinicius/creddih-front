@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
 import { api } from '@/services/api'
@@ -8,7 +8,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
 
 type TabId = 'dados' | 'parcelas' | 'revisao'
-type Periodicidade = 'semanal' | 'quinzenal' | 'mensal'
+type Periodicidade = 'diario' | 'semanal' | 'quinzenal' | 'mensal'
+type TipoCobrancaDiaria = 'seg_sex' | 'seg_sab' | 'todos' | 'personalizado'
 type StatusEmprestimo = 'ativo' | 'pendente' | 'quitado' | 'cancelado'
 
 interface ClienteOption {
@@ -21,6 +22,22 @@ interface ParcelaPayload {
   numero: number
   vencimento: string
   valor: number
+}
+
+const OPCOES_DIAS_SEMANA: Array<{ value: number; label: string }> = [
+  { value: 1, label: 'Seg' },
+  { value: 2, label: 'Ter' },
+  { value: 3, label: 'Qua' },
+  { value: 4, label: 'Qui' },
+  { value: 5, label: 'Sex' },
+  { value: 6, label: 'Sáb' },
+  { value: 7, label: 'Dom' },
+]
+
+const PRESETS_DIAS: Record<Exclude<TipoCobrancaDiaria, 'personalizado'>, number[]> = {
+  seg_sex: [1, 2, 3, 4, 5],
+  seg_sab: [1, 2, 3, 4, 5, 6],
+  todos: [1, 2, 3, 4, 5, 6, 7],
 }
 
 const router = useRouter()
@@ -44,17 +61,35 @@ function hojeISO(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-function adicionarDias(dataISO: string, dias: number): string {
+function formatarDataBR(dataISO?: string): string {
+  if (!dataISO) return '—'
+  const partes = dataISO.slice(0, 10).split('-')
+  if (partes.length !== 3) return dataISO
+  const [ano, mes, dia] = partes
+  return `${dia}/${mes}/${ano}`
+}
+
+function parseDataUTC(dataISO: string): Date {
   const [y, m, d] = dataISO.split('-').map(Number)
-  const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1))
+  return new Date(Date.UTC(y || 1970, (m || 1) - 1, d || 1))
+}
+
+function dayOfWeekIsoUTC(dataISO: string): number {
+  const day = parseDataUTC(dataISO).getUTCDay()
+  return day === 0 ? 7 : day
+}
+
+function adicionarDias(dataISO: string, dias: number): string {
+  const dt = parseDataUTC(dataISO)
   dt.setUTCDate(dt.getUTCDate() + dias)
   return dt.toISOString().slice(0, 10)
 }
 
 function adicionarMeses(dataISO: string, meses: number): string {
   const [y, m, d] = dataISO.split('-').map(Number)
+  const baseYear = y || 1970
   const targetMonthIndex = (m || 1) - 1 + meses
-  const targetYear = y + Math.floor(targetMonthIndex / 12)
+  const targetYear = baseYear + Math.floor(targetMonthIndex / 12)
   const targetMonth = ((targetMonthIndex % 12) + 12) % 12
   const ultimoDiaDoMes = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate()
   const diaSeguro = Math.min(d || 1, ultimoDiaDoMes)
@@ -85,6 +120,8 @@ const form = reactive({
   taxa_juros_mensal: '0',
   quantidade_parcelas: '0',
   periodicidade: 'mensal' as Periodicidade,
+  tipo_cobranca_diario: 'seg_sex' as TipoCobrancaDiaria,
+  dias_cobranca: [1, 2, 3, 4, 5] as number[],
   tipo_calculo: 'price',
   data_contratacao: hojeISO(),
   primeiro_vencimento: adicionarMeses(hojeISO(), 1),
@@ -95,6 +132,70 @@ const form = reactive({
 
 const clientes = ref<ClienteOption[]>([])
 const parcelas = ref<ParcelaPayload[]>([])
+
+const diasAtivosDiarios = computed<number[]>(() => {
+  if (form.periodicidade !== 'diario') return []
+  if (form.tipo_cobranca_diario === 'personalizado') {
+    return [...new Set(form.dias_cobranca)].sort((a, b) => a - b)
+  }
+  return PRESETS_DIAS[form.tipo_cobranca_diario]
+})
+
+const resumoDiasCobranca = computed(() => {
+  if (form.periodicidade !== 'diario') return null
+  const labels = diasAtivosDiarios.value
+    .map((d) => OPCOES_DIAS_SEMANA.find((op) => op.value === d)?.label)
+    .filter(Boolean)
+
+  if (labels.length === 0) return 'Nenhum dia selecionado'
+
+  const presetLabel =
+    form.tipo_cobranca_diario === 'seg_sex'
+      ? 'Segunda a sexta'
+      : form.tipo_cobranca_diario === 'seg_sab'
+        ? 'Segunda a sábado'
+        : form.tipo_cobranca_diario === 'todos'
+          ? 'Todos os dias'
+          : 'Personalizado'
+
+  return `${presetLabel} (${labels.join(', ')})`
+})
+
+function toggleDiaCobranca(dia: number) {
+  form.tipo_cobranca_diario = 'personalizado'
+  const atual = new Set(form.dias_cobranca)
+  if (atual.has(dia)) {
+    atual.delete(dia)
+  } else {
+    atual.add(dia)
+  }
+  form.dias_cobranca = Array.from(atual).sort((a, b) => a - b)
+  stepErrorMessage.value = ''
+}
+
+watch(
+  () => form.tipo_cobranca_diario,
+  (tipo) => {
+    if (tipo !== 'personalizado') {
+      form.dias_cobranca = [...PRESETS_DIAS[tipo]]
+    }
+    stepErrorMessage.value = ''
+  },
+)
+
+watch(
+  () => form.periodicidade,
+  (nova) => {
+    if (nova === 'diario' && diasAtivosDiarios.value.length === 0) {
+      form.tipo_cobranca_diario = 'seg_sex'
+      form.dias_cobranca = [...PRESETS_DIAS.seg_sex]
+    }
+  },
+)
+
+const clienteSelecionado = computed(() =>
+  clientes.value.find((c) => String(c.id) === String(form.cliente_id)) ?? null,
+)
 
 const valorParcelaResumo = computed(() => {
   if (parcelas.value.length === 0) return 0
@@ -108,11 +209,34 @@ const valorTotalResumo = computed(() => {
   return arredondar2(somaParcelas + taxaAbertura)
 })
 
-function calcularProximoVencimento(base: string, indice: number, periodicidade: Periodicidade): string {
-  if (indice === 0) return base
-  if (periodicidade === 'semanal') return adicionarDias(base, indice * 7)
-  if (periodicidade === 'quinzenal') return adicionarDias(base, indice * 15)
-  return adicionarMeses(base, indice)
+function gerarDatasParcelas(base: string, qtd: number, periodicidade: Periodicidade): string[] {
+  if (periodicidade !== 'diario') {
+    return Array.from({ length: qtd }, (_, i) => {
+      if (i === 0) return base
+      if (periodicidade === 'semanal') return adicionarDias(base, i * 7)
+      if (periodicidade === 'quinzenal') return adicionarDias(base, i * 15)
+      return adicionarMeses(base, i)
+    })
+  }
+
+  const permitidos = new Set(diasAtivosDiarios.value)
+  if (permitidos.size === 0) {
+    return Array.from({ length: qtd }, (_, i) => adicionarDias(base, i))
+  }
+
+  const datas: string[] = []
+  let cursor = base
+  let guard = 0
+
+  while (datas.length < qtd && guard < qtd * 30 + 365) {
+    if (permitidos.has(dayOfWeekIsoUTC(cursor))) {
+      datas.push(cursor)
+    }
+    cursor = adicionarDias(cursor, 1)
+    guard++
+  }
+
+  return datas
 }
 
 function gerarParcelasAutomaticas() {
@@ -123,23 +247,19 @@ function gerarParcelasAutomaticas() {
 
   if (principal <= 0) {
     parcelas.value = []
+    parcelasEditadasManualmente.value = false
     return
   }
 
-  // Percentual aplicado sobre o principal e dividido igualmente entre as parcelas
   const totalComJuros = principal * (1 + taxa)
   const valorParcela = totalComJuros / qtd
+  const datas = gerarDatasParcelas(primeiro, qtd, form.periodicidade)
 
-  const lista: ParcelaPayload[] = []
-  for (let i = 0; i < qtd; i++) {
-    lista.push({
-      numero: i + 1,
-      vencimento: calcularProximoVencimento(primeiro, i, form.periodicidade),
-      valor: arredondar2(valorParcela),
-    })
-  }
-
-  parcelas.value = lista
+  parcelas.value = datas.map((vencimento, i) => ({
+    numero: i + 1,
+    vencimento,
+    valor: arredondar2(valorParcela),
+  }))
   parcelasEditadasManualmente.value = false
 }
 
@@ -149,6 +269,8 @@ watch(
     form.taxa_juros_mensal,
     form.quantidade_parcelas,
     form.periodicidade,
+    form.tipo_cobranca_diario,
+    form.dias_cobranca.join(','),
     form.primeiro_vencimento,
   ],
   () => {
@@ -172,7 +294,9 @@ async function carregarClientes() {
   }
 }
 
-carregarClientes()
+onMounted(() => {
+  carregarClientes()
+})
 
 function validarAba(tabId: TabId): string | null {
   if (tabId === 'dados') {
@@ -189,6 +313,9 @@ function validarAba(tabId: TabId): string | null {
     if (!qtd || qtd <= 0) {
       return 'Informe a quantidade de parcelas.'
     }
+    if (form.periodicidade === 'diario' && diasAtivosDiarios.value.length === 0) {
+      return 'Selecione ao menos um dia de cobrança para a periodicidade diária.'
+    }
     if (!form.data_contratacao || !form.primeiro_vencimento) {
       return 'Preencha a data de contratação e o primeiro vencimento.'
     }
@@ -199,7 +326,7 @@ function validarAba(tabId: TabId): string | null {
       return 'Gere ao menos uma parcela antes de continuar.'
     }
     const invalida = parcelas.value.some(
-      p => !p.vencimento || Number(p.valor) <= 0,
+      (p) => !p.vencimento || Number(p.valor) <= 0,
     )
     if (invalida) {
       return 'Todas as parcelas precisam ter data de vencimento e valor maior que zero.'
@@ -210,8 +337,8 @@ function validarAba(tabId: TabId): string | null {
 }
 
 function podeAcessarAba(targetTab: TabId): boolean {
-  const currentIndex = tabs.findIndex(tab => tab.id === activeTab.value)
-  const targetIndex = tabs.findIndex(tab => tab.id === targetTab)
+  const currentIndex = tabs.findIndex((tab) => tab.id === activeTab.value)
+  const targetIndex = tabs.findIndex((tab) => tab.id === targetTab)
 
   if (targetIndex <= currentIndex) return true
 
@@ -222,8 +349,8 @@ function podeAcessarAba(targetTab: TabId): boolean {
 }
 
 function selecionarAba(targetTab: TabId) {
-  const currentIndex = tabs.findIndex(tab => tab.id === activeTab.value)
-  const targetIndex = tabs.findIndex(tab => tab.id === targetTab)
+  const currentIndex = tabs.findIndex((tab) => tab.id === activeTab.value)
+  const targetIndex = tabs.findIndex((tab) => tab.id === targetTab)
 
   if (targetIndex > currentIndex) {
     for (let i = currentIndex; i < targetIndex; i++) {
@@ -246,7 +373,7 @@ function proximaAba() {
     return
   }
   stepErrorMessage.value = ''
-  const index = tabs.findIndex(tab => tab.id === activeTab.value)
+  const index = tabs.findIndex((tab) => tab.id === activeTab.value)
   if (index < tabs.length - 1) {
     activeTab.value = tabs[index + 1].id
   }
@@ -254,7 +381,7 @@ function proximaAba() {
 
 function abaAnterior() {
   stepErrorMessage.value = ''
-  const index = tabs.findIndex(tab => tab.id === activeTab.value)
+  const index = tabs.findIndex((tab) => tab.id === activeTab.value)
   if (index > 0) {
     activeTab.value = tabs[index - 1].id
   }
@@ -263,40 +390,49 @@ function abaAnterior() {
 function resetarFormulario() {
   const hoje = hojeISO()
   form.cliente_id = ''
-  form.valor_principal = '1000'
-  form.taxa_juros_mensal = '40'
-  form.quantidade_parcelas = '2'
+  form.valor_principal = '0'
+  form.taxa_juros_mensal = '0'
+  form.quantidade_parcelas = '0'
   form.periodicidade = 'mensal'
+  form.tipo_cobranca_diario = 'seg_sex'
+  form.dias_cobranca = [...PRESETS_DIAS.seg_sex]
   form.tipo_calculo = 'price'
   form.data_contratacao = hoje
   form.primeiro_vencimento = adicionarMeses(hoje, 1)
   form.taxa_abertura = '0'
   form.status = 'ativo'
   form.observacoes = ''
+  parcelasEditadasManualmente.value = false
   activeTab.value = 'dados'
   gerarParcelasAutomaticas()
 }
 
-const payloadPreview = computed(() => ({
-  cliente_id: Number(form.cliente_id) || 0,
-  valor_principal: Number(form.valor_principal) || 0,
-  taxa_juros_mensal: Number(form.taxa_juros_mensal) || 0,
-  quantidade_parcelas: Number(form.quantidade_parcelas) || 0,
-  periodicidade: form.periodicidade,
-  tipo_calculo: form.tipo_calculo,
-  data_contratacao: form.data_contratacao,
-  primeiro_vencimento: form.primeiro_vencimento,
-  taxa_abertura: Number(form.taxa_abertura) || 0,
-  valor_parcela: valorParcelaResumo.value,
-  valor_total: valorTotalResumo.value,
-  status: form.status,
-  observacoes: form.observacoes.trim(),
-  parcelas: parcelas.value.map((p, idx) => ({
-    numero: idx + 1,
-    vencimento: p.vencimento,
-    valor: arredondar2(Number(p.valor) || 0),
-  })),
-}))
+const payloadPreview = computed(() => {
+  const isDiaria = form.periodicidade === 'diario'
+
+  return {
+    cliente_id: Number(form.cliente_id) || 0,
+    valor_principal: Number(form.valor_principal) || 0,
+    taxa_juros_mensal: Number(form.taxa_juros_mensal) || 0,
+    quantidade_parcelas: Number(form.quantidade_parcelas) || 0,
+    periodicidade: form.periodicidade,
+    tipo_cobranca_diario: isDiaria ? form.tipo_cobranca_diario : null,
+    dias_cobranca: isDiaria ? diasAtivosDiarios.value : null,
+    tipo_calculo: form.tipo_calculo,
+    data_contratacao: form.data_contratacao,
+    primeiro_vencimento: form.primeiro_vencimento,
+    taxa_abertura: Number(form.taxa_abertura) || 0,
+    valor_parcela: valorParcelaResumo.value,
+    valor_total: valorTotalResumo.value,
+    status: form.status,
+    observacoes: form.observacoes.trim(),
+    parcelas: parcelas.value.map((p, idx) => ({
+      numero: idx + 1,
+      vencimento: p.vencimento,
+      valor: arredondar2(Number(p.valor) || 0),
+    })),
+  }
+})
 
 async function salvarEmprestimo() {
   const erroDados = validarAba('dados')
@@ -405,7 +541,7 @@ onBeforeUnmount(() => {
                 v-if="clientes.length > 0"
                 v-model="form.cliente_id"
                 @change="stepErrorMessage = ''"
-                class="w-full h-10 rounded-md border px-3 text-sm cursor-pointer"
+                class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
               >
                 <option value="">
                   {{ isLoadingClientes ? 'Carregando...' : 'Selecione um cliente' }}
@@ -470,12 +606,27 @@ onBeforeUnmount(() => {
               <label class="block text-sm font-medium mb-1">Periodicidade</label>
               <select
                 v-model="form.periodicidade"
-                class="w-full h-10 rounded-md border px-3 text-sm cursor-pointer"
+                class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
               >
-                <option value="diaria">Diária</option>
+                <option value="diario">Diária</option>
                 <option value="semanal">Semanal</option>
                 <option value="quinzenal">Quinzenal</option>
                 <option value="mensal">Mensal</option>
+              </select>
+            </div>
+
+            <div v-if="form.periodicidade === 'diario'">
+              <label class="block text-sm font-medium mb-1">
+                Dias de cobrança <span class="text-red-500">*</span>
+              </label>
+              <select
+                v-model="form.tipo_cobranca_diario"
+                class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
+              >
+                <option value="seg_sex">Segunda a sexta</option>
+                <option value="seg_sab">Segunda a sábado</option>
+                <option value="todos">Todos os dias (seg a dom)</option>
+                <option value="personalizado">Personalizado</option>
               </select>
             </div>
 
@@ -516,13 +667,37 @@ onBeforeUnmount(() => {
               <label class="block text-sm font-medium mb-1">Status</label>
               <select
                 v-model="form.status"
-                class="w-full h-10 rounded-md border px-3 text-sm cursor-pointer"
+                class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
               >
                 <option value="ativo">Ativo</option>
                 <option value="pendente">Pendente</option>
                 <option value="quitado">Quitado</option>
                 <option value="cancelado">Cancelado</option>
               </select>
+            </div>
+          </div>
+
+          <!-- Dias personalizados (apenas quando periodicidade = diario e tipo = personalizado) -->
+          <div
+            v-if="form.periodicidade === 'diario' && form.tipo_cobranca_diario === 'personalizado'"
+            class="mt-5 rounded-xl border border-gray-200 bg-gray-50/70 p-4 dark:border-gray-800 dark:bg-gray-900/40"
+          >
+            <p class="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2.5">
+              Selecione os dias da semana <span class="text-red-500">*</span>
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-for="dia in OPCOES_DIAS_SEMANA"
+                :key="dia.value"
+                type="button"
+                @click="toggleDiaCobranca(dia.value)"
+                class="px-3.5 py-2 text-xs font-medium rounded-lg border cursor-pointer transition-colors"
+                :class="diasAtivosDiarios.includes(dia.value)
+                  ? 'border-primary bg-primary text-white font-semibold'
+                  : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-100 dark:bg-gray-900 dark:text-gray-200 dark:border-gray-700'"
+              >
+                {{ dia.label }}
+              </button>
             </div>
           </div>
 
@@ -545,6 +720,7 @@ onBeforeUnmount(() => {
               <p class="text-sm text-gray-500">
                 Valor médio da parcela: <strong>R$ {{ valorParcelaResumo.toFixed(2) }}</strong>
                 · Total estimado: <strong>R$ {{ valorTotalResumo.toFixed(2) }}</strong>
+                <span v-if="resumoDiasCobranca"> · Cobrança: <strong>{{ resumoDiasCobranca }}</strong></span>
               </p>
             </div>
 
@@ -599,9 +775,121 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- REVISÃO E ENVIO -->
-        <div v-if="activeTab === 'revisao'">
-          <h2 class="text-lg font-semibold mb-3">Payload JSON (POST /emprestimos)</h2>
-          <pre class="rounded-lg border bg-gray-950 text-gray-100 p-4 text-xs overflow-x-auto">{{ JSON.stringify(payloadPreview, null, 2) }}</pre>
+        <div v-if="activeTab === 'revisao'" class="space-y-5">
+          <div>
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+              Revisão do empréstimo
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900/60">
+              <p class="text-xs text-gray-500 dark:text-gray-400">Cliente</p>
+              <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
+                {{
+                  clienteSelecionado
+                    ? formatarClienteOption(clienteSelecionado)
+                    : form.cliente_id ? `#${form.cliente_id}` : '—'
+                }}
+              </p>
+            </div>
+
+            <div class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900/60">
+              <p class="text-xs text-gray-500 dark:text-gray-400">Valor principal</p>
+              <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
+                R$ {{ (Number(form.valor_principal) || 0).toFixed(2) }}
+              </p>
+            </div>
+
+            <div class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900/60">
+              <p class="text-xs text-gray-500 dark:text-gray-400">Valor médio da parcela</p>
+              <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
+                R$ {{ valorParcelaResumo.toFixed(2) }}
+              </p>
+            </div>
+
+            <div class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900/60">
+              <p class="text-xs text-gray-500 dark:text-gray-400">Total estimado</p>
+              <p class="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                R$ {{ valorTotalResumo.toFixed(2) }}
+              </p>
+            </div>
+          </div>
+
+          <div class="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900/40">
+            <dl class="divide-y divide-gray-100 text-sm dark:divide-gray-800">
+              <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-3">
+                <dt class="text-gray-500 dark:text-gray-400">Taxa de juros</dt>
+                <dd class="font-medium text-gray-900 sm:col-span-2 dark:text-white">
+                  {{ Number(form.taxa_juros_mensal) || 0 }}%
+                </dd>
+              </div>
+              <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-3">
+                <dt class="text-gray-500 dark:text-gray-400">Quantidade de parcelas</dt>
+                <dd class="font-medium text-gray-900 sm:col-span-2 dark:text-white">
+                  {{ Number(form.quantidade_parcelas) || 0 }}x ({{ form.periodicidade }})
+                </dd>
+              </div>
+              <div
+                v-if="form.periodicidade === 'diario'"
+                class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-3"
+              >
+                <dt class="text-gray-500 dark:text-gray-400">Dias de cobrança</dt>
+                <dd class="font-medium text-gray-900 sm:col-span-2 dark:text-white">
+                  {{ resumoDiasCobranca }}
+                </dd>
+              </div>
+              <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-3">
+                <dt class="text-gray-500 dark:text-gray-400">Contratação / 1º vencimento</dt>
+                <dd class="font-medium text-gray-900 sm:col-span-2 dark:text-white">
+                  {{ formatarDataBR(form.data_contratacao) }} → {{ formatarDataBR(form.primeiro_vencimento) }}
+                </dd>
+              </div>
+              <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-3">
+                <dt class="text-gray-500 dark:text-gray-400">Taxa de abertura / Status</dt>
+                <dd class="font-medium text-gray-900 sm:col-span-2 dark:text-white">
+                  R$ {{ (Number(form.taxa_abertura) || 0).toFixed(2) }} · {{ form.status }}
+                </dd>
+              </div>
+              <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-3">
+                <dt class="text-gray-500 dark:text-gray-400">Observações</dt>
+                <dd class="text-gray-900 sm:col-span-2 dark:text-white">
+                  {{ form.observacoes.trim() || '—' }}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900/40">
+            <div class="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-gray-900 dark:border-gray-800 dark:text-white">
+              Parcelas ({{ payloadPreview.parcelas.length }})
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-gray-50 text-xs uppercase text-gray-500 dark:bg-gray-900 dark:text-gray-400">
+                  <tr>
+                    <th class="px-4 py-2.5">Nº</th>
+                    <th class="px-4 py-2.5">Vencimento</th>
+                    <th class="px-4 py-2.5 text-right">Valor</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                  <tr v-for="p in payloadPreview.parcelas" :key="p.numero">
+                    <td class="px-4 py-2.5 font-medium text-gray-900 dark:text-white">{{ p.numero }}</td>
+                    <td class="px-4 py-2.5 text-gray-700 dark:text-gray-300">{{ formatarDataBR(p.vencimento) }}</td>
+                    <td class="px-4 py-2.5 text-right font-medium text-gray-900 dark:text-white">
+                      R$ {{ p.valor.toFixed(2) }}
+                    </td>
+                  </tr>
+                  <tr v-if="payloadPreview.parcelas.length === 0">
+                    <td colspan="3" class="px-4 py-4 text-center text-gray-500 dark:text-gray-400">
+                      Nenhuma parcela gerada.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <!-- ALERTAS -->

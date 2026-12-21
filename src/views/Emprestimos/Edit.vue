@@ -48,9 +48,13 @@ const parcelaSelecionada = ref<ParcelaItem | null>(null)
 const valorPagoInput = ref('')
 const dataPagamentoInput = ref(new Date().toISOString().slice(0, 10))
 
-function formatarMoeda(valor: number | string | null | undefined): string {
+function toNumber(valor: number | string | null | undefined): number {
   const num = Number(valor ?? 0)
-  return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  return Number.isFinite(num) ? num : 0
+}
+
+function formatarMoeda(valor: number | string | null | undefined): string {
+  return toNumber(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
 
 function formatarData(dataISO?: string | null): string {
@@ -61,6 +65,17 @@ function formatarData(dataISO?: string | null): string {
 
 function isPaga(status?: string): boolean {
   return (status || '').toLowerCase() === 'pago'
+}
+
+function calcularSaldoRestante(parcela: ParcelaItem): number {
+  if (isPaga(parcela.status)) return 0
+
+  if (parcela.saldo_restante !== undefined && parcela.saldo_restante !== null) {
+    return Math.max(0, Number(toNumber(parcela.saldo_restante).toFixed(2)))
+  }
+
+  const saldo = toNumber(parcela.valor) - toNumber(parcela.valor_pago)
+  return Math.max(0, Number(saldo.toFixed(2)))
 }
 
 const totalParcelas = computed(() => parcelas.value.length)
@@ -99,7 +114,7 @@ async function carregarEmprestimo() {
 
 function abrirModalBaixa(parcela: ParcelaItem) {
   parcelaSelecionada.value = parcela
-  valorPagoInput.value = String(parcela.valor ?? '')
+  valorPagoInput.value = String(calcularSaldoRestante(parcela))
   dataPagamentoInput.value = new Date().toISOString().slice(0, 10)
   successMessage.value = ''
   errorMessage.value = ''
@@ -118,18 +133,23 @@ async function confirmarBaixa() {
   errorMessage.value = ''
 
   try {
-    // Caso sua API aceite body opcional com valor_pago/data_pagamento, pode enviar aqui.
-    // Se ela apenas quitar o valor integral sem body, remova o segundo argumento.
     const { data } = await api.patch(`/parcelas/${parcela.id}/baixar`, {
-      valor_pago: Number(valorPagoInput.value) || Number(parcela.valor),
+      valor_pago: Number(valorPagoInput.value) || calcularSaldoRestante(parcela),
       data_pagamento: dataPagamentoInput.value,
     })
 
-    const atualizada: ParcelaItem | undefined = data?.data
-    if (atualizada) {
-      const idx = parcelas.value.findIndex(p => p.id === parcela.id)
-      if (idx !== -1) {
-        parcelas.value[idx] = { ...parcelas.value[idx], ...atualizada }
+    const atualizadas: ParcelaItem[] = Array.isArray(data?.parcelas_atualizadas)
+      ? data.parcelas_atualizadas
+      : data?.data
+        ? [data.data]
+        : []
+
+    if (atualizadas.length > 0) {
+      for (const item of atualizadas) {
+        const idx = parcelas.value.findIndex(p => p.id === item.id)
+        if (idx !== -1) {
+          parcelas.value[idx] = { ...parcelas.value[idx], ...item }
+        }
       }
     } else {
       await carregarEmprestimo()
@@ -252,7 +272,7 @@ watch(
                 <td class="px-4 py-3">{{ formatarData(parcela.vencimento) }}</td>
                 <td class="px-4 py-3">{{ formatarMoeda(parcela.valor) }}</td>
                 <td class="px-4 py-3">{{ formatarMoeda(parcela.valor_pago) }}</td>
-                <td class="px-4 py-3">{{ formatarMoeda(parcela.saldo_restante ?? (isPaga(parcela.status) ? 0 : parcela.valor)) }}</td>
+                <td class="px-4 py-3">{{ formatarMoeda(calcularSaldoRestante(parcela)) }}</td>
                 <td class="px-4 py-3">{{ formatarData(parcela.data_pagamento) }}</td>
                 <td class="px-4 py-3">
                   <span
@@ -294,7 +314,7 @@ watch(
           </h2>
           <p class="text-sm text-gray-500 mb-4">
             Vencimento em {{ formatarData(parcelaSelecionada.vencimento) }} —
-            Valor: <strong>{{ formatarMoeda(parcelaSelecionada.valor) }}</strong>
+            Saldo restante: <strong>{{ formatarMoeda(calcularSaldoRestante(parcelaSelecionada)) }}</strong>
           </p>
 
           <div class="space-y-4">
