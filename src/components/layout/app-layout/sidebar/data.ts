@@ -55,16 +55,6 @@ export const navItems: NavItem[] = [
     name: 'Dashboard',
     path: '/',
   },
-  // {
-  //   icon: 'lucide:wallet',
-  //   name: 'Financeiro',
-  //   path: '/calendar',
-  // },
-  // {
-  //   icon: 'lucide:hand-coins',
-  //   name: 'Cobrar',
-  //   path: '/profile',
-  // },
   {
     icon: 'lucide:users',
     name: 'Clientes',
@@ -75,6 +65,25 @@ export const navItems: NavItem[] = [
     name: 'Empréstimos',
     path: '/emprestimos/',
   },
+  {
+    icon: "lucide:wallet",
+    name: "Financeiro",
+    subItems: [
+      { "name": "Pagamentos", "path": "/financeiro/pagamento" },
+      { "name": "Fluxo de Caixa ", "path": "/financeiro/fluxocaixa" },
+      { "name": "Financeiro ", "path": "/financeiro/financeiro" }
+
+    ]
+  },
+   {
+    icon:"lucide:message-square",
+    name: "Comunicação",
+    subItems: [
+      { "name": "WhatsApp", "path": "/line-chart" },
+      { "name": "Link", "path": "/bar-chart" },
+
+    ]
+  }
 ]
 
 

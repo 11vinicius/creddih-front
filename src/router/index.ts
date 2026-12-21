@@ -45,6 +45,30 @@ const router = createRouter({
     },
 
     {
+      path: '/financeiro',
+      // Opcional: se tiver um layout compartilhado, coloque `component: () => import('../layouts/CadastrosLayout.vue')`
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: 'pagamento',
+          name: 'pagamentos',
+          component: () => import('../views/Financeiro/Pagamentos.vue'),
+        },
+        {
+          path: 'fluxocaixa',
+          name: 'FluxoCaixar',
+          component: () => import('../views/Financeiro/FluxoCaixa.vue'),
+        },
+        {
+          path: 'financeiro',
+          name: 'Financeiro',
+          component: () => import('../views/Financeiro/Financeiro.vue'),
+          props: true,
+        }
+      ],
+    },
+
+    {
       path: '/emprestimos',
       // Opcional: se tiver um layout compartilhado, coloque `component: () => import('../layouts/CadastrosLayout.vue')`
       meta: { requiresAuth: true },

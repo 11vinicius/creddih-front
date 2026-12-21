@@ -12,6 +12,7 @@ interface PerfilGerente {
   telefone: string | null
   documento: string | null
   cpf?: string | null
+  whatsapp?: string | null
   chave_pix?: string | null
   pix?: string | null
   observacoes: string | null
@@ -23,6 +24,7 @@ interface GerenteItem {
   email: string
   ativo: boolean
   cpf?: string | null
+  whatsapp?: string | null
   documento?: string | null
   chave_pix?: string | null
   perfil_gerente?: PerfilGerente | null
@@ -33,6 +35,7 @@ interface UsuarioCompleto {
   name: string
   email: string
   cpf?: string | null
+  whatsapp?: string | null
   documento?: string | null
   chave_pix?: string | null
   pix?: string | null
@@ -71,6 +74,7 @@ const formUsuario = reactive({
   name: '',
   email: '',
   cpf: '',
+  whatsapp: '',
   chave_pix: '',
   password: '',
 })
@@ -102,6 +106,16 @@ const cpfUsuario = computed(() => {
     u?.documento ||
     u?.perfil_gerente?.cpf ||
     u?.perfil_gerente?.documento ||
+    null
+  )
+})
+
+const whatsappUsuario = computed(() => {
+  const u = usuario.value
+  return (
+    u?.whatsapp ||
+    u?.perfil_gerente?.whatsapp ||
+    u?.perfil_gerente?.telefone ||
     null
   )
 })
@@ -138,6 +152,7 @@ function abrirModalEditarUsuario() {
   formUsuario.name = usuario.value.name
   formUsuario.email = usuario.value.email
   formUsuario.cpf = cpfUsuario.value ?? ''
+  formUsuario.whatsapp = whatsappUsuario.value ?? ''
   formUsuario.chave_pix = chavePixUsuario.value ?? ''
   formUsuario.password = ''
   modalEditarUsuarioAberto.value = true
@@ -183,6 +198,7 @@ async function salvarUsuario() {
       name: formUsuario.name.trim(),
       email: formUsuario.email.trim(),
       cpf: formUsuario.cpf.replace(/\D/g, '') || null,
+      whatsapp: formUsuario.whatsapp.replace(/\D/g, '') || null,
       chave_pix: formUsuario.chave_pix.trim() || null,
     }
 
@@ -382,6 +398,11 @@ onMounted(() => {
             </div>
 
             <div>
+              <p class="text-xs font-medium text-slate-500">WhatsApp</p>
+              <p class="mt-0.5 text-slate-900">{{ formatPhone(whatsappUsuario) }}</p>
+            </div>
+
+            <div>
               <p class="text-xs font-medium text-slate-500">Chave PIX</p>
               <p class="mt-0.5 text-slate-900">{{ chavePixUsuario || '—' }}</p>
             </div>
@@ -530,7 +551,7 @@ onMounted(() => {
             <div>
               <h2 class="text-lg font-semibold text-slate-900">Editar dados da conta</h2>
               <p class="text-sm text-slate-500">
-                Atualize suas informações pessoais e chave PIX.
+                Atualize suas informações pessoais, WhatsApp e chave PIX.
               </p>
             </div>
             <button
@@ -574,6 +595,16 @@ onMounted(() => {
             </div>
 
             <div>
+              <label class="mb-1 block text-xs font-medium text-slate-600">WhatsApp</label>
+              <input
+                v-model="formUsuario.whatsapp"
+                type="tel"
+                placeholder="(65) 99999-9999"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+
+            <div class="sm:col-span-2">
               <label class="mb-1 block text-xs font-medium text-slate-600">Chave PIX</label>
               <input
                 v-model="formUsuario.chave_pix"
