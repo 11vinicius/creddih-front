@@ -20,11 +20,10 @@ const emit = defineEmits<{
 
 const tabLabels: Record<StatisticTab, string> = {
   overview: 'Visão geral',
-  sales: 'Empréstimos Realizados',
   revenue: 'Receita',
 }
 
-const tabs: StatisticTab[] = ['overview', 'sales', 'revenue']
+const tabs: StatisticTab[] = ['overview',  'revenue']
 
 const datePickerRef = ref<HTMLInputElement | null>(null)
 let fp: flatpickr.Instance | null = null

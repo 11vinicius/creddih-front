@@ -1,4 +1,4 @@
-<script setup lang="ts">
+  <script setup lang="ts">
 import { BoxIcon, UsersIcon } from '@/icons/layout'
 import { Icon } from '@iconify/vue'
 

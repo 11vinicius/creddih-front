@@ -16,6 +16,11 @@ const router = createRouter({
       component: () => import('../views/Dashboard/Dashboard.vue'),
     },
     {
+      path: '/configuracao',
+      name: 'config',
+      component: () => import('../views/Config/Config.vue'),
+    },
+    {
       path: '/cliente',
       // Opcional: se tiver um layout compartilhado, coloque `component: () => import('../layouts/CadastrosLayout.vue')`
       meta: { requiresAuth: true },

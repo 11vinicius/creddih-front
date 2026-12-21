@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -10,9 +10,32 @@ import { HorizontalDotsIcon, MenuTwoIcon, SearchIcon, XIcon } from '@/icons/layo
 import ThemeToggleButton from '../../header/theme-toggler/ThemeToggler.vue'
 import { cn } from '@/utils/cn'
 
+interface SessionUser {
+  id: number
+  name: string
+  email: string
+  roles?: string[]
+}
+
 const inputRef = ref<InstanceType<typeof InputGroupInput> | null>(null)
 const isApplicationMenuOpen = ref(false)
 const { openMobile, toggleSidebar } = useSidebar()
+
+const sessionUser = ref<SessionUser | null>(null)
+
+const loadSessionUser = () => {
+  try {
+    const raw = window.sessionStorage.getItem('user')
+    sessionUser.value = raw ? (JSON.parse(raw) as SessionUser) : null
+  } catch {
+    sessionUser.value = null
+  }
+}
+
+const isAdmin = computed(() => {
+  const roles = sessionUser.value?.roles ?? []
+  return roles.some((role) => role.toLowerCase() === 'admin')
+})
 
 const toggleApplicationMenu = () => {
   isApplicationMenuOpen.value = !isApplicationMenuOpen.value
@@ -26,6 +49,7 @@ const handleKeyDown = (event: KeyboardEvent) => {
 }
 
 onMounted(() => {
+  loadSessionUser()
   document.addEventListener('keydown', handleKeyDown)
 })
 
@@ -55,6 +79,42 @@ onBeforeUnmount(() => {
         </Button>
       </div>
 
+      <!-- Right side content -->
+      <div
+        class="flex w-full items-center justify-end gap-2 px-3 py-2.5 xl:w-auto xl:px-0 xl:py-0"
+      >
+        <!-- <ThemeToggleButton /> -->
+
+        <Button
+          v-if="isAdmin"
+          as-child
+          variant="outline"
+          size="icon"
+          aria-label="Configurações"
+          title="Configurações"
+          class="flex h-10 w-10 items-center justify-center rounded-lg border-gray-200 text-gray-500 hover:bg-gray-100 xl:h-11 xl:w-11 dark:border-gray-800 dark:text-gray-400 dark:hover:bg-gray-800"
+        >
+          <RouterLink to="/configuracao">
+            <!-- Ícone de engrenagem (substitua pelo seu SettingsIcon de @/icons/layout se tiver) -->
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="size-5"
+              aria-hidden="true"
+            >
+              <path
+                d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+              />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </RouterLink>
+        </Button>
+      </div>
     </div>
   </header>
 </template>
