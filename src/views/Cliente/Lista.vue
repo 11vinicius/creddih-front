@@ -2,8 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
-import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table' // ajuste o caminho se necessário
-import { api } from '@/services/api' // ajuste o caminho para o seu api.ts
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
+import { api } from '@/services/api'
 
 interface SessionUser {
   id?: number
@@ -100,6 +100,7 @@ const toItem = ref<number | null>(null)
 
 const clienteSelecionado = ref<Cliente | null>(null)
 let searchTimeout: ReturnType<typeof setTimeout> | null = null
+let abortController: AbortController | null = null
 
 const storageBaseUrl = computed(() => {
   if (import.meta.env.VITE_STORAGE_URL) {
@@ -115,16 +116,28 @@ function getDocumentUrl(path: string | null): string | null {
   return `${storageBaseUrl.value}/${path.replace(/^\/+/, '')}`
 }
 
+function onlyDigits(value: string | null | undefined): string {
+  return String(value ?? '').replace(/\D/g, '')
+}
+
+function normalizeText(value: string | null | undefined): string {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+}
+
 function formatCpf(cpf: string | null): string {
   if (!cpf) return '—'
-  const digits = cpf.replace(/\D/g, '')
+  const digits = onlyDigits(cpf)
   if (digits.length !== 11) return cpf
   return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
 }
 
 function formatPhone(phone: string | null): string {
   if (!phone) return '—'
-  const digits = phone.replace(/\D/g, '')
+  const digits = onlyDigits(phone)
   if (digits.length === 11) return digits.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3')
   if (digits.length === 10) return digits.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3')
   return phone
@@ -156,27 +169,82 @@ function statusBadgeClass(status: string): string {
   }
 }
 
+function matchesCliente(cliente: Cliente, rawSearch: string, status: string): boolean {
+  if (status && normalizeText(cliente.status) !== normalizeText(status)) {
+    return false
+  }
+
+  const query = normalizeText(rawSearch)
+  if (!query) return true
+
+  const queryDigits = onlyDigits(rawSearch)
+  const nome = normalizeText(cliente.nome_completo)
+  const email = normalizeText(cliente.email)
+  const cidade = normalizeText(cliente.cidade)
+  const cpfDigits = onlyDigits(cliente.cpf)
+
+  const matchText = nome.includes(query) || email.includes(query) || cidade.includes(query)
+  const matchCpf = queryDigits.length > 0 && cpfDigits.includes(queryDigits)
+
+  return matchText || matchCpf
+}
+
 async function fetchClientes(page = currentPage.value) {
+  abortController?.abort()
+  abortController = new AbortController()
+
   loading.value = true
   errorMessage.value = null
 
   try {
+    const rawSearch = search.value.trim()
+    const digitsOnly = onlyDigits(rawSearch)
+    const hasActiveFilter = Boolean(rawSearch || statusFilter.value)
+
     const params: Record<string, string | number> = {
       page,
-      per_page: perPage.value,
+      per_page: hasActiveFilter ? 500 : perPage.value,
     }
-    if (search.value.trim()) params.search = search.value.trim()
-    if (statusFilter.value) params.status = statusFilter.value
 
-    const { data } = await api.get<PaginatedClientesResponse>('/clientes', { params })
+    if (rawSearch) {
+      params.search = rawSearch
+      params.q = rawSearch
+      if (digitsOnly.length >= 1) {
+        params.cpf = digitsOnly
+      }
+    }
 
-    clientes.value = data.data ?? []
-    currentPage.value = data.current_page ?? 1
-    lastPage.value = data.last_page ?? 1
-    total.value = data.total ?? clientes.value.length
-    fromItem.value = data.from ?? (clientes.value.length ? 1 : null)
-    toItem.value = data.to ?? (clientes.value.length ? clientes.value.length : null)
+    if (statusFilter.value) {
+      params.status = statusFilter.value
+    }
+
+    const { data } = await api.get<PaginatedClientesResponse | Cliente[]>('/clientes', {
+      params,
+      signal: abortController.signal,
+    })
+
+    const rawList = Array.isArray(data) ? data : (data.data ?? [])
+    const filteredList = hasActiveFilter
+      ? rawList.filter((cliente) => matchesCliente(cliente, rawSearch, statusFilter.value))
+      : rawList
+
+    clientes.value = filteredList
+
+    if (Array.isArray(data) || hasActiveFilter) {
+      currentPage.value = 1
+      lastPage.value = 1
+      total.value = filteredList.length
+      fromItem.value = filteredList.length ? 1 : null
+      toItem.value = filteredList.length ? filteredList.length : null
+    } else {
+      currentPage.value = data.current_page ?? 1
+      lastPage.value = data.last_page ?? 1
+      total.value = data.total ?? filteredList.length
+      fromItem.value = data.from ?? (filteredList.length ? 1 : null)
+      toItem.value = data.to ?? (filteredList.length ? filteredList.length : null)
+    }
   } catch (err: any) {
+    if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') return
     errorMessage.value =
       err?.response?.data?.message || 'Não foi possível carregar a lista de clientes.'
   } finally {
@@ -189,7 +257,7 @@ watch(search, () => {
   searchTimeout = setTimeout(() => {
     currentPage.value = 1
     fetchClientes(1)
-  }, 350)
+  }, 300)
 })
 
 watch(statusFilter, () => {
@@ -216,6 +284,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (searchTimeout) clearTimeout(searchTimeout)
+  abortController?.abort()
 })
 </script>
 
@@ -368,13 +437,13 @@ onBeforeUnmount(() => {
                       Detalhes
                     </button>
 
-                  <RouterLink
-                    v-if="isAdmin"
-                    :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
-                    class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
-                  >
-                    Editar
-                  </RouterLink>
+                    <RouterLink
+                      v-if="isAdmin"
+                      :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
+                      class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
+                    >
+                      Editar
+                    </RouterLink>
                   </div>
                 </TableCell>
               </TableRow>

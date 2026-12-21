@@ -1,6 +1,38 @@
 import axios from 'axios'
 
 const PUBLIC_ROUTES = ['/auth/login']
+const MIN_LOADING_MS = 1500
+
+export const AUTH_LOADING_EVENT = 'auth-layout:loading'
+
+function emitLoading(active: boolean) {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(AUTH_LOADING_EVENT, { detail: { active } }))
+}
+
+let activeRequests = 0
+let minTimer: ReturnType<typeof setTimeout> | null = null
+let minElapsed = true
+
+function startRequestLoading() {
+  activeRequests += 1
+  if (activeRequests === 1) {
+    minElapsed = false
+    if (minTimer) clearTimeout(minTimer)
+    emitLoading(true)
+    minTimer = setTimeout(() => {
+      minElapsed = true
+      if (activeRequests === 0) emitLoading(false)
+    }, MIN_LOADING_MS)
+  }
+}
+
+function stopRequestLoading() {
+  activeRequests = Math.max(0, activeRequests - 1)
+  if (activeRequests === 0 && minElapsed) {
+    emitLoading(false)
+  }
+}
 
 export function getToken(): string | null {
   if (typeof window === 'undefined') return null
@@ -9,7 +41,6 @@ export function getToken(): string | null {
     sessionStorage.getItem('access_token')
   )
 }
-
 
 export function clearAuth(): void {
   if (typeof window === 'undefined') return
@@ -27,9 +58,10 @@ export const api = axios.create({
   },
 })
 
-// Envia o token Bearer automaticamente em todas as rotas exceto públicas
 api.interceptors.request.use(
   (config) => {
+    startRequestLoading()
+
     const url = config.url || ''
     const isPublicRoute = PUBLIC_ROUTES.some((route) => url.includes(route))
 
@@ -51,13 +83,20 @@ api.interceptors.request.use(
 
     return config
   },
-  (error) => Promise.reject(error),
+  (error) => {
+    stopRequestLoading()
+    return Promise.reject(error)
+  },
 )
 
-// Trata token expirado/inválido (401)
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    stopRequestLoading()
+    return response
+  },
   (error) => {
+    stopRequestLoading()
+
     const status = error.response?.status
     const url = error.config?.url || ''
     const isLoginRequest = url.includes('/auth/login')

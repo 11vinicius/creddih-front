@@ -308,7 +308,7 @@ onBeforeUnmount(() => {
             class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
           >
             <option value="">Todas</option>
-            <option value="diaria">Diária</option>
+            <option value="diario">Diária</option>
             <option value="semanal">Semanal</option>
             <option value="quinzenal">Quinzenal</option>
             <option value="mensal">Mensal</option>
