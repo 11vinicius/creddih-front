@@ -60,6 +60,8 @@ interface PaginatedEmprestimosResponse {
   total?: number
 }
 
+const MAX_PAGES_FALLBACK = 20
+
 const isAdmin = computed(() => {
   if (typeof window === 'undefined') return false
 
@@ -77,6 +79,7 @@ const isAdmin = computed(() => {
 const emprestimos = ref<Emprestimo[]>([])
 const loading = ref(false)
 const errorMessage = ref<string | null>(null)
+const avisoBuscaLocal = ref<string | null>(null)
 
 const search = ref('')
 const statusFilter = ref('')
@@ -90,6 +93,7 @@ const toItem = ref<number | null>(null)
 
 const emprestimoSelecionado = ref<Emprestimo | null>(null)
 let searchTimeout: ReturnType<typeof setTimeout> | null = null
+let activeRequestId = 0
 
 const storageBaseUrl = computed(() => {
   if (import.meta.env.VITE_STORAGE_URL) {
@@ -108,6 +112,72 @@ function normalizeKey(value: string | null | undefined): string {
     .trim()
 }
 
+function onlyDigits(value: string | null | undefined): string {
+  return String(value ?? '').replace(/\D/g, '')
+}
+
+function parseMoneyQuery(raw: string): number | null {
+  const cleaned = raw
+    .replace(/R\$/gi, '')
+    .replace(/\s+/g, '')
+    .replace(/\.(?=\d{3}(\D|$))/g, '')
+    .replace(',', '.')
+  if (!cleaned) return null
+  const num = Number(cleaned)
+  return Number.isNaN(num) ? null : num
+}
+
+function formatMoney(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '—'
+  const num = Number(value)
+  if (Number.isNaN(num)) return String(value)
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(num)
+}
+
+function matchesSearch(emprestimo: Emprestimo, rawTerm: string): boolean {
+  const term = rawTerm.trim()
+  if (!term) return true
+
+  const normTerm = normalizeKey(term)
+  const digitsTerm = onlyDigits(term)
+  const moneyTerm = parseMoneyQuery(term)
+
+  const idMatch = String(emprestimo.id) === term.replace(/^#/, '')
+  const clienteIdMatch = String(emprestimo.cliente_id) === term.replace(/^#/, '')
+  const nomeMatch = normalizeKey(emprestimo.cliente?.nome_completo).includes(normTerm)
+  const cpfMatch =
+    digitsTerm.length > 0 && onlyDigits(emprestimo.cliente?.cpf).includes(digitsTerm)
+
+  const valores = [
+    emprestimo.valor_principal,
+    emprestimo.valor_parcela,
+    emprestimo.valor_total,
+  ]
+
+  const valorMatch = valores.some((v) => {
+    const rawStr = String(v ?? '')
+    const num = Number(v)
+    const formatted = formatMoney(v)
+    return (
+      normalizeKey(formatted).includes(normTerm) ||
+      rawStr.includes(term) ||
+      (moneyTerm !== null && !Number.isNaN(num) && Math.abs(num - moneyTerm) < 0.005)
+    )
+  })
+
+  return idMatch || clienteIdMatch || nomeMatch || cpfMatch || valorMatch
+}
+
+function matchesPeriodicidade(emprestimo: Emprestimo, filtro: string): boolean {
+  if (!filtro) return true
+  const alvo = normalizeKey(filtro)
+  const itemPer = normalizeKey(emprestimo.periodicidade)
+  if (alvo === 'diaria' || alvo === 'diario') {
+    return itemPer === 'diaria' || itemPer === 'diario'
+  }
+  return itemPer === alvo
+}
+
 function podePagarParcela(emprestimo: Emprestimo | null | undefined): boolean {
   if (!emprestimo || !emprestimo.id) return false
   return isAdmin.value && normalizeKey(emprestimo.status) !== 'quitado'
@@ -121,16 +191,9 @@ function getDocumentUrl(path: string | null | undefined): string | null {
 
 function formatCpf(cpf: string | null | undefined): string {
   if (!cpf) return '—'
-  const digits = cpf.replace(/\D/g, '')
+  const digits = onlyDigits(cpf)
   if (digits.length !== 11) return cpf
   return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
-}
-
-function formatMoney(value: string | number | null | undefined): string {
-  if (value === null || value === undefined || value === '') return '—'
-  const num = Number(value)
-  if (Number.isNaN(num)) return String(value)
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(num)
 }
 
 function formatPercent(value: string | number | null | undefined): string {
@@ -151,6 +214,7 @@ function formatPeriodicidade(periodicidade: string | null | undefined): string {
   if (!periodicidade) return '—'
   const map: Record<string, string> = {
     diaria: 'Diária',
+    diario: 'Diária',
     semanal: 'Semanal',
     quinzenal: 'Quinzenal',
     mensal: 'Mensal',
@@ -196,42 +260,92 @@ function nomeCliente(emprestimo: Emprestimo | null | undefined): string {
   return emprestimo.cliente?.nome_completo || `Cliente #${emprestimo.cliente_id}`
 }
 
+async function requestPage(page: number, termoBusca: string, pageSize = perPage.value) {
+  const params: Record<string, string | number> = {
+    page,
+    per_page: pageSize,
+  }
+  if (termoBusca) {
+    params.search = termoBusca
+    params.q = termoBusca
+    params.cpf = onlyDigits(termoBusca) || termoBusca
+  }
+  if (statusFilter.value) params.status = statusFilter.value
+  if (periodicidadeFilter.value) params.periodicidade = periodicidadeFilter.value
+
+  const { data } = await api.get<PaginatedEmprestimosResponse>('/emprestimos', { params })
+  return {
+    data,
+    items: Array.isArray(data?.data) ? data.data.filter(Boolean) : [],
+  }
+}
+
 async function fetchEmprestimos(page = currentPage.value) {
+  const reqId = ++activeRequestId
   loading.value = true
   errorMessage.value = null
+  avisoBuscaLocal.value = null
 
   try {
-    const params: Record<string, string | number> = {
-      page,
-      per_page: perPage.value,
+    const termoBusca = search.value.trim()
+    const temPeriodicidade = Boolean(periodicidadeFilter.value)
+    const { data, items } = await requestPage(page, termoBusca)
+    if (reqId !== activeRequestId) return
+
+    let lista = items.filter((item) => matchesPeriodicidade(item, periodicidadeFilter.value))
+
+    const serverFiltered =
+      !termoBusca ||
+      (items.length > 0 && items.every((item) => matchesSearch(item, termoBusca)))
+
+    if (termoBusca && !serverFiltered) {
+      const firstPageMatches = lista.filter((item) => matchesSearch(item, termoBusca))
+      const apiLastPage = Math.max(1, data?.last_page ?? 1)
+
+      if (firstPageMatches.length > 0) {
+        lista = firstPageMatches
+        avisoBuscaLocal.value =
+          'O servidor não filtrou a pesquisa; a mostrar correspondências da página atual.'
+      } else if (apiLastPage > 1) {
+        const acumulados: Emprestimo[] = []
+        const pagesToScan = Math.min(apiLastPage, MAX_PAGES_FALLBACK)
+
+        for (let p = 1; p <= pagesToScan; p++) {
+          if (p === page) continue
+          const res = await requestPage(p, termoBusca, 50)
+          if (reqId !== activeRequestId) return
+          const matches = res.items.filter(
+            (item) =>
+              matchesPeriodicidade(item, periodicidadeFilter.value) &&
+              matchesSearch(item, termoBusca),
+          )
+          acumulados.push(...matches)
+        }
+
+        // lista = acumulados
+        // avisoBuscaLocal.value =
+        //   apiLastPage > MAX_PAGES_FALLBACK
+        //     ? `Pesquisa local executada nas primeiras ${MAX_PAGES_FALLBACK} páginas (servidor ignorou o filtro).`
+        //     : 'Pesquisa local executada em todas as páginas (servidor ignorou o filtro).'
+      } else {
+        lista = []
+      }
     }
-    if (search.value.trim()) params.search = search.value.trim()
-    if (statusFilter.value) params.status = statusFilter.value
-    if (periodicidadeFilter.value) params.periodicidade = periodicidadeFilter.value
 
-    const { data } = await api.get<PaginatedEmprestimosResponse>('/emprestimos', { params })
-
-    let lista = Array.isArray(data?.data) ? data.data.filter(Boolean) : []
-    const temFiltroLocal = Boolean(periodicidadeFilter.value)
-
-    if (periodicidadeFilter.value) {
-      const alvoPeriodicidade = normalizeKey(periodicidadeFilter.value)
-      lista = lista.filter(
-        (item) => normalizeKey(item.periodicidade) === alvoPeriodicidade,
-      )
-    }
+    const temFiltroLocal = temPeriodicidade || (Boolean(termoBusca) && !serverFiltered)
 
     emprestimos.value = lista
-    currentPage.value = data?.current_page ?? 1
-    lastPage.value = Math.max(1, data?.last_page ?? 1)
+    currentPage.value = temFiltroLocal ? 1 : (data?.current_page ?? 1)
+    lastPage.value = temFiltroLocal ? 1 : Math.max(1, data?.last_page ?? 1)
     total.value = temFiltroLocal ? lista.length : (data?.total ?? lista.length)
-    fromItem.value = data?.from ?? (lista.length ? 1 : null)
-    toItem.value = data?.to ?? (lista.length ? lista.length : null)
+    fromItem.value = lista.length ? 1 : (data?.from ?? null)
+    toItem.value = lista.length ? lista.length : (data?.to ?? null)
   } catch (err: any) {
+    if (reqId !== activeRequestId) return
     errorMessage.value =
       err?.response?.data?.message || 'Não foi possível carregar a lista de empréstimos.'
   } finally {
-    loading.value = false
+    if (reqId === activeRequestId) loading.value = false
   }
 }
 
@@ -273,7 +387,6 @@ onBeforeUnmount(() => {
 <template>
   <AdminLayout>
     <div class="space-y-6 p-4 sm:p-6">
-      <!-- Cabeçalho -->
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 class="text-2xl font-semibold text-slate-900">Empréstimos</h1>
@@ -289,7 +402,6 @@ onBeforeUnmount(() => {
         </RouterLink>
       </div>
 
-      <!-- Filtros -->
       <div class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
         <div class="sm:col-span-2">
           <label class="mb-1 block text-xs font-medium text-slate-600">Buscar</label>
@@ -308,7 +420,7 @@ onBeforeUnmount(() => {
             class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
           >
             <option value="">Todas</option>
-            <option value="diario">Diária</option>
+            <option value="diaria">Diária</option>
             <option value="semanal">Semanal</option>
             <option value="quinzenal">Quinzenal</option>
             <option value="mensal">Mensal</option>
@@ -329,7 +441,6 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Erro -->
       <div
         v-if="errorMessage"
         class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
@@ -337,7 +448,6 @@ onBeforeUnmount(() => {
         {{ errorMessage }}
       </div>
 
-      <!-- Tabela -->
       <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div class="overflow-x-auto">
           <Table class="divide-y divide-slate-200 text-left text-sm">
@@ -451,7 +561,6 @@ onBeforeUnmount(() => {
           </Table>
         </div>
 
-        <!-- Paginação -->
         <div class="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
           <div>
             Mostrando
@@ -501,7 +610,6 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Modal de Detalhes -->
       <div
         v-if="emprestimoSelecionado"
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
