@@ -502,8 +502,8 @@ onBeforeUnmount(() => {
 
 <template>
   <AdminLayout>
-    <div class="w-full max-w-6xl mx-auto p-6">
-      <div class="mb-6 flex items-center justify-between gap-4">
+    <div class="w-full max-w-6xl mx-auto p-4 sm:p-6">
+      <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 class="text-2xl font-semibold">Cadastro de empréstimo</h1>
           <p class="text-sm text-gray-500">
@@ -514,7 +514,7 @@ onBeforeUnmount(() => {
         <Button
           type="button"
           variant="outline"
-          class="cursor-pointer"
+          class="w-full sm:w-auto cursor-pointer"
           @click="router.push('/emprestimos')"
         >
           Voltar para empréstimos
@@ -538,14 +538,14 @@ onBeforeUnmount(() => {
       </Alert>
 
       <!-- Abas -->
-      <div class="flex flex-wrap border-b mb-6 gap-2">
+      <div class="flex flex-col sm:flex-row sm:flex-wrap border-b mb-6 gap-1 sm:gap-2">
         <button
           v-for="tab in tabs"
           :key="tab.id"
           type="button"
           :disabled="!podeAcessarAba(tab.id)"
           @click="selecionarAba(tab.id)"
-          class="px-5 py-3 text-sm font-medium border-b-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          class="px-4 py-2.5 sm:px-5 sm:py-3 text-sm font-medium border-b-2 transition-colors cursor-pointer text-left sm:text-center disabled:opacity-50 disabled:cursor-not-allowed"
           :class="activeTab === tab.id
             ? 'border-primary text-primary'
             : 'border-transparent text-gray-500 hover:text-gray-900'"
@@ -741,7 +741,7 @@ onBeforeUnmount(() => {
 
         <!-- PARCELAS -->
         <div v-if="activeTab === 'parcelas'">
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 mb-4">
             <div>
               <h2 class="text-lg font-semibold">Cronograma de parcelas</h2>
               <p class="text-sm text-gray-500">
@@ -754,14 +754,51 @@ onBeforeUnmount(() => {
             <Button
               type="button"
               variant="outline"
-              class="cursor-pointer"
+              class="w-full sm:w-auto cursor-pointer"
               @click="gerarParcelasAutomaticas"
             >
               Recalcular automaticamente
             </Button>
           </div>
 
-          <div class="overflow-x-auto border rounded-lg">
+          <!-- Mobile: parcelas empilhadas -->
+          <div class="divide-y divide-gray-200 border rounded-lg bg-white md:hidden dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900/40">
+            <div
+              v-for="(parcela, index) in parcelas"
+              :key="`m-${parcela.numero}`"
+              class="space-y-3 p-4"
+            >
+              <div class="text-sm font-semibold text-gray-900 dark:text-white">
+                Parcela #{{ index + 1 }}
+              </div>
+              <div class="space-y-1">
+                <label class="block text-xs text-gray-500 dark:text-gray-400">Vencimento</label>
+                <input
+                  v-model="parcela.vencimento"
+                  type="date"
+                  @change="parcelasEditadasManualmente = true"
+                  class="h-10 w-full rounded-md border px-3 text-sm"
+                />
+              </div>
+              <div class="space-y-1">
+                <label class="block text-xs text-gray-500 dark:text-gray-400">Valor (R$)</label>
+                <input
+                  v-model.number="parcela.valor"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  @input="parcelasEditadasManualmente = true"
+                  class="h-10 w-full rounded-md border px-3 text-sm"
+                />
+              </div>
+            </div>
+            <div v-if="parcelas.length === 0" class="p-6 text-center text-sm text-gray-500">
+              Nenhuma parcela gerada.
+            </div>
+          </div>
+
+          <!-- Desktop: tabela -->
+          <div class="hidden overflow-x-auto border rounded-lg md:block">
             <table class="w-full text-sm text-left">
               <thead class="bg-gray-50 border-b">
                 <tr>
@@ -891,7 +928,36 @@ onBeforeUnmount(() => {
             <div class="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-gray-900 dark:border-gray-800 dark:text-white">
               Parcelas ({{ payloadPreview.parcelas.length }})
             </div>
-            <div class="overflow-x-auto">
+
+            <!-- Mobile: parcelas empilhadas -->
+            <div class="divide-y divide-gray-100 md:hidden dark:divide-gray-800">
+              <div
+                v-for="p in payloadPreview.parcelas"
+                :key="`rev-m-${p.numero}`"
+                class="space-y-1 p-4 text-sm"
+              >
+                <div class="flex justify-between">
+                  <span class="text-gray-500 dark:text-gray-400">Parcela</span>
+                  <span class="font-medium text-gray-900 dark:text-white">#{{ p.numero }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-500 dark:text-gray-400">Vencimento</span>
+                  <span class="text-gray-700 dark:text-gray-300">{{ formatarDataBR(p.vencimento) }}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-500 dark:text-gray-400">Valor</span>
+                  <span class="font-semibold text-gray-900 dark:text-white">
+                    R$ {{ p.valor.toFixed(2) }}
+                  </span>
+                </div>
+              </div>
+              <div v-if="payloadPreview.parcelas.length === 0" class="p-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                Nenhuma parcela gerada.
+              </div>
+            </div>
+
+            <!-- Desktop: tabela -->
+            <div class="hidden overflow-x-auto md:block">
               <table class="w-full text-left text-sm">
                 <thead class="bg-gray-50 text-xs uppercase text-gray-500 dark:bg-gray-900 dark:text-gray-400">
                   <tr>
@@ -920,24 +986,24 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- Rodapé de navegação e envio -->
-        <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+        <div class="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t pt-5">
           <Button
             v-if="activeTab !== 'dados'"
             type="button"
             variant="outline"
-            class="cursor-pointer"
+            class="w-full sm:w-auto cursor-pointer"
             :disabled="isSubmitting"
             @click="abaAnterior"
           >
             Anterior
           </Button>
-          <div v-else />
+          <div v-else class="hidden sm:block" />
 
-          <div class="flex items-center gap-3">
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <Button
               v-if="activeTab !== 'revisao'"
               type="button"
-              class="cursor-pointer"
+              class="w-full sm:w-auto cursor-pointer"
               :disabled="isSubmitting"
               @click="proximaAba"
             >
@@ -947,7 +1013,7 @@ onBeforeUnmount(() => {
             <Button
               v-else
               type="submit"
-              class="cursor-pointer"
+              class="w-full sm:w-auto cursor-pointer"
               :disabled="isSubmitting"
             >
               {{ isSubmitting ? 'Salvando...' : 'Salvar empréstimo' }}

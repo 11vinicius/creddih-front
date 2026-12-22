@@ -343,9 +343,99 @@ onBeforeUnmount(() => {
         {{ errorMessage }}
       </div>
 
-      <!-- Tabela -->
+      <!-- Listagem -->
       <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="overflow-x-auto">
+        <!-- Mobile: cards verticais sem rolagem lateral -->
+        <div class="divide-y divide-slate-200 md:hidden">
+          <div v-if="loading && clientes.length === 0" class="p-8 text-center text-sm text-slate-500">
+            Carregando clientes...
+          </div>
+
+          <div v-else-if="clientes.length === 0" class="p-8 text-center text-sm text-slate-500">
+            Nenhum cliente encontrado.
+          </div>
+
+          <div
+            v-for="cliente in clientes"
+            :key="`m-${cliente.id}`"
+            class="space-y-3 p-4"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex min-w-0 items-center gap-3">
+                <img
+                  v-if="getDocumentUrl(cliente.selfie_cliente)"
+                  :src="getDocumentUrl(cliente.selfie_cliente)!"
+                  :alt="cliente.nome_completo"
+                  class="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
+                  loading="lazy"
+                />
+                <div
+                  v-else
+                  class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
+                >
+                  {{ cliente.nome_completo.slice(0, 2).toUpperCase() }}
+                </div>
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-semibold text-slate-900">
+                    {{ cliente.nome_completo }}
+                  </p>
+                  <p class="truncate text-xs text-slate-500">
+                    #{{ cliente.id }} · {{ cliente.email }}
+                  </p>
+                </div>
+              </div>
+
+              <span
+                class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize"
+                :class="statusBadgeClass(cliente.status)"
+              >
+                {{ cliente.status }}
+              </span>
+            </div>
+
+            <div class="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs">
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">CPF</span>
+                <span class="font-mono font-medium text-slate-800">{{ formatCpf(cliente.cpf) }}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Telefone</span>
+                <span class="font-medium text-slate-800">{{ formatPhone(cliente.telefone_1) }}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Cidade/UF</span>
+                <span class="font-medium text-slate-800">
+                  {{ cliente.cidade || '—' }}<span v-if="cliente.estado">/{{ cliente.estado }}</span>
+                </span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Renda Mensal</span>
+                <span class="font-semibold text-slate-900">{{ formatMoney(cliente.renda_mensal) }}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <button
+                type="button"
+                class="flex w-full items-center justify-center rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                @click="abrirDetalhes(cliente)"
+              >
+                Detalhes
+              </button>
+
+              <RouterLink
+                v-if="isAdmin"
+                :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
+                class="flex w-full items-center justify-center rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+              >
+                Editar
+              </RouterLink>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desktop: tabela tradicional -->
+        <div class="hidden overflow-x-auto md:block">
           <Table class="divide-y divide-slate-200 text-left text-sm">
             <TableHeader class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
               <TableRow>
@@ -465,7 +555,7 @@ onBeforeUnmount(() => {
             registros
           </div>
 
-          <div class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               :disabled="currentPage <= 1 || loading"
@@ -519,7 +609,7 @@ onBeforeUnmount(() => {
                 {{ clienteSelecionado.email }} · CPF {{ formatCpf(clienteSelecionado.cpf) }}
               </p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <RouterLink
                 v-if="isAdmin && clienteSelecionado"
                 :to="{ name: 'EditarUsuarios', params: { id: clienteSelecionado.id } }"

@@ -181,9 +181,9 @@ watch(
 
 <template>
   <AdminLayout>
-    <div class="w-full max-w-6xl mx-auto p-6">
+    <div class="w-full max-w-6xl mx-auto p-4 sm:p-6">
       <!-- Cabeçalho -->
-      <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div>
           <h1 class="text-2xl font-semibold">
             Baixar parcelas {{ emprestimoId ? `— Empréstimo #${emprestimoId}` : '' }}
@@ -196,7 +196,7 @@ watch(
         <Button
           type="button"
           variant="outline"
-          class="cursor-pointer"
+          class="w-full sm:w-auto cursor-pointer"
           @click="router.push('/emprestimos')"
         >
           Voltar para empréstimos
@@ -238,8 +238,78 @@ watch(
           </div>
         </div>
 
-        <!-- Tabela de parcelas -->
-        <div class="overflow-x-auto border rounded-lg">
+        <!-- Mobile: cards verticais sem rolagem lateral -->
+        <div class="divide-y divide-gray-200 border rounded-lg bg-white md:hidden">
+          <div
+            v-if="parcelas.length === 0"
+            class="p-6 text-center text-sm text-gray-500"
+          >
+            Nenhuma parcela encontrada para este empréstimo.
+          </div>
+
+          <div
+            v-for="parcela in parcelas"
+            :key="`m-${parcela.id}`"
+            class="space-y-3 p-4 text-sm"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-gray-900">Parcela #{{ parcela.numero }}</span>
+              <span
+                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
+                :class="isPaga(parcela.status)
+                  ? 'bg-green-100 text-green-800'
+                  : 'bg-amber-100 text-amber-800'"
+              >
+                {{ isPaga(parcela.status) ? 'Pago' : (parcela.status || 'Pendente') }}
+              </span>
+            </div>
+
+            <div class="space-y-1.5 rounded-lg bg-gray-50 p-3 text-xs">
+              <div class="flex justify-between gap-2">
+                <span class="text-gray-500">Vencimento</span>
+                <span class="font-medium text-gray-800">{{ formatarData(parcela.vencimento) }}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-gray-500">Valor</span>
+                <span class="font-medium text-gray-900">{{ formatarMoeda(parcela.valor) }}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-gray-500">Valor pago</span>
+                <span class="font-medium text-gray-800">{{ formatarMoeda(parcela.valor_pago) }}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-gray-500">Saldo restante</span>
+                <span class="font-semibold text-gray-900">{{ formatarMoeda(calcularSaldoRestante(parcela)) }}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-gray-500">Data pagamento</span>
+                <span class="font-medium text-gray-800">{{ formatarData(parcela.data_pagamento) }}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <Button
+                v-if="!isPaga(parcela.status)"
+                type="button"
+                size="sm"
+                class="w-full cursor-pointer"
+                :disabled="isSubmittingId === parcela.id"
+                @click="abrirModalBaixa(parcela)"
+              >
+                {{ isSubmittingId === parcela.id ? 'Baixando...' : 'Baixar parcela' }}
+              </Button>
+              <div
+                v-else
+                class="py-1.5 text-center text-xs font-medium text-gray-400"
+              >
+                Quitada
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desktop: tabela tradicional -->
+        <div class="hidden overflow-x-auto border rounded-lg md:block">
           <table class="w-full text-sm text-left">
             <thead class="bg-gray-50 border-b">
               <tr>
@@ -339,18 +409,18 @@ watch(
             </div>
           </div>
 
-          <div class="mt-6 flex justify-end gap-2">
+          <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             <Button
               type="button"
               variant="outline"
-              class="cursor-pointer"
+              class="w-full sm:w-auto cursor-pointer"
               @click="fecharModalBaixa"
             >
               Cancelar
             </Button>
             <Button
               type="button"
-              class="cursor-pointer"
+              class="w-full sm:w-auto cursor-pointer"
               :disabled="isSubmittingId !== null"
               @click="confirmarBaixa"
             >
