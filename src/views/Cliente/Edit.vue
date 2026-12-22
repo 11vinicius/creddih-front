@@ -9,6 +9,13 @@ import AdminLayout from '@/components/layout/AdminLayout.vue'
 
 type TabId = 'pessoais' | 'documentacao' | 'profissionais'
 
+interface CampoForm {
+  name: string
+  label: string
+  type?: string
+  required?: boolean
+}
+
 const props = defineProps<{
   id?: string | number
 }>()
@@ -116,7 +123,7 @@ const existingDocuments = reactive<Record<string, string | null>>({
 const objectUrlKeys = new Set<string>()
 const fileInputs = reactive<Record<string, HTMLInputElement | null>>({})
 
-const camposPessoais = [
+const camposPessoais: CampoForm[] = [
   { name: 'nome_completo', label: 'Nome completo', required: true },
   { name: 'email', label: 'E-mail', type: 'email' },
   { name: 'cpf', label: 'CPF' },
@@ -133,20 +140,26 @@ const camposPessoais = [
   { name: 'endereco', label: 'Endereço' },
   { name: 'cidade', label: 'Cidade' },
   { name: 'estado', label: 'Estado' },
+  { name: 'nome_conjuge', label: 'Nome do cônjuge' },
+  { name: 'telefone_conjuge', label: 'Telefone do cônjuge' },
+  { name: 'endereco_residencial', label: 'Endereço residencial' },
+]
+
+const camposPais: CampoForm[] = [
   { name: 'nome_pai', label: 'Nome do pai' },
   { name: 'telefone_pai', label: 'Telefone do pai' },
   { name: 'nome_mae', label: 'Nome da mãe' },
   { name: 'telefone_mae', label: 'Telefone da mãe' },
-  { name: 'nome_conjuge', label: 'Nome do cônjuge' },
-  { name: 'telefone_conjuge', label: 'Telefone do cônjuge' },
-  { name: 'endereco_residencial', label: 'Endereço residencial' },
+]
+
+const camposReferencias: CampoForm[] = [
   { name: 'nome_referencia_1', label: 'Nome da referência 1' },
   { name: 'telefone_referencia_1', label: 'Telefone da referência 1' },
   { name: 'nome_referencia_2', label: 'Nome da referência 2' },
   { name: 'telefone_referencia_2', label: 'Telefone da referência 2' },
 ]
 
-const camposProfissionais = [
+const camposProfissionais: CampoForm[] = [
   { name: 'profissao', label: 'Profissão' },
   { name: 'renda_mensal', label: 'Renda mensal', type: 'number' },
   { name: 'renda_extra', label: 'Renda extra', type: 'number' },
@@ -512,38 +525,84 @@ onUnmounted(() => {
 
         <form @submit.prevent="atualizarCliente">
           <!-- DADOS PESSOAIS -->
-          <div v-if="activeTab === 'pessoais'">
-            <h2 class="text-lg font-semibold mb-4">
-              Informações pessoais
-            </h2>
+          <div v-if="activeTab === 'pessoais'" class="space-y-8">
+            <div class="rounded-lg border p-5">
+              <h2 class="text-lg font-semibold mb-4">
+                Informações pessoais
+              </h2>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              <div v-for="campo in camposPessoais" :key="campo.name">
-                <label class="block text-sm font-medium mb-1">
-                  {{ campo.label }}
-                  <span v-if="campo.required" class="text-red-500">*</span>
-                </label>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div v-for="campo in camposPessoais" :key="campo.name">
+                  <label class="block text-sm font-medium mb-1">
+                    {{ campo.label }}
+                    <span v-if="campo.required" class="text-red-500">*</span>
+                  </label>
 
-                <input
-                  v-model="form[campo.name]"
-                  :type="campo.type || 'text'"
-                  :required="campo.required || false"
-                  @input="stepErrorMessage = ''"
-                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                />
+                  <input
+                    v-model="form[campo.name]"
+                    :type="campo.type || 'text'"
+                    :required="campo.required || false"
+                    @input="stepErrorMessage = ''"
+                    class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium mb-1">
+                    Status
+                  </label>
+                  <select
+                    v-model="form.status"
+                    class="w-full h-10 rounded-md border px-3 text-sm cursor-pointer"
+                  >
+                    <option value="ativo">Ativo</option>
+                    <option value="inativo">Inativo</option>
+                  </select>
+                </div>
               </div>
+            </div>
 
-              <div>
-                <label class="block text-sm font-medium mb-1">
-                  Status
-                </label>
-                <select
-                  v-model="form.status"
-                  class="w-full h-10 rounded-md border px-3 text-sm cursor-pointer"
-                >
-                  <option value="ativo">Ativo</option>
-                  <option value="inativo">Inativo</option>
-                </select>
+            <!-- INFORMAÇÕES DOS PAIS -->
+            <div class="rounded-lg border p-5">
+              <h2 class="text-lg font-semibold mb-4">
+                Informações dos pais
+              </h2>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div v-for="campo in camposPais" :key="campo.name">
+                  <label class="block text-sm font-medium mb-1">
+                    {{ campo.label }}
+                  </label>
+
+                  <input
+                    v-model="form[campo.name]"
+                    :type="campo.type || 'text'"
+                    @input="stepErrorMessage = ''"
+                    class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- REFERÊNCIAS -->
+            <div class="rounded-lg border p-5">
+              <h2 class="text-lg font-semibold mb-4">
+                Referências
+              </h2>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div v-for="campo in camposReferencias" :key="campo.name">
+                  <label class="block text-sm font-medium mb-1">
+                    {{ campo.label }}
+                  </label>
+
+                  <input
+                    v-model="form[campo.name]"
+                    :type="campo.type || 'text'"
+                    @input="stepErrorMessage = ''"
+                    class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
               </div>
             </div>
           </div>

@@ -16,13 +16,18 @@ const router = createRouter({
       component: () => import('../views/Dashboard/Dashboard.vue'),
     },
     {
+      path: '/cadastro/:token',
+      name: 'cadastro-cliente-publico',
+      component: () => import('../views/public/cadastropublico.vue'),
+      meta: { public: true, title: 'Cadastro de cliente' },
+    },
+    {
       path: '/configuracao',
       name: 'config',
       component: () => import('../views/Config/Config.vue'),
     },
     {
       path: '/cliente',
-      // Opcional: se tiver um layout compartilhado, coloque `component: () => import('../layouts/CadastrosLayout.vue')`
       meta: { requiresAuth: true },
       children: [
         {
@@ -40,13 +45,11 @@ const router = createRouter({
           name: 'EditarUsuarios',
           component: () => import('../views/Cliente/Edit.vue'),
           props: true,
-        }
+        },
       ],
     },
-
     {
       path: '/financeiro',
-      // Opcional: se tiver um layout compartilhado, coloque `component: () => import('../layouts/CadastrosLayout.vue')`
       meta: { requiresAuth: true },
       children: [
         {
@@ -64,13 +67,11 @@ const router = createRouter({
           name: 'Financeiro',
           component: () => import('../views/Financeiro/Financeiro.vue'),
           props: true,
-        }
+        },
       ],
     },
-
     {
       path: '/emprestimos',
-      // Opcional: se tiver um layout compartilhado, coloque `component: () => import('../layouts/CadastrosLayout.vue')`
       meta: { requiresAuth: true },
       children: [
         {
@@ -88,7 +89,7 @@ const router = createRouter({
           name: 'EditarEmprestimos',
           component: () => import('../views/Emprestimos/Edit.vue'),
           props: true,
-        }
+        },
       ],
     },
     {
@@ -166,8 +167,6 @@ const router = createRouter({
       name: 'Signin',
       component: () => import('../views/Auth/Signin.vue'),
     },
-
-
   ],
 })
 
@@ -180,6 +179,10 @@ function hasToken(): boolean {
 
 router.beforeEach((to, from, next) => {
   document.title = to.meta.title ? `${to.meta.title} | Creddih` : 'Creddih'
+
+  if (to.meta.public || to.path.startsWith('/cadastro/')) {
+    return next()
+  }
 
   const authenticated = hasToken()
 
