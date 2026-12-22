@@ -1,15 +1,20 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/services/api'
+import { Icon } from '@iconify/vue'
 
 interface SessionUser {
   id?: number
   name?: string
   email?: string
   roles?: string[]
+  pix?: string | null
+  chave_pix?: string | null
+  pix_key?: string | null
+  whatsapp?: string | null
 }
 
 interface ClienteResumo {
@@ -48,6 +53,12 @@ interface Emprestimo {
   observacoes?: string | null
   created_at?: string
   parcelas?: ParcelaResumo[]
+  pix_cobrador?: string | null
+  chave_pix_cobrador?: string | null
+  cobrador?: {
+    pix?: string | null
+    chave_pix?: string | null
+  } | null
 }
 
 interface PaginatedEmprestimosResponse {
@@ -60,7 +71,106 @@ interface PaginatedEmprestimosResponse {
   total?: number
 }
 
+interface ResultadoEnvioWhatsApp {
+  ok: boolean
+  motivo?: string
+  url?: string
+  mensagem?: string
+}
+
 const MAX_PAGES_FALLBACK = 20
+const STORAGE_TEMPLATE_KEY = 'creddih_whatsapp_template_cobranca_v1'
+const STORAGE_PIX_COBRADOR_KEY = 'creddih_whatsapp_pix_cobrador_v1'
+
+const TEMPLATE_COBRANCA_PADRAO = [
+  'Olá {{cliente}}, tudo bem?',
+  'Passando para lembrar do empréstimo #{{id}} ({{parcelas}}).',
+  'Próxima parcela: {{proxima_parcela}} com vencimento em {{proximo_vencimento}}.',
+  'Chave PIX para pagamento: {{pix_cobrador}}',
+  'Valor total: {{valor_total}} (Status: {{status}}).'
+].join('\n')
+
+const VARIAVEIS_DISPONIVEIS = [
+  { key: 'id', label: 'ID', token: '{{id}}' },
+  { key: 'cliente', label: 'Cliente', token: '{{cliente}}' },
+  { key: 'cpf', label: 'CPF', token: '{{cpf}}' },
+  { key: 'telefone', label: 'Telefone', token: '{{telefone}}' },
+  { key: 'principal', label: 'Principal', token: '{{principal}}' },
+  { key: 'parcelas', label: 'Parcelas', token: '{{parcelas}}' },
+  { key: 'valor_parcela', label: 'Valor Parcela', token: '{{valor_parcela}}' },
+  { key: 'valor_total', label: 'Valor Total', token: '{{valor_total}}' },
+  { key: 'vencimento', label: '1º Vencimento', token: '{{vencimento}}' },
+  { key: 'proxima_parcela', label: 'Próx. Parcela', token: '{{proxima_parcela}}' },
+  { key: 'proximo_vencimento', label: 'Próx. Vencimento', token: '{{proximo_vencimento}}' },
+  { key: 'pix_cobrador', label: 'PIX do Cobrador', token: '{{pix_cobrador}}' },
+  { key: 'status', label: 'Status', token: '{{status}}' },
+] as const
+
+function extrairPixDeObjeto(payload: unknown, profundidade = 0): string {
+  if (!payload || profundidade > 4) return ''
+  if (typeof payload === 'string') return ''
+
+  if (Array.isArray(payload)) {
+    for (const item of payload) {
+      const achado = extrairPixDeObjeto(item, profundidade + 1)
+      if (achado) return achado
+    }
+    return ''
+  }
+
+  if (typeof payload === 'object') {
+    const obj = payload as Record<string, unknown>
+    const chavesDiretas = [
+      'chave_pix',
+      'chavePix',
+      'pix_key',
+      'pixKey',
+      'pix_cobrador',
+      'chave_pix_cobrador',
+      'pix',
+    ]
+
+    for (const chave of chavesDiretas) {
+      const val = obj[chave]
+      if (typeof val === 'string' && val.trim()) {
+        return val.trim()
+      }
+    }
+
+    const chavesAninhadas = [
+      'data',
+      'configuracao',
+      'configuracoes',
+      'conta',
+      'usuario',
+      'user',
+      'profile',
+    ]
+    for (const chave of chavesAninhadas) {
+      if (obj[chave]) {
+        const achado = extrairPixDeObjeto(obj[chave], profundidade + 1)
+        if (achado) return achado
+      }
+    }
+  }
+
+  return ''
+}
+
+function obterPixSessao(): string {
+  if (typeof window === 'undefined') return ''
+  const rawUser = sessionStorage.getItem('user') || localStorage.getItem('user')
+  if (rawUser) {
+    try {
+      const parsed = JSON.parse(rawUser) as SessionUser
+      const pixUser = extrairPixDeObjeto(parsed)
+      if (pixUser) return pixUser
+    } catch {
+      // ignora JSON inválido
+    }
+  }
+  return (localStorage.getItem(STORAGE_PIX_COBRADOR_KEY) || '').trim()
+}
 
 const isAdmin = computed(() => {
   if (typeof window === 'undefined') return false
@@ -92,6 +202,19 @@ const fromItem = ref<number | null>(null)
 const toItem = ref<number | null>(null)
 
 const emprestimoSelecionado = ref<Emprestimo | null>(null)
+
+const emprestimoCobranca = ref<Emprestimo | null>(null)
+const templateCobranca = ref<string>(
+  typeof window !== 'undefined'
+    ? localStorage.getItem(STORAGE_TEMPLATE_KEY) || TEMPLATE_COBRANCA_PADRAO
+    : TEMPLATE_COBRANCA_PADRAO
+)
+const pixCobrador = ref<string>(obterPixSessao())
+const telefoneCobranca = ref('')
+const mensagemEditada = ref('')
+const feedbackCobranca = ref<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
+const templateTextareaRef = ref<HTMLTextAreaElement | null>(null)
+
 let activeRequestId = 0
 
 const storageBaseUrl = computed(() => {
@@ -259,6 +382,203 @@ function nomeCliente(emprestimo: Emprestimo | null | undefined): string {
   return emprestimo.cliente?.nome_completo || `Cliente #${emprestimo.cliente_id}`
 }
 
+function obterProximaParcela(emprestimo: Emprestimo): ParcelaResumo | null {
+  const parcelas = Array.isArray(emprestimo.parcelas) ? emprestimo.parcelas : []
+  if (!parcelas.length) return null
+  const pendente = parcelas.find((p) => {
+    const st = normalizeKey(p.status)
+    return st !== 'pago' && st !== 'quitado'
+  })
+  return pendente ?? parcelas[0]
+}
+
+function resolverPixCobrador(emprestimo: Emprestimo): string {
+  const doEmprestimo =
+    emprestimo.pix_cobrador ||
+    emprestimo.chave_pix_cobrador ||
+    emprestimo.cobrador?.chave_pix ||
+    emprestimo.cobrador?.pix
+  return (pixCobrador.value || doEmprestimo || obterPixSessao() || '').trim()
+}
+
+async function buscarPixConfiguracao(): Promise<string> {
+  const endpoints = [
+    '/auth/me/completo',
+    '/configuracoes',
+    '/configuracao',
+    '/perfil',
+    '/auth/me',
+    '/user',
+  ]
+  for (const endpoint of endpoints) {
+    try {
+      const { data } = await api.get(endpoint)
+      const pixEncontrado = extrairPixDeObjeto(data)
+      if (pixEncontrado) {
+        pixCobrador.value = pixEncontrado
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(STORAGE_PIX_COBRADOR_KEY, pixEncontrado)
+        }
+        return pixEncontrado
+      }
+    } catch {
+      // tenta próxima rota disponível
+    }
+  }
+  return pixCobrador.value
+}
+
+function montarMapaVariaveis(emprestimo: Emprestimo): Record<string, string> {
+  const proxima = obterProximaParcela(emprestimo)
+  return {
+    id: String(emprestimo.id),
+    cliente: nomeCliente(emprestimo),
+    cpf: formatCpf(emprestimo.cliente?.cpf),
+    telefone: emprestimo.cliente?.telefone_1 || '',
+    principal: formatMoney(emprestimo.valor_principal),
+    parcelas: `${emprestimo.quantidade_parcelas}x de ${formatMoney(emprestimo.valor_parcela)}`,
+    valor_parcela: formatMoney(emprestimo.valor_parcela),
+    valor_total: formatMoney(emprestimo.valor_total),
+    vencimento: formatDate(emprestimo.primeiro_vencimento),
+    proxima_parcela:
+      proxima?.valor !== undefined
+        ? formatMoney(proxima.valor)
+        : formatMoney(emprestimo.valor_parcela),
+    proximo_vencimento: proxima?.vencimento
+      ? formatDate(proxima.vencimento)
+      : formatDate(emprestimo.primeiro_vencimento),
+    pix_cobrador: resolverPixCobrador(emprestimo) || '—',
+    status: formatStatus(emprestimo.status),
+  }
+}
+
+function renderizarMensagemVariaveis(template: string, emprestimo: Emprestimo): string {
+  const mapa = montarMapaVariaveis(emprestimo)
+  return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, chave) => {
+    return Object.prototype.hasOwnProperty.call(mapa, chave) ? mapa[chave] : match
+  })
+}
+
+function normalizarTelefoneBR(telefone: string | null | undefined): string {
+  const digitos = onlyDigits(telefone)
+  if (!digitos) return ''
+  return digitos.startsWith('55') ? digitos : `55${digitos}`
+}
+
+function enviarCobrancaWhatsApp(params: {
+  emprestimo: Emprestimo
+  template?: string
+  telefoneOverride?: string
+  mensagemOverride?: string
+}): ResultadoEnvioWhatsApp {
+  const telefone = params.telefoneOverride ?? params.emprestimo.cliente?.telefone_1
+  const fone = normalizarTelefoneBR(telefone)
+  if (!fone) {
+    return { ok: false, motivo: 'Cliente sem telefone válido para WhatsApp.' }
+  }
+
+  const mensagem =
+    params.mensagemOverride ??
+    renderizarMensagemVariaveis(
+      params.template ?? templateCobranca.value,
+      params.emprestimo
+    )
+
+  const url = `https://wa.me/${fone}?text=${encodeURIComponent(mensagem)}`
+  if (typeof window !== 'undefined') {
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
+  return { ok: true, url, mensagem }
+}
+
+const previaTemplateCobranca = computed(() => {
+  if (!emprestimoCobranca.value) return ''
+  return renderizarMensagemVariaveis(templateCobranca.value, emprestimoCobranca.value)
+})
+
+watch(templateCobranca, (novoTemplate) => {
+  if (emprestimoCobranca.value) {
+    mensagemEditada.value = renderizarMensagemVariaveis(novoTemplate, emprestimoCobranca.value)
+  }
+})
+
+async function abrirModalCobranca(emprestimo: Emprestimo) {
+  emprestimoCobranca.value = emprestimo
+  telefoneCobranca.value = emprestimo.cliente?.telefone_1 || ''
+  pixCobrador.value = resolverPixCobrador(emprestimo)
+  feedbackCobranca.value = null
+  mensagemEditada.value = renderizarMensagemVariaveis(templateCobranca.value, emprestimo)
+
+  const pixApi = await buscarPixConfiguracao()
+  if (pixApi && emprestimoCobranca.value?.id === emprestimo.id) {
+    mensagemEditada.value = renderizarMensagemVariaveis(templateCobranca.value, emprestimo)
+  }
+}
+
+function fecharModalCobranca() {
+  emprestimoCobranca.value = null
+  feedbackCobranca.value = null
+}
+
+function salvarTemplatePadrao() {
+  if (typeof window !== 'undefined') {
+    localStorage.setItem(STORAGE_TEMPLATE_KEY, templateCobranca.value)
+  }
+  feedbackCobranca.value = { tipo: 'ok', texto: 'Modelo guardado.' }
+}
+
+function restaurarTemplatePadrao() {
+  templateCobranca.value = TEMPLATE_COBRANCA_PADRAO
+  if (typeof window !== 'undefined') {
+    localStorage.setItem(STORAGE_TEMPLATE_KEY, TEMPLATE_COBRANCA_PADRAO)
+  }
+  feedbackCobranca.value = { tipo: 'ok', texto: 'Modelo padrão restaurado.' }
+}
+
+function inserirVariavelNoTemplate(chave: string) {
+  const token = `{{${chave}}}`
+  const el = templateTextareaRef.value
+  if (!el) {
+    templateCobranca.value += token
+    return
+  }
+
+  const inicio = el.selectionStart ?? templateCobranca.value.length
+  const fim = el.selectionEnd ?? templateCobranca.value.length
+  templateCobranca.value =
+    templateCobranca.value.slice(0, inicio) + token + templateCobranca.value.slice(fim)
+
+  requestAnimationFrame(() => {
+    el.focus()
+    const pos = inicio + token.length
+    el.setSelectionRange(pos, pos)
+  })
+}
+
+function dispararWhatsAppModal() {
+  if (!emprestimoCobranca.value) return
+  const resultado = enviarCobrancaWhatsApp({
+    emprestimo: emprestimoCobranca.value,
+    template: templateCobranca.value,
+    telefoneOverride: telefoneCobranca.value,
+    mensagemOverride: mensagemEditada.value,
+  })
+
+  if (!resultado.ok) {
+    feedbackCobranca.value = {
+      tipo: 'erro',
+      texto: resultado.motivo || 'Não foi possível abrir o WhatsApp.',
+    }
+    return
+  }
+
+  feedbackCobranca.value = {
+    tipo: 'ok',
+    texto: 'WhatsApp aberto com a mensagem pronta para envio.',
+  }
+}
+
 async function requestPage(page: number, termoBusca: string, pageSize = perPage.value) {
   const params: Record<string, string | number> = {
     page,
@@ -320,6 +640,7 @@ async function fetchEmprestimos(page = currentPage.value) {
           )
           acumulados.push(...matches)
         }
+        lista = acumulados
       } else {
         lista = []
       }
@@ -362,6 +683,7 @@ function fecharDetalhes() {
 
 onMounted(() => {
   fetchEmprestimos(1)
+  buscarPixConfiguracao()
 })
 </script>
 
@@ -429,9 +751,16 @@ onMounted(() => {
             class="shrink-0 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
             @click="dispararBusca"
           >
-            {{ loading ? 'Buscando...' : 'Buscar' }}
+            {{ loading ? 'A buscar...' : 'Buscar' }}
           </button>
         </div>
+      </div>
+
+      <div
+        v-if="avisoBuscaLocal"
+        class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+      >
+        {{ avisoBuscaLocal }}
       </div>
 
       <div
@@ -442,7 +771,113 @@ onMounted(() => {
       </div>
 
       <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="overflow-x-auto">
+        <!-- Mobile: cards verticais sem rolagem lateral -->
+        <div class="divide-y divide-slate-200 md:hidden">
+          <div v-if="loading && emprestimos.length === 0" class="p-8 text-center text-sm text-slate-500">
+            A carregar empréstimos...
+          </div>
+
+          <div v-else-if="emprestimos.length === 0" class="p-8 text-center text-sm text-slate-500">
+            Nenhum empréstimo encontrado.
+          </div>
+
+          <div
+            v-for="(emprestimo, index) in emprestimos"
+            :key="emprestimo?.id ?? `emp-m-${index}`"
+            class="space-y-3 p-4"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex min-w-0 items-center gap-3">
+                <img
+                  v-if="getDocumentUrl(emprestimo.cliente?.selfie_cliente)"
+                  :src="getDocumentUrl(emprestimo.cliente?.selfie_cliente)!"
+                  :alt="nomeCliente(emprestimo)"
+                  class="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
+                  loading="lazy"
+                />
+                <div
+                  v-else
+                  class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
+                >
+                  {{ nomeCliente(emprestimo).slice(0, 2).toUpperCase() }}
+                </div>
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-semibold text-slate-900">
+                    {{ nomeCliente(emprestimo) }}
+                  </p>
+                  <p class="text-xs text-slate-500">
+                    #{{ emprestimo.id }} · Cliente #{{ emprestimo.cliente_id }}
+                  </p>
+                </div>
+              </div>
+
+              <span
+                class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize"
+                :class="statusBadgeClass(emprestimo.status)"
+              >
+                {{ formatStatus(emprestimo.status) }}
+              </span>
+            </div>
+
+            <div class="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs">
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">CPF</span>
+                <span class="font-medium text-slate-800">{{ formatCpf(emprestimo.cliente?.cpf) }}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Principal</span>
+                <span class="font-medium text-slate-900">{{ formatMoney(emprestimo.valor_principal) }}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Parcelas</span>
+                <span class="font-medium text-slate-900">
+                  {{ emprestimo.quantidade_parcelas }}x de {{ formatMoney(emprestimo.valor_parcela) }}
+                </span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Valor Total</span>
+                <span class="font-semibold text-slate-900">{{ formatMoney(emprestimo.valor_total) }}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">1º Vencimento</span>
+                <span class="font-medium text-slate-800">{{ formatDate(emprestimo.primeiro_vencimento) }}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <button
+                type="button"
+                class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                @click="abrirDetalhes(emprestimo)"
+              >
+                <Icon icon="lucide:eye" class="h-4 w-4" />
+                Detalhes
+              </button>
+
+              <button
+                v-if="podePagarParcela(emprestimo)"
+                type="button"
+                class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-emerald-700 transition hover:bg-slate-100"
+                @click="abrirModalCobranca(emprestimo)"
+              >
+                <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
+                Cobrar no WhatsApp
+              </button>
+
+              <RouterLink
+                v-if="podePagarParcela(emprestimo)"
+                :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
+                class="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+              >
+                <Icon icon="lucide:banknote" class="h-4 w-4" />
+                Pagar Parcela
+              </RouterLink>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desktop: tabela tradicional -->
+        <div class="hidden overflow-x-auto md:block">
           <Table class="divide-y divide-slate-200 text-left text-sm">
             <TableHeader class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
               <TableRow>
@@ -460,7 +895,7 @@ onMounted(() => {
             <TableBody class="divide-y divide-slate-100 bg-white">
               <TableRow v-if="loading && emprestimos.length === 0">
                 <TableCell colspan="8" class="px-4 py-10 text-center text-slate-500">
-                  Carregando empréstimos...
+                  A carregar empréstimos...
                 </TableCell>
               </TableRow>
 
@@ -531,21 +966,36 @@ onMounted(() => {
                 </TableCell>
 
                 <TableCell class="whitespace-nowrap px-4 py-3 text-right">
-                  <div class="inline-flex items-center gap-2">
+                  <div class="grid grid-cols-2 items-center gap-2">
                     <button
                       type="button"
-                      class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                      title="Detalhes"
+                      aria-label="Detalhes"
+                      class="flex items-center justify-center rounded-lg border border-slate-300 p-2 text-slate-700 transition hover:bg-slate-100"
                       @click="abrirDetalhes(emprestimo)"
                     >
-                      Detalhes
+                      <Icon icon="lucide:eye" class="h-4 w-4" />
+                    </button>
+
+                    <button
+                      v-if="podePagarParcela(emprestimo)"
+                      type="button"
+                      title="WhatsApp"
+                      aria-label="WhatsApp"
+                      class="flex items-center justify-center rounded-lg border border-slate-300 p-2 text-emerald-600 transition hover:bg-slate-100"
+                      @click="abrirModalCobranca(emprestimo)"
+                    >
+                      <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
                     </button>
 
                     <RouterLink
                       v-if="podePagarParcela(emprestimo)"
                       :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
-                      class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
+                      title="Pagar Parcela"
+                      aria-label="Pagar Parcela"
+                      class="flex items-center justify-center rounded-lg bg-slate-900 p-2 text-white transition hover:bg-slate-800"
                     >
-                      Pagar Parcela
+                      <Icon icon="lucide:banknote" class="h-4 w-4" />
                     </RouterLink>
                   </div>
                 </TableCell>
@@ -556,16 +1006,16 @@ onMounted(() => {
 
         <div class="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            Mostrando
+            A mostrar
             <span class="font-semibold text-slate-900">{{ fromItem ?? 0 }}</span>
             até
             <span class="font-semibold text-slate-900">{{ toItem ?? 0 }}</span>
             de
             <span class="font-semibold text-slate-900">{{ total }}</span>
-            registros
+            registos
           </div>
 
-          <div class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               :disabled="currentPage <= 1 || loading"
@@ -604,6 +1054,138 @@ onMounted(() => {
       </div>
 
       <div
+        v-if="emprestimoCobranca"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        @click.self="fecharModalCobranca"
+      >
+        <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+          <div class="flex items-start justify-between border-b border-slate-200 pb-4">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900">
+                Cobrança via WhatsApp · #{{ emprestimoCobranca.id }}
+              </h2>
+              <p class="text-sm text-slate-500">
+                {{ nomeCliente(emprestimoCobranca) }} · Cliente #{{ emprestimoCobranca.cliente_id }}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100"
+              @click="fecharModalCobranca"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div class="mt-4 space-y-4 text-sm">
+            <div>
+              <label class="mb-1 block text-xs font-medium text-slate-600">
+                Telefone (DDD + número)
+              </label>
+              <input
+                v-model="telefoneCobranca"
+                type="text"
+                placeholder="Ex.: 65999999999"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <label class="text-xs font-medium text-slate-600">Modelo com variáveis</label>
+                <div class="flex gap-3">
+                  <button
+                    type="button"
+                    class="text-xs text-slate-500 underline hover:text-slate-800"
+                    @click="restaurarTemplatePadrao"
+                  >
+                    Restaurar padrão
+                  </button>
+                  <button
+                    type="button"
+                    class="text-xs font-medium text-slate-900 underline"
+                    @click="salvarTemplatePadrao"
+                  >
+                    Guardar modelo
+                  </button>
+                </div>
+              </div>
+
+              <div class="mb-2 flex flex-wrap gap-1.5">
+                <button
+                  v-for="v in VARIAVEIS_DISPONIVEIS"
+                  :key="v.key"
+                  type="button"
+                  :title="v.label"
+                  class="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700 hover:bg-slate-100"
+                  @click="inserirVariavelNoTemplate(v.key)"
+                >
+                  {{ v.token }}
+                </button>
+              </div>
+
+              <textarea
+                ref="templateTextareaRef"
+                v-model="templateCobranca"
+                rows="4"
+                class="w-full rounded-lg border border-slate-300 p-3 font-mono text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label class="mb-1 block text-xs font-medium text-slate-600">
+                Pré-visualização do modelo
+              </label>
+              <div class="whitespace-pre-line rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                {{ previaTemplateCobranca }}
+              </div>
+            </div>
+
+            <div>
+              <label class="mb-1 block text-xs font-medium text-slate-600">
+                Mensagem final (editável antes do envio)
+              </label>
+              <textarea
+                v-model="mensagemEditada"
+                rows="4"
+                class="w-full rounded-lg border border-slate-300 p-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+
+            <p
+              v-if="feedbackCobranca"
+              class="rounded-lg px-3 py-2 text-xs"
+              :class="
+                feedbackCobranca.tipo === 'ok'
+                  ? 'bg-emerald-50 text-emerald-800'
+                  : 'bg-rose-50 text-rose-700'
+              "
+            >
+              {{ feedbackCobranca.texto }}
+            </p>
+
+            <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                @click="fecharModalCobranca"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                class="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                @click="dispararWhatsAppModal"
+              >
+                <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
+                Enviar no WhatsApp
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div
         v-if="emprestimoSelecionado"
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
         @click.self="fecharDetalhes"
@@ -618,7 +1200,7 @@ onMounted(() => {
                 {{ nomeCliente(emprestimoSelecionado) }} · Cliente #{{ emprestimoSelecionado.cliente_id }}
               </p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <span
                 class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize"
                 :class="statusBadgeClass(emprestimoSelecionado.status)"
@@ -668,7 +1250,7 @@ onMounted(() => {
             class="mt-6"
           >
             <h3 class="mb-3 text-sm font-semibold text-slate-900">Parcelas</h3>
-            <div class="overflow-hidden rounded-lg border border-slate-200">
+            <div class="overflow-x-auto rounded-lg border border-slate-200">
               <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
                 <thead class="bg-slate-50 font-semibold uppercase text-slate-600">
                   <tr>
