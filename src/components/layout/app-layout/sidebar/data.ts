@@ -67,23 +67,18 @@ export const navItems: NavItem[] = [
   },
   {
     icon: "lucide:wallet",
-    name: "Financeiro",
-    subItems: [
-      { "name": "Pagamentos", "path": "/financeiro/pagamento" },
-      // { "name": "Fluxo de Caixa ", "path": "/financeiro/fluxocaixa" },
-      // { "name": "Financeiro ", "path": "/financeiro/financeiro" }
-
-    ]
+    name: "Pagamentos", 
+    path: "/financeiro/pagamento" 
   },
-   {
-    icon:"lucide:message-square",
-    name: "Comunicação",
-    subItems: [
-      { "name": "WhatsApp", "path": "/line-chart" },
-      { "name": "Link", "path": "/bar-chart" },
+  // {
+  //   icon:"lucide:message-square",
+  //   name: "Comunicação",
+  //   subItems: [
+  //     { "name": "WhatsApp", "path": "/line-chart" },
+  //     { "name": "Link", "path": "/bar-chart" },
 
-    ]
-  }
+  //   ]
+  // }
 ]
 
 
