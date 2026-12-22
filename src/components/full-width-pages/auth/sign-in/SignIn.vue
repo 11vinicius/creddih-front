@@ -68,7 +68,7 @@ const onSubmit = handleSubmit(async () => {
   <div class="flex w-full flex-1 flex-col lg:w-1/2">
     <div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
       <div class="mb-12 flex max-w-xs flex-col items-center lg:hidden">
-        <img width="236" height="50" src="/images/logo/logo.png" alt="Logo" />
+        <img width="236" height="50" src="/images/logo/logo.webp" alt="Logo" />
       </div>
 
       <h1 class="font-bold mb-8 text-xl ">Login</h1>

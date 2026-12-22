@@ -70,8 +70,8 @@ export const navItems: NavItem[] = [
     name: "Financeiro",
     subItems: [
       { "name": "Pagamentos", "path": "/financeiro/pagamento" },
-      { "name": "Fluxo de Caixa ", "path": "/financeiro/fluxocaixa" },
-      { "name": "Financeiro ", "path": "/financeiro/financeiro" }
+      // { "name": "Fluxo de Caixa ", "path": "/financeiro/fluxocaixa" },
+      // { "name": "Financeiro ", "path": "/financeiro/financeiro" }
 
     ]
   },

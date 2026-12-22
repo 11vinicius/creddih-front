@@ -17,7 +17,7 @@ import ThemeToggler from '@/components/full-width-pages/auth/ThemeToggler.vue'
           <GridShape />
 
           <div class="flex max-w-xs flex-col items-center">
-              <img width="236" height="50" src="/images/logo/logo-white.png" alt="Logo" />
+              <img width="236" height="50" src="/images/logo/logo-white.webp" alt="Logo" />
           </div>
         </div>
       </div>
