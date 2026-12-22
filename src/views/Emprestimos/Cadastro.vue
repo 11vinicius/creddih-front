@@ -120,7 +120,7 @@ const form = reactive({
   taxa_juros_mensal: '0',
   quantidade_parcelas: '0',
   periodicidade: 'mensal' as Periodicidade,
-  tipo_cobranca_diario: 'seg_sex' as TipoCobrancaDiaria,
+  tipo_cobranca_diaria: 'seg_sex' as TipoCobrancaDiaria,
   dias_cobranca: [1, 2, 3, 4, 5] as number[],
   tipo_calculo: 'price',
   data_contratacao: hojeISO(),
@@ -135,10 +135,10 @@ const parcelas = ref<ParcelaPayload[]>([])
 
 const diasAtivosDiarios = computed<number[]>(() => {
   if (form.periodicidade !== 'diario') return []
-  if (form.tipo_cobranca_diario === 'personalizado') {
+  if (form.tipo_cobranca_diaria === 'personalizado') {
     return [...new Set(form.dias_cobranca)].sort((a, b) => a - b)
   }
-  return PRESETS_DIAS[form.tipo_cobranca_diario]
+  return PRESETS_DIAS[form.tipo_cobranca_diaria]
 })
 
 const resumoDiasCobranca = computed(() => {
@@ -150,11 +150,11 @@ const resumoDiasCobranca = computed(() => {
   if (labels.length === 0) return 'Nenhum dia selecionado'
 
   const presetLabel =
-    form.tipo_cobranca_diario === 'seg_sex'
+    form.tipo_cobranca_diaria === 'seg_sex'
       ? 'Segunda a sexta'
-      : form.tipo_cobranca_diario === 'seg_sab'
+      : form.tipo_cobranca_diaria === 'seg_sab'
         ? 'Segunda a sábado'
-        : form.tipo_cobranca_diario === 'todos'
+        : form.tipo_cobranca_diaria === 'todos'
           ? 'Todos os dias'
           : 'Personalizado'
 
@@ -162,7 +162,7 @@ const resumoDiasCobranca = computed(() => {
 })
 
 function toggleDiaCobranca(dia: number) {
-  form.tipo_cobranca_diario = 'personalizado'
+  form.tipo_cobranca_diaria = 'personalizado'
   const atual = new Set(form.dias_cobranca)
   if (atual.has(dia)) {
     atual.delete(dia)
@@ -174,7 +174,7 @@ function toggleDiaCobranca(dia: number) {
 }
 
 watch(
-  () => form.tipo_cobranca_diario,
+  () => form.tipo_cobranca_diaria,
   (tipo) => {
     if (tipo !== 'personalizado') {
       form.dias_cobranca = [...PRESETS_DIAS[tipo]]
@@ -186,9 +186,14 @@ watch(
 watch(
   () => form.periodicidade,
   (nova) => {
-    if (nova === 'diario' && diasAtivosDiarios.value.length === 0) {
-      form.tipo_cobranca_diario = 'seg_sex'
-      form.dias_cobranca = [...PRESETS_DIAS.seg_sex]
+    if (nova === 'diario') {
+      if (!form.tipo_cobranca_diaria) {
+        form.tipo_cobranca_diaria = 'seg_sex'
+      }
+      if (diasAtivosDiarios.value.length === 0) {
+        form.tipo_cobranca_diaria = 'seg_sex'
+        form.dias_cobranca = [...PRESETS_DIAS.seg_sex]
+      }
     }
   },
 )
@@ -269,7 +274,7 @@ watch(
     form.taxa_juros_mensal,
     form.quantidade_parcelas,
     form.periodicidade,
-    form.tipo_cobranca_diario,
+    form.tipo_cobranca_diaria,
     form.dias_cobranca.join(','),
     form.primeiro_vencimento,
   ],
@@ -313,8 +318,13 @@ function validarAba(tabId: TabId): string | null {
     if (!qtd || qtd <= 0) {
       return 'Informe a quantidade de parcelas.'
     }
-    if (form.periodicidade === 'diario' && diasAtivosDiarios.value.length === 0) {
-      return 'Selecione ao menos um dia de cobrança para a periodicidade diária.'
+    if (form.periodicidade === 'diario') {
+      if (!form.tipo_cobranca_diaria) {
+        return 'Selecione o tipo de cobrança diária.'
+      }
+      if (diasAtivosDiarios.value.length === 0) {
+        return 'Selecione ao menos um dia de cobrança para a periodicidade diária.'
+      }
     }
     if (!form.data_contratacao || !form.primeiro_vencimento) {
       return 'Preencha a data de contratação e o primeiro vencimento.'
@@ -394,7 +404,7 @@ function resetarFormulario() {
   form.taxa_juros_mensal = '0'
   form.quantidade_parcelas = '0'
   form.periodicidade = 'mensal'
-  form.tipo_cobranca_diario = 'seg_sex'
+  form.tipo_cobranca_diaria = 'seg_sex'
   form.dias_cobranca = [...PRESETS_DIAS.seg_sex]
   form.tipo_calculo = 'price'
   form.data_contratacao = hoje
@@ -409,6 +419,7 @@ function resetarFormulario() {
 
 const payloadPreview = computed(() => {
   const isDiaria = form.periodicidade === 'diario'
+  const tipoDiario: TipoCobrancaDiaria = form.tipo_cobranca_diaria || 'seg_sex'
 
   return {
     cliente_id: Number(form.cliente_id) || 0,
@@ -416,7 +427,7 @@ const payloadPreview = computed(() => {
     taxa_juros_mensal: Number(form.taxa_juros_mensal) || 0,
     quantidade_parcelas: Number(form.quantidade_parcelas) || 0,
     periodicidade: form.periodicidade,
-    tipo_cobranca_diario: isDiaria ? form.tipo_cobranca_diario : null,
+    tipo_cobranca_diaria: isDiaria ? tipoDiario : null,
     dias_cobranca: isDiaria ? diasAtivosDiarios.value : null,
     tipo_calculo: form.tipo_calculo,
     data_contratacao: form.data_contratacao,
@@ -509,6 +520,22 @@ onBeforeUnmount(() => {
           Voltar para empréstimos
         </Button>
       </div>
+
+      <!-- Alertas de feedback -->
+      <Alert v-if="errorMessage" variant="destructive" class="mb-4">
+        <AlertTitle>Erro ao cadastrar empréstimo</AlertTitle>
+        <AlertDescription>{{ errorMessage }}</AlertDescription>
+      </Alert>
+
+      <Alert v-if="stepErrorMessage" variant="destructive" class="mb-4">
+        <AlertTitle>Verifique os dados</AlertTitle>
+        <AlertDescription>{{ stepErrorMessage }}</AlertDescription>
+      </Alert>
+
+      <Alert v-if="successMessage" class="mb-4">
+        <AlertTitle>Sucesso</AlertTitle>
+        <AlertDescription>{{ successMessage }}</AlertDescription>
+      </Alert>
 
       <!-- Abas -->
       <div class="flex flex-wrap border-b mb-6 gap-2">
@@ -620,7 +647,7 @@ onBeforeUnmount(() => {
                 Dias de cobrança <span class="text-red-500">*</span>
               </label>
               <select
-                v-model="form.tipo_cobranca_diario"
+                v-model="form.tipo_cobranca_diaria"
                 class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
               >
                 <option value="seg_sex">Segunda a sexta</option>
@@ -679,7 +706,7 @@ onBeforeUnmount(() => {
 
           <!-- Dias personalizados (apenas quando periodicidade = diario e tipo = personalizado) -->
           <div
-            v-if="form.periodicidade === 'diario' && form.tipo_cobranca_diario === 'personalizado'"
+            v-if="form.periodicidade === 'diario' && form.tipo_cobranca_diaria === 'personalizado'"
             class="mt-5 rounded-xl border border-gray-200 bg-gray-50/70 p-4 dark:border-gray-800 dark:bg-gray-900/40"
           >
             <p class="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2.5">
@@ -892,56 +919,40 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <!-- ALERTAS -->
-        <div class="mt-6 flex flex-col gap-3">
-          <Alert v-if="stepErrorMessage" variant="warning">
-            <AlertTitle>Atenção</AlertTitle>
-            <AlertDescription>{{ stepErrorMessage }}</AlertDescription>
-          </Alert>
-
-          <Alert v-if="successMessage" variant="success">
-            <AlertTitle>Sucesso</AlertTitle>
-            <AlertDescription>
-              {{ successMessage }} Redirecionando para /emprestimos...
-            </AlertDescription>
-          </Alert>
-
-          <Alert v-if="errorMessage" variant="destructive">
-            <AlertTitle>Erro ao cadastrar</AlertTitle>
-            <AlertDescription>{{ errorMessage }}</AlertDescription>
-          </Alert>
-        </div>
-
-        <!-- BOTÕES -->
-        <div class="flex justify-between mt-8 pt-5 border-t">
+        <!-- Rodapé de navegação e envio -->
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-5">
           <Button
             v-if="activeTab !== 'dados'"
             type="button"
             variant="outline"
             class="cursor-pointer"
+            :disabled="isSubmitting"
             @click="abaAnterior"
           >
-            Voltar
+            Anterior
           </Button>
           <div v-else />
 
-          <Button
-            v-if="activeTab !== 'revisao'"
-            type="button"
-            class="cursor-pointer"
-            @click="proximaAba"
-          >
-            Próximo
-          </Button>
+          <div class="flex items-center gap-3">
+            <Button
+              v-if="activeTab !== 'revisao'"
+              type="button"
+              class="cursor-pointer"
+              :disabled="isSubmitting"
+              @click="proximaAba"
+            >
+              Próximo
+            </Button>
 
-          <Button
-            v-else
-            type="submit"
-            class="cursor-pointer"
-            :disabled="isSubmitting"
-          >
-            {{ isSubmitting ? 'Salvando...' : 'Salvar empréstimo' }}
-          </Button>
+            <Button
+              v-else
+              type="submit"
+              class="cursor-pointer"
+              :disabled="isSubmitting"
+            >
+              {{ isSubmitting ? 'Salvando...' : 'Salvar empréstimo' }}
+            </Button>
+          </div>
         </div>
       </form>
     </div>
