@@ -18,7 +18,7 @@ const router = createRouter({
     {
       path: '/cadastro/:token',
       name: 'cadastro-cliente-publico',
-      component: () => import('../views/public/cadastropublico.vue'),
+      component: () => import('../views/public/CadastroPublico.vue'),
       meta: { public: true, title: 'Cadastro de cliente' },
     },
     {
