@@ -97,76 +97,76 @@ const router = createRouter({
         },
       ],
     },
-    {
-      path: '/calendar',
-      name: 'Calendar',
-      component: () => import('../views/Calendar.vue'),
-    },
-    {
-      path: '/profile',
-      name: 'Profile',
-      component: () => import('../views/Profile.vue'),
-    },
-    {
-      path: '/form-elements',
-      name: 'Form Elements',
-      component: () => import('../views/Forms/FormElements.vue'),
-    },
-    {
-      path: '/basic-tables',
-      name: 'Basic Tables',
-      component: () => import('../views/Tables/BasicTables.vue'),
-    },
-    {
-      path: '/line-chart',
-      name: 'Line Chart',
-      component: () => import('../views/Charts/LineChart.vue'),
-    },
-    {
-      path: '/bar-chart',
-      name: 'Bar Chart',
-      component: () => import('../views/Charts/BarChart.vue'),
-    },
-    {
-      path: '/alerts',
-      name: 'Alerts',
-      component: () => import('../views/UiElements/Alerts.vue'),
-    },
-    {
-      path: '/avatars',
-      name: 'Avatars',
-      component: () => import('../views/UiElements/Avatars.vue'),
-    },
-    {
-      path: '/badge',
-      name: 'Badge',
-      component: () => import('../views/UiElements/Badge.vue'),
-    },
-    {
-      path: '/buttons',
-      name: 'Buttons',
-      component: () => import('../views/UiElements/Buttons.vue'),
-    },
-    {
-      path: '/images',
-      name: 'Images',
-      component: () => import('../views/UiElements/Images.vue'),
-    },
-    {
-      path: '/videos',
-      name: 'Videos',
-      component: () => import('../views/UiElements/Videos.vue'),
-    },
-    {
-      path: '/blank',
-      name: 'Blank',
-      component: () => import('../views/Pages/BlankPage.vue'),
-    },
-    {
-      path: '/error-404',
-      name: '404 Error',
-      component: () => import('../views/Errors/FourZeroFour.vue'),
-    },
+    // {
+    //   path: '/calendar',
+    //   name: 'Calendar',
+    //   component: () => import('../views/Calendar.vue'),
+    // },
+    // {
+    //   path: '/profile',
+    //   name: 'Profile',
+    //   component: () => import('../views/Profile.vue'),
+    // },
+    // {
+    //   path: '/form-elements',
+    //   name: 'Form Elements',
+    //   component: () => import('../views/Forms/FormElements.vue'),
+    // },
+    // {
+    //   path: '/basic-tables',
+    //   name: 'Basic Tables',
+    //   component: () => import('../views/Tables/BasicTables.vue'),
+    // },
+    // {
+    //   path: '/line-chart',
+    //   name: 'Line Chart',
+    //   component: () => import('../views/Charts/LineChart.vue'),
+    // },
+    // {
+    //   path: '/bar-chart',
+    //   name: 'Bar Chart',
+    //   component: () => import('../views/Charts/BarChart.vue'),
+    // },
+    // {
+    //   path: '/alerts',
+    //   name: 'Alerts',
+    //   component: () => import('../views/UiElements/Alerts.vue'),
+    // },
+    // {
+    //   path: '/avatars',
+    //   name: 'Avatars',
+    //   component: () => import('../views/UiElements/Avatars.vue'),
+    // },
+    // {
+    //   path: '/badge',
+    //   name: 'Badge',
+    //   component: () => import('../views/UiElements/Badge.vue'),
+    // },
+    // {
+    //   path: '/buttons',
+    //   name: 'Buttons',
+    //   component: () => import('../views/UiElements/Buttons.vue'),
+    // },
+    // {
+    //   path: '/images',
+    //   name: 'Images',
+    //   component: () => import('../views/UiElements/Images.vue'),
+    // },
+    // {
+    //   path: '/videos',
+    //   name: 'Videos',
+    //   component: () => import('../views/UiElements/Videos.vue'),
+    // },
+    // {
+    //   path: '/blank',
+    //   name: 'Blank',
+    //   component: () => import('../views/Pages/BlankPage.vue'),
+    // },
+    // {
+    //   path: '/error-404',
+    //   name: '404 Error',
+    //   component: () => import('../views/Errors/FourZeroFour.vue'),
+    // },
     {
       path: '/signin',
       name: 'Signin',

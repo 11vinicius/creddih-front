@@ -563,7 +563,7 @@ onUnmounted(() => {
             </div>
 
             <!-- INFORMAÇÕES DOS PAIS -->
-            <div class="rounded-lg border p-5">
+            <div class="rounded-lg bg-white border p-5">
               <h2 class="text-lg font-semibold mb-4">
                 Informações dos pais
               </h2>
@@ -585,7 +585,7 @@ onUnmounted(() => {
             </div>
 
             <!-- REFERÊNCIAS -->
-            <div class="rounded-lg border p-5">
+            <div class="rounded-lg bg-white border p-5">
               <h2 class="text-lg font-semibold mb-4">
                 Referências
               </h2>
@@ -705,6 +705,8 @@ onUnmounted(() => {
 
           <!-- DADOS PROFISSIONAIS -->
           <div v-if="activeTab === 'profissionais'">
+            <div class="rounded-lg bg-white border p-5">
+
             <h2 class="text-lg font-semibold mb-4">
               Informações profissionais
             </h2>
@@ -737,6 +739,8 @@ onUnmounted(() => {
                 class="w-full rounded-md border p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
+            </div>
+
           </div>
 
           <!-- ALERTAS -->

@@ -351,7 +351,7 @@ onUnmounted(() => {
     <form @submit.prevent="salvarCliente">
       <!-- DADOS PESSOAIS -->
       <div v-if="activeTab === 'pessoais'" class="space-y-8">
-        <div class="rounded-lg border p-5">
+        <div class="rounded-lg border bg-white p-5">
           <h2 class="text-lg font-semibold mb-4">Informações pessoais</h2>
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             <div v-for="campo in camposPessoais" :key="campo.name">
@@ -382,7 +382,7 @@ onUnmounted(() => {
         </div>
 
         <!-- INFORMAÇÕES DOS PAIS -->
-        <div class="rounded-lg border p-5">
+        <div class="rounded-lg border bg-white p-5">
           <h2 class="text-lg font-semibold mb-4">Informações dos pais</h2>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div v-for="campo in camposPais" :key="campo.name">
@@ -398,7 +398,7 @@ onUnmounted(() => {
         </div>
 
         <!-- REFERÊNCIAS -->
-        <div class="rounded-lg border p-5">
+        <div class="rounded-lg border bg-white p-5">
           <h2 class="text-lg font-semibold mb-4">Referências</h2>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div v-for="campo in camposReferencias" :key="campo.name">
@@ -416,79 +416,84 @@ onUnmounted(() => {
 
       <!-- DOCUMENTAÇÃO -->
       <div v-if="activeTab === 'documentacao'">
-        <h2 class="text-lg font-semibold mb-2">Documentação do cliente</h2>
-        <p class="text-sm text-gray-500 mb-6">
-          Anexe os documentos solicitados. Itens com <span class="text-red-500">*</span> são obrigatórios para avançar.
-        </p>
+  <h2 class="text-lg font-semibold mb-2">Documentação do cliente</h2>
+  <p class="text-sm text-gray-500 mb-6">
+    Anexe os documentos solicitados. Itens com <span class="text-red-500">*</span> são obrigatórios para avançar.
+  </p>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div
-            v-for="campo in camposDocumentos"
-            :key="campo.name"
-            class="border rounded-lg p-5 flex flex-col gap-3"
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div
+        v-for="campo in camposDocumentos"
+        :key="campo.name"
+        class="border rounded-lg p-5 flex flex-col gap-3"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <label :for="`file-${campo.name}`" class="block text-sm font-medium cursor-pointer">
+            {{ campo.label }}
+            <span v-if="campo.required" class="text-red-500">*</span>
+          </label>
+          <button
+            v-if="files[campo.name]"
+            type="button"
+            @click="removerArquivo(campo.name)"
+            class="text-xs text-red-600 hover:underline cursor-pointer"
           >
-            <div class="flex items-center justify-between gap-2">
-              <label class="block text-sm font-medium">
-                {{ campo.label }}
-                <span v-if="campo.required" class="text-red-500">*</span>
-              </label>
-              <button
-                v-if="files[campo.name]"
-                type="button"
-                @click="removerArquivo(campo.name)"
-                class="text-xs text-red-600 hover:underline cursor-pointer"
-              >
-                Remover
-              </button>
-            </div>
-
-            <input
-              :ref="el => { fileInputs[campo.name] = el as HTMLInputElement | null }"
-              type="file"
-              accept="image/*,.pdf"
-              @change="selecionarArquivo($event, campo.name)"
-              class="w-full text-sm cursor-pointer"
-            />
-
-            <div v-if="imagePreviews[campo.name]" class="mt-1 rounded-md border bg-gray-50 p-2">
-              <img
-                :src="imagePreviews[campo.name]!"
-                :alt="`Preview de ${campo.label}`"
-                class="h-44 w-full object-contain rounded"
-              />
-            </div>
-            <div v-else-if="files[campo.name]" class="mt-1 rounded-md border bg-gray-50 px-3 py-2 text-xs text-gray-700">
-              PDF anexado (sem prévia visual).
-            </div>
-            <p v-if="files[campo.name]" class="text-xs text-green-600 break-all">
-              Arquivo selecionado: {{ files[campo.name]?.name }}
-            </p>
-          </div>
+            Remover
+          </button>
         </div>
+
+        <input
+          :id="`file-${campo.name}`"
+          :ref="el => { fileInputs[campo.name] = el as HTMLInputElement | null }"
+          type="file"
+          accept="image/*,.pdf"
+          @change="selecionarArquivo($event, campo.name)"
+          class="w-full text-sm cursor-pointer file:cursor-pointer"
+        />
+
+        <div v-if="imagePreviews[campo.name]" class="mt-1 rounded-md border bg-gray-50 p-2">
+          <img
+            :src="imagePreviews[campo.name]!"
+            :alt="`Preview de ${campo.label}`"
+            class="h-44 w-full object-contain rounded"
+          />
+        </div>
+        <div v-else-if="files[campo.name]" class="mt-1 rounded-md border bg-gray-50 px-3 py-2 text-xs text-gray-700">
+          PDF anexado (sem prévia visual).
+        </div>
+        <p v-if="files[campo.name]" class="text-xs text-green-600 break-all">
+          Arquivo selecionado: {{ files[campo.name]?.name }}
+        </p>
       </div>
+    </div>
+  </div>
 
       <!-- DADOS PROFISSIONAIS -->
       <div v-if="activeTab === 'profissionais'">
-        <h2 class="text-lg font-semibold mb-4">Informações profissionais</h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          <div v-for="campo in camposProfissionais" :key="campo.name">
-            <label class="block text-sm font-medium mb-1">{{ campo.label }}</label>
-            <input
-              v-model="form[campo.name]"
-              :type="campo.type || 'text'"
-              class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+        <div class="rounded-lg border bg-white p-5">
+
+          <h2 class="text-lg font-semibold mb-4">Informações profissionais</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div v-for="campo in camposProfissionais" :key="campo.name">
+              <label class="block text-sm font-medium mb-1">{{ campo.label }}</label>
+              <input
+                v-model="form[campo.name]"
+                :type="campo.type || 'text'"
+                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+          </div>
+
+          <div class="mt-5">
+            <label class="block text-sm font-medium mb-1">Observações gerais</label>
+            <textarea
+              v-model="form.observacoes_gerais"
+              rows="4"
+              class="w-full rounded-md border p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
         </div>
 
-        <div class="mt-5">
-          <label class="block text-sm font-medium mb-1">Observações gerais</label>
-          <textarea
-            v-model="form.observacoes_gerais"
-            rows="4"
-            class="w-full rounded-md border p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-          />
-        </div>
       </div>
 
       <!-- ALERTAS -->

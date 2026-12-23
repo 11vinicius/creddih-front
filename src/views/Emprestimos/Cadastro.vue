@@ -557,6 +557,9 @@ onBeforeUnmount(() => {
       <form @submit.prevent="salvarEmprestimo">
         <!-- DADOS DO EMPRÉSTIMO -->
         <div v-if="activeTab === 'dados'">
+                     <div class="rounded-lg bg-white border p-5">
+
+
           <h2 class="text-lg font-semibold mb-4">Condições do empréstimo</h2>
 
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -737,12 +740,14 @@ onBeforeUnmount(() => {
               class="w-full rounded-md border p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
+          </div>
+
         </div>
 
         <!-- PARCELAS -->
         <div v-if="activeTab === 'parcelas'">
           <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 mb-4">
-            <div>
+            <div class="rounded-lg bg-white border p-5">
               <h2 class="text-lg font-semibold">Cronograma de parcelas</h2>
               <p class="text-sm text-gray-500">
                 Valor médio da parcela: <strong>R$ {{ valorParcelaResumo.toFixed(2) }}</strong>
@@ -798,7 +803,7 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- Desktop: tabela -->
-          <div class="hidden overflow-x-auto border rounded-lg md:block">
+          <div class="hidden overflow-x-auto border bg-white rounded-lg md:block">
             <table class="w-full text-sm text-left">
               <thead class="bg-gray-50 border-b">
                 <tr>
