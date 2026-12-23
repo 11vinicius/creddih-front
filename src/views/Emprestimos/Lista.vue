@@ -1309,7 +1309,7 @@ onMounted(() => {
               <p v-if="isPeriodicidadeDiaria(emprestimoSelecionado.periodicidade)">
                 <span class="text-slate-500">Dias de Cobrança:</span> {{ formatDiasCobranca(emprestimoSelecionado) }}
               </p>
-              <p><span class="text-slate-500">Tipo de Cálculo:</span> {{ formatTipoCalculo(emprestimoSelecionado.tipo_calculo) }}</p>
+              <!-- <p><span class="text-slate-500">Tipo de Cálculo:</span> {{ formatTipoCalculo(emprestimoSelecionado.tipo_calculo) }}</p> -->
               <p><span class="text-slate-500">Data de Contratação:</span> {{ formatDate(emprestimoSelecionado.data_contratacao) }}</p>
               <p><span class="text-slate-500">Primeiro Vencimento:</span> {{ formatDate(emprestimoSelecionado.primeiro_vencimento) }}</p>
             </div>
