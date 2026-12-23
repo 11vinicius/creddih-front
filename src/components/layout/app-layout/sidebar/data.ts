@@ -70,15 +70,11 @@ export const navItems: NavItem[] = [
     name: "Pagamentos", 
     path: "/financeiro/pagamento" 
   },
-  // {
-  //   icon:"lucide:message-square",
-  //   name: "Comunicação",
-  //   subItems: [
-  //     { "name": "WhatsApp", "path": "/line-chart" },
-  //     { "name": "Link", "path": "/bar-chart" },
-
-  //   ]
-  // }
+  {
+    icon: "lucide:link-2", 
+    name: "Gerar link",
+    path: "/cliente/gerar-link"
+  }
 ]
 
 

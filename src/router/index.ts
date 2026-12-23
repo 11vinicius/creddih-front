@@ -46,6 +46,11 @@ const router = createRouter({
           component: () => import('../views/Cliente/Edit.vue'),
           props: true,
         },
+        {
+          path: 'gerar-link',
+          name: 'cliente-gerar-link',
+          component: () => import('../views/Cliente/GerarLinkCadastro.vue'), // ajuste o caminho conforme sua pasta
+        }
       ],
     },
     {
