@@ -655,8 +655,8 @@ onBeforeUnmount(() => {
               >
                 <option value="seg_sex">Segunda a sexta</option>
                 <option value="seg_sab">Segunda a sábado</option>
-                <option value="todos">Todos os dias (seg a dom)</option>
-                <option value="personalizado">Personalizado</option>
+                <option value="todos_os_dias">Todos os dias (seg a dom)</option>
+                <!-- <option value="personalizado">Personalizado</option> -->
               </select>
             </div>
 
