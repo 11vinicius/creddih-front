@@ -595,112 +595,115 @@ onBeforeUnmount(() => {
 
       <!-- Modal de Detalhes -->
       <div
-        v-if="clienteSelecionado"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
-        @click.self="fecharDetalhes"
-      >
-        <div class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-          <div class="flex items-start justify-between border-b border-slate-200 pb-4">
-            <div>
-              <h2 class="text-lg font-semibold text-slate-900">
-                {{ clienteSelecionado.nome_completo }}
-              </h2>
-              <p class="text-sm text-slate-500">
-                {{ clienteSelecionado.email }} · CPF {{ formatCpf(clienteSelecionado.cpf) }}
-              </p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <RouterLink
-                v-if="isAdmin && clienteSelecionado"
-                :to="{ name: 'EditarUsuarios', params: { id: clienteSelecionado.id } }"
-                class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
-              >
-                Editar
-              </RouterLink>
-              <button
-                type="button"
-                class="rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                @click="fecharDetalhes"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-
-          <div class="mt-5 grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
-            <div class="space-y-2">
-              <h3 class="font-semibold text-slate-900">Dados Pessoais</h3>
-              <p><span class="text-slate-500">RG:</span> {{ clienteSelecionado.rg || '—' }} ({{ clienteSelecionado.orgao_expedidor || '—' }})</p>
-              <p><span class="text-slate-500">Nascimento:</span> {{ formatDate(clienteSelecionado.data_nascimento) }}</p>
-              <p><span class="text-slate-500">Sexo / Estado Civil:</span> {{ clienteSelecionado.sexo || '—' }} / {{ clienteSelecionado.estado_civil || '—' }}</p>
-              <p><span class="text-slate-500">Telefones:</span> {{ [clienteSelecionado.telefone_1, clienteSelecionado.telefone_2, clienteSelecionado.telefone_3].filter(Boolean).map(formatPhone).join(' · ') || '—' }}</p>
-            </div>
-
-            <div class="space-y-2">
-              <h3 class="font-semibold text-slate-900">Endereço</h3>
-              <p>{{ clienteSelecionado.endereco_residencial || clienteSelecionado.endereco || '—' }}</p>
-              <p>{{ clienteSelecionado.cidade || '—' }} / {{ clienteSelecionado.estado || '—' }} · CEP {{ clienteSelecionado.cep || '—' }}</p>
-            </div>
-
-            <div class="space-y-2">
-              <h3 class="font-semibold text-slate-900">Renda e Emprego</h3>
-              <p><span class="text-slate-500">Profissão:</span> {{ clienteSelecionado.profissao || '—' }} ({{ clienteSelecionado.tipo_fonte_pagadora || '—' }})</p>
-              <p><span class="text-slate-500">Renda Mensal:</span> {{ formatMoney(clienteSelecionado.renda_mensal) }}</p>
-              <p><span class="text-slate-500">Renda Extra:</span> {{ formatMoney(clienteSelecionado.renda_extra) }}</p>
-              <p><span class="text-slate-500">Empregador:</span> {{ clienteSelecionado.nome_empregador || '—' }}</p>
-            </div>
-
-            <div class="space-y-2">
-              <h3 class="font-semibold text-slate-900">Filiação e Referências</h3>
-              <p><span class="text-slate-500">Pai:</span> {{ clienteSelecionado.nome_pai || '—' }}</p>
-              <p><span class="text-slate-500">Mãe:</span> {{ clienteSelecionado.nome_mae || '—' }}</p>
-              <p><span class="text-slate-500">Cônjuge:</span> {{ clienteSelecionado.nome_conjuge || '—' }}</p>
-              <p><span class="text-slate-500">Ref. 1:</span> {{ clienteSelecionado.nome_referencia_1 || '—' }} ({{ formatPhone(clienteSelecionado.telefone_referencia_1) }})</p>
-              <p><span class="text-slate-500">Ref. 2:</span> {{ clienteSelecionado.nome_referencia_2 || '—' }} ({{ formatPhone(clienteSelecionado.telefone_referencia_2) }})</p>
-            </div>
-          </div>
-
-          <div class="mt-6">
-            <h3 class="mb-3 text-sm font-semibold text-slate-900">Documentos</h3>
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <template
-                v-for="doc in [
-                  { label: 'Selfie', path: clienteSelecionado.selfie_cliente },
-                  { label: 'Frente', path: clienteSelecionado.documento_frente },
-                  { label: 'Verso', path: clienteSelecionado.documento_verso },
-                  { label: 'Comprovante', path: clienteSelecionado.comprovante_endereco },
-                  { label: 'Adicional', path: clienteSelecionado.documento_adicional },
-                ]"
-                :key="doc.label"
-              >
-                <a
-                  v-if="getDocumentUrl(doc.path)"
-                  :href="getDocumentUrl(doc.path)!"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="group overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-2 text-center hover:border-slate-400"
-                >
-                  <img
-                    :src="getDocumentUrl(doc.path)!"
-                    :alt="doc.label"
-                    class="h-20 w-full rounded object-cover"
-                  />
-                  <span class="mt-1.5 block text-xs font-medium text-slate-700 group-hover:underline">
-                    {{ doc.label }}
-                  </span>
-                </a>
-              </template>
-            </div>
-          </div>
-
-          <p
-            v-if="clienteSelecionado.observacoes_gerais"
-            class="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"
-          >
-            <strong class="text-slate-800">Observações:</strong> {{ clienteSelecionado.observacoes_gerais }}
-          </p>
-        </div>
+  v-if="clienteSelecionado"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+  @click.self="fecharDetalhes"
+>
+  <div class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+    <!-- Cabeçalho: nome e botão fechar na mesma linha -->
+    <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-4">
+      <div class="min-w-0 flex-1">
+        <h2 class="truncate text-lg font-semibold text-slate-900">
+          {{ clienteSelecionado.nome_completo }}
+        </h2>
+        <p class="text-sm text-slate-500">
+          {{ clienteSelecionado.email }} · CPF {{ formatCpf(clienteSelecionado.cpf) }}
+        </p>
       </div>
+      <button
+        type="button"
+        aria-label="Fechar detalhes"
+        class="shrink-0 rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+        @click="fecharDetalhes"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="mt-5 grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
+      <div class="space-y-2">
+        <h3 class="font-semibold text-slate-900">Dados Pessoais</h3>
+        <p><span class="text-slate-500">RG:</span> {{ clienteSelecionado.rg || '—' }} ({{ clienteSelecionado.orgao_expedidor || '—' }})</p>
+        <p><span class="text-slate-500">Nascimento:</span> {{ formatDate(clienteSelecionado.data_nascimento) }}</p>
+        <p><span class="text-slate-500">Sexo / Estado Civil:</span> {{ clienteSelecionado.sexo || '—' }} / {{ clienteSelecionado.estado_civil || '—' }}</p>
+        <p><span class="text-slate-500">Telefones:</span> {{ [clienteSelecionado.telefone_1, clienteSelecionado.telefone_2, clienteSelecionado.telefone_3].filter(Boolean).map(formatPhone).join(' · ') || '—' }}</p>
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="font-semibold text-slate-900">Endereço</h3>
+        <p>{{ clienteSelecionado.endereco_residencial || clienteSelecionado.endereco || '—' }}</p>
+        <p>{{ clienteSelecionado.cidade || '—' }} / {{ clienteSelecionado.estado || '—' }} · CEP {{ clienteSelecionado.cep || '—' }}</p>
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="font-semibold text-slate-900">Renda e Emprego</h3>
+        <p><span class="text-slate-500">Profissão:</span> {{ clienteSelecionado.profissao || '—' }} ({{ clienteSelecionado.tipo_fonte_pagadora || '—' }})</p>
+        <p><span class="text-slate-500">Renda Mensal:</span> {{ formatMoney(clienteSelecionado.renda_mensal) }}</p>
+        <p><span class="text-slate-500">Renda Extra:</span> {{ formatMoney(clienteSelecionado.renda_extra) }}</p>
+        <p><span class="text-slate-500">Empregador:</span> {{ clienteSelecionado.nome_empregador || '—' }}</p>
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="font-semibold text-slate-900">Filiação e Referências</h3>
+        <p><span class="text-slate-500">Pai:</span> {{ clienteSelecionado.nome_pai || '—' }}</p>
+        <p><span class="text-slate-500">Mãe:</span> {{ clienteSelecionado.nome_mae || '—' }}</p>
+        <p><span class="text-slate-500">Cônjuge:</span> {{ clienteSelecionado.nome_conjuge || '—' }}</p>
+        <p><span class="text-slate-500">Ref. 1:</span> {{ clienteSelecionado.nome_referencia_1 || '—' }} ({{ formatPhone(clienteSelecionado.telefone_referencia_1) }})</p>
+        <p><span class="text-slate-500">Ref. 2:</span> {{ clienteSelecionado.nome_referencia_2 || '—' }} ({{ formatPhone(clienteSelecionado.telefone_referencia_2) }})</p>
+      </div>
+    </div>
+
+    <div class="mt-6">
+      <h3 class="mb-3 text-sm font-semibold text-slate-900">Documentos</h3>
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <template
+          v-for="doc in [
+            { label: 'Selfie', path: clienteSelecionado.selfie_cliente },
+            { label: 'Frente', path: clienteSelecionado.documento_frente },
+            { label: 'Verso', path: clienteSelecionado.documento_verso },
+            { label: 'Comprovante', path: clienteSelecionado.comprovante_endereco },
+            { label: 'Adicional', path: clienteSelecionado.documento_adicional },
+          ]"
+          :key="doc.label"
+        >
+          <a
+            v-if="getDocumentUrl(doc.path)"
+            :href="getDocumentUrl(doc.path)!"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="group overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-2 text-center hover:border-slate-400"
+          >
+            <img
+              :src="getDocumentUrl(doc.path)!"
+              :alt="doc.label"
+              class="h-20 w-full rounded object-cover"
+            />
+            <span class="mt-1.5 block text-xs font-medium text-slate-700 group-hover:underline">
+              {{ doc.label }}
+            </span>
+          </a>
+        </template>
+      </div>
+
+      <!-- Botão Editar abaixo das fotos
+      <div v-if="isAdmin" class="mt-4 flex justify-end">
+        <RouterLink
+          :to="{ name: 'EditarUsuarios', params: { id: clienteSelecionado.id } }"
+          class="inline-flex w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800 sm:w-auto"
+        >
+          Editar
+        </RouterLink>
+      </div> -->
+    </div>
+
+    <p
+      v-if="clienteSelecionado.observacoes_gerais"
+      class="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"
+    >
+      <strong class="text-slate-800">Observações:</strong> {{ clienteSelecionado.observacoes_gerais }}
+    </p>
+  </div>
+</div>
     </div>
   </AdminLayout>
 </template>
