@@ -43,6 +43,8 @@ interface Emprestimo {
   taxa_juros_mensal: string | number
   quantidade_parcelas: number
   periodicidade: string
+  tipo_cobranca_diaria?: string | null
+  dias_cobranca?: Array<number | string> | string | null
   tipo_calculo: string
   data_contratacao: string
   primeiro_vencimento: string
@@ -81,6 +83,23 @@ interface ResultadoEnvioWhatsApp {
 const MAX_PAGES_FALLBACK = 20
 const STORAGE_TEMPLATE_KEY = 'creddih_whatsapp_template_cobranca_v1'
 const STORAGE_PIX_COBRADOR_KEY = 'creddih_whatsapp_pix_cobrador_v1'
+
+const LABELS_DIA_SEMANA: Record<number, string> = {
+  1: 'Seg',
+  2: 'Ter',
+  3: 'Qua',
+  4: 'Qui',
+  5: 'Sex',
+  6: 'Sáb',
+  7: 'Dom',
+}
+
+const PRESETS_DIAS_COBRANCA: Record<string, number[]> = {
+  seg_sex: [1, 2, 3, 4, 5],
+  seg_sab: [1, 2, 3, 4, 5, 6],
+  todos_os_dias: [1, 2, 3, 4, 5, 6, 7],
+  todos: [1, 2, 3, 4, 5, 6, 7],
+}
 
 const TEMPLATE_COBRANCA_PADRAO = [
   'Olá {{cliente}}, tudo bem?',
@@ -332,6 +351,11 @@ function formatDate(dateStr: string | null | undefined): string {
   return new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(date)
 }
 
+function isPeriodicidadeDiaria(periodicidade: string | null | undefined): boolean {
+  const key = normalizeKey(periodicidade)
+  return key === 'diaria' || key === 'diario'
+}
+
 function formatPeriodicidade(periodicidade: string | null | undefined): string {
   if (!periodicidade) return '—'
   const map: Record<string, string> = {
@@ -342,6 +366,54 @@ function formatPeriodicidade(periodicidade: string | null | undefined): string {
     mensal: 'Mensal',
   }
   return map[normalizeKey(periodicidade)] || periodicidade
+}
+
+function normalizarDiasCobranca(raw: Emprestimo['dias_cobranca']): number[] {
+  let lista: unknown[] = []
+  if (Array.isArray(raw)) {
+    lista = raw
+  } else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) lista = parsed
+    } catch {
+      lista = raw.split(',')
+    }
+  }
+
+  return Array.from(
+    new Set(
+      lista
+        .map((d) => Number(d))
+        .filter((d) => Number.isInteger(d) && d >= 1 && d <= 7),
+    ),
+  ).sort((a, b) => a - b)
+}
+
+function formatTipoCobrancaDiaria(tipo: string | null | undefined): string | null {
+  const key = normalizeKey(tipo)
+  if (!key) return null
+  const map: Record<string, string> = {
+    seg_sex: 'Segunda a sexta',
+    seg_sab: 'Segunda a sábado',
+    todos_os_dias: 'Todos os dias (seg a dom)',
+    todos: 'Todos os dias (seg a dom)',
+  }
+  return map[key] || tipo || null
+}
+
+function formatDiasCobranca(emprestimo: Emprestimo): string {
+  const dias = normalizarDiasCobranca(emprestimo.dias_cobranca)
+  const presetDias = PRESETS_DIAS_COBRANCA[normalizeKey(emprestimo.tipo_cobranca_diaria)]
+  const diasEfetivos = dias.length > 0 ? dias : (presetDias ?? [])
+  const labelTipo = formatTipoCobrancaDiaria(emprestimo.tipo_cobranca_diaria)
+
+  if (diasEfetivos.length === 0) {
+    return labelTipo || 'Não informado'
+  }
+
+  const nomes = diasEfetivos.map((d) => LABELS_DIA_SEMANA[d] || String(d)).join(', ')
+  return labelTipo ? `${labelTipo} (${nomes})` : nomes
 }
 
 function formatTipoCalculo(tipo: string | null | undefined): string {
@@ -1191,97 +1263,99 @@ onMounted(() => {
         @click.self="fecharDetalhes"
       >
         <div class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-  <!-- Cabeçalho: título e botão fechar na mesma linha -->
-  <div class="border-b border-slate-200 pb-4">
-    <div class="flex items-center justify-between gap-3">
-      <div class="flex min-w-0 flex-wrap items-center gap-2">
-        <h2 class="text-lg font-semibold text-slate-900">
-          Empréstimo #{{ emprestimoSelecionado.id }}
-        </h2>
-        <span
-          class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize"
-          :class="statusBadgeClass(emprestimoSelecionado.status)"
-        >
-          {{ formatStatus(emprestimoSelecionado.status) }}
-        </span>
-      </div>
+          <div class="border-b border-slate-200 pb-4">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex min-w-0 flex-wrap items-center gap-2">
+                <h2 class="text-lg font-semibold text-slate-900">
+                  Empréstimo #{{ emprestimoSelecionado.id }}
+                </h2>
+                <span
+                  class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize"
+                  :class="statusBadgeClass(emprestimoSelecionado.status)"
+                >
+                  {{ formatStatus(emprestimoSelecionado.status) }}
+                </span>
+              </div>
 
-      <button
-        type="button"
-        aria-label="Fechar detalhes"
-        class="shrink-0 rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-        @click="fecharDetalhes"
-      >
-        ✕
-      </button>
-    </div>
-
-    <p class="mt-1 text-sm text-slate-500">
-      {{ nomeCliente(emprestimoSelecionado) }} · Cliente #{{ emprestimoSelecionado.cliente_id }}
-    </p>
-  </div>
-
-  <div class="mt-5 grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
-    <div class="space-y-2">
-      <h3 class="font-semibold text-slate-900">Valores e Taxas</h3>
-      <p><span class="text-slate-500">Valor Principal:</span> {{ formatMoney(emprestimoSelecionado.valor_principal) }}</p>
-      <p><span class="text-slate-500">Taxa de Juros Mensal:</span> {{ formatPercent(emprestimoSelecionado.taxa_juros_mensal) }}</p>
-      <p><span class="text-slate-500">Taxa de Abertura:</span> {{ formatMoney(emprestimoSelecionado.taxa_abertura) }}</p>
-      <p><span class="text-slate-500">Valor da Parcela:</span> {{ formatMoney(emprestimoSelecionado.valor_parcela) }}</p>
-      <p><span class="text-slate-500">Valor Total:</span> <strong class="text-slate-900">{{ formatMoney(emprestimoSelecionado.valor_total) }}</strong></p>
-    </div>
-
-    <div class="space-y-2">
-      <h3 class="font-semibold text-slate-900">Condições e Datas</h3>
-      <p><span class="text-slate-500">Quantidade de Parcelas:</span> {{ emprestimoSelecionado.quantidade_parcelas }}x</p>
-      <p><span class="text-slate-500">Periodicidade:</span> {{ formatPeriodicidade(emprestimoSelecionado.periodicidade) }}</p>
-      <p><span class="text-slate-500">Tipo de Cálculo:</span> {{ formatTipoCalculo(emprestimoSelecionado.tipo_calculo) }}</p>
-      <p><span class="text-slate-500">Data de Contratação:</span> {{ formatDate(emprestimoSelecionado.data_contratacao) }}</p>
-      <p><span class="text-slate-500">Primeiro Vencimento:</span> {{ formatDate(emprestimoSelecionado.primeiro_vencimento) }}</p>
-    </div>
-  </div>
-
-  <div
-    v-if="emprestimoSelecionado.parcelas && emprestimoSelecionado.parcelas.length > 0"
-    class="mt-6"
-  >
-    <h3 class="mb-3 text-sm font-semibold text-slate-900">Parcelas</h3>
-    <div class="overflow-x-auto rounded-lg border border-slate-200">
-      <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
-        <thead class="bg-slate-50 font-semibold uppercase text-slate-600">
-          <tr>
-            <th class="px-3 py-2">#</th>
-            <th class="px-3 py-2">Vencimento</th>
-            <th class="px-3 py-2">Valor</th>
-            <th class="px-3 py-2">Status</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100 bg-white">
-          <tr v-for="(parcela, idx) in emprestimoSelecionado.parcelas" :key="parcela.id ?? idx">
-            <td class="px-3 py-2 font-mono">{{ parcela.numero_parcela ?? idx + 1 }}</td>
-            <td class="px-3 py-2">{{ formatDate(parcela.vencimento) }}</td>
-            <td class="px-3 py-2 font-medium">{{ formatMoney(parcela.valor) }}</td>
-            <td class="px-3 py-2">
-              <span
-                class="inline-flex rounded-full px-2 py-0.5 font-medium capitalize"
-                :class="statusBadgeClass(parcela.status || '')"
+              <button
+                type="button"
+                aria-label="Fechar detalhes"
+                class="shrink-0 rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                @click="fecharDetalhes"
               >
-                {{ formatStatus(parcela.status) }}
-              </span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
+                ✕
+              </button>
+            </div>
 
-  <p
-    v-if="emprestimoSelecionado.observacoes"
-    class="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"
-  >
-    <strong class="text-slate-800">Observações:</strong> {{ emprestimoSelecionado.observacoes }}
-  </p>
-</div>
+            <p class="mt-1 text-sm text-slate-500">
+              {{ nomeCliente(emprestimoSelecionado) }} · Cliente #{{ emprestimoSelecionado.cliente_id }}
+            </p>
+          </div>
+
+          <div class="mt-5 grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
+            <div class="space-y-2">
+              <h3 class="font-semibold text-slate-900">Valores e Taxas</h3>
+              <p><span class="text-slate-500">Valor Principal:</span> {{ formatMoney(emprestimoSelecionado.valor_principal) }}</p>
+              <p><span class="text-slate-500">Taxa de Juros Mensal:</span> {{ formatPercent(emprestimoSelecionado.taxa_juros_mensal) }}</p>
+              <p><span class="text-slate-500">Taxa de Abertura:</span> {{ formatMoney(emprestimoSelecionado.taxa_abertura) }}</p>
+              <p><span class="text-slate-500">Valor da Parcela:</span> {{ formatMoney(emprestimoSelecionado.valor_parcela) }}</p>
+              <p><span class="text-slate-500">Valor Total:</span> <strong class="text-slate-900">{{ formatMoney(emprestimoSelecionado.valor_total) }}</strong></p>
+            </div>
+
+            <div class="space-y-2">
+              <h3 class="font-semibold text-slate-900">Condições e Datas</h3>
+              <p><span class="text-slate-500">Quantidade de Parcelas:</span> {{ emprestimoSelecionado.quantidade_parcelas }}x</p>
+              <p><span class="text-slate-500">Periodicidade:</span> {{ formatPeriodicidade(emprestimoSelecionado.periodicidade) }}</p>
+              <p v-if="isPeriodicidadeDiaria(emprestimoSelecionado.periodicidade)">
+                <span class="text-slate-500">Dias de Cobrança:</span> {{ formatDiasCobranca(emprestimoSelecionado) }}
+              </p>
+              <p><span class="text-slate-500">Tipo de Cálculo:</span> {{ formatTipoCalculo(emprestimoSelecionado.tipo_calculo) }}</p>
+              <p><span class="text-slate-500">Data de Contratação:</span> {{ formatDate(emprestimoSelecionado.data_contratacao) }}</p>
+              <p><span class="text-slate-500">Primeiro Vencimento:</span> {{ formatDate(emprestimoSelecionado.primeiro_vencimento) }}</p>
+            </div>
+          </div>
+
+          <div
+            v-if="emprestimoSelecionado.parcelas && emprestimoSelecionado.parcelas.length > 0"
+            class="mt-6"
+          >
+            <h3 class="mb-3 text-sm font-semibold text-slate-900">Parcelas</h3>
+            <div class="overflow-x-auto rounded-lg border border-slate-200">
+              <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead class="bg-slate-50 font-semibold uppercase text-slate-600">
+                  <tr>
+                    <th class="px-3 py-2">#</th>
+                    <th class="px-3 py-2">Vencimento</th>
+                    <th class="px-3 py-2">Valor</th>
+                    <th class="px-3 py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                  <tr v-for="(parcela, idx) in emprestimoSelecionado.parcelas" :key="parcela.id ?? idx">
+                    <td class="px-3 py-2 font-mono">{{ parcela.numero_parcela ?? idx + 1 }}</td>
+                    <td class="px-3 py-2">{{ formatDate(parcela.vencimento) }}</td>
+                    <td class="px-3 py-2 font-medium">{{ formatMoney(parcela.valor) }}</td>
+                    <td class="px-3 py-2">
+                      <span
+                        class="inline-flex rounded-full px-2 py-0.5 font-medium capitalize"
+                        :class="statusBadgeClass(parcela.status || '')"
+                      >
+                        {{ formatStatus(parcela.status) }}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <p
+            v-if="emprestimoSelecionado.observacoes"
+            class="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"
+          >
+            <strong class="text-slate-800">Observações:</strong> {{ emprestimoSelecionado.observacoes }}
+          </p>
+        </div>
       </div>
     </div>
   </AdminLayout>

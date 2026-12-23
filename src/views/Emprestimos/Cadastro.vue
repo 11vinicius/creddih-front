@@ -9,7 +9,7 @@ import AdminLayout from '@/components/layout/AdminLayout.vue'
 
 type TabId = 'dados' | 'parcelas' | 'revisao'
 type Periodicidade = 'diario' | 'semanal' | 'quinzenal' | 'mensal'
-type TipoCobrancaDiaria = 'seg_sex' | 'seg_sab' | 'todos' | 'personalizado'
+type TipoCobrancaDiaria = 'seg_sex' | 'seg_sab' | 'todos_os_dias'
 type StatusEmprestimo = 'ativo' | 'pendente' | 'quitado' | 'cancelado'
 
 interface ClienteOption {
@@ -34,10 +34,10 @@ const OPCOES_DIAS_SEMANA: Array<{ value: number; label: string }> = [
   { value: 7, label: 'Dom' },
 ]
 
-const PRESETS_DIAS: Record<Exclude<TipoCobrancaDiaria, 'personalizado'>, number[]> = {
+const PRESETS_DIAS: Record<TipoCobrancaDiaria, number[]> = {
   seg_sex: [1, 2, 3, 4, 5],
   seg_sab: [1, 2, 3, 4, 5, 6],
-  todos: [1, 2, 3, 4, 5, 6, 7],
+  todos_os_dias: [1, 2, 3, 4, 5, 6, 7],
 }
 
 const router = useRouter()
@@ -121,7 +121,7 @@ const form = reactive({
   quantidade_parcelas: '0',
   periodicidade: 'mensal' as Periodicidade,
   tipo_cobranca_diaria: 'seg_sex' as TipoCobrancaDiaria,
-  dias_cobranca: [1, 2, 3, 4, 5] as number[],
+  dias_cobranca: [...PRESETS_DIAS.seg_sex] as number[],
   tipo_calculo: 'price',
   data_contratacao: hojeISO(),
   primeiro_vencimento: adicionarMeses(hojeISO(), 1),
@@ -135,10 +135,7 @@ const parcelas = ref<ParcelaPayload[]>([])
 
 const diasAtivosDiarios = computed<number[]>(() => {
   if (form.periodicidade !== 'diario') return []
-  if (form.tipo_cobranca_diaria === 'personalizado') {
-    return [...new Set(form.dias_cobranca)].sort((a, b) => a - b)
-  }
-  return PRESETS_DIAS[form.tipo_cobranca_diaria]
+  return PRESETS_DIAS[form.tipo_cobranca_diaria] ?? PRESETS_DIAS.seg_sex
 })
 
 const resumoDiasCobranca = computed(() => {
@@ -154,31 +151,15 @@ const resumoDiasCobranca = computed(() => {
       ? 'Segunda a sexta'
       : form.tipo_cobranca_diaria === 'seg_sab'
         ? 'Segunda a sábado'
-        : form.tipo_cobranca_diaria === 'todos'
-          ? 'Todos os dias'
-          : 'Personalizado'
+        : 'Todos os dias'
 
   return `${presetLabel} (${labels.join(', ')})`
 })
 
-function toggleDiaCobranca(dia: number) {
-  form.tipo_cobranca_diaria = 'personalizado'
-  const atual = new Set(form.dias_cobranca)
-  if (atual.has(dia)) {
-    atual.delete(dia)
-  } else {
-    atual.add(dia)
-  }
-  form.dias_cobranca = Array.from(atual).sort((a, b) => a - b)
-  stepErrorMessage.value = ''
-}
-
 watch(
   () => form.tipo_cobranca_diaria,
   (tipo) => {
-    if (tipo !== 'personalizado') {
-      form.dias_cobranca = [...PRESETS_DIAS[tipo]]
-    }
+    form.dias_cobranca = [...(PRESETS_DIAS[tipo] ?? PRESETS_DIAS.seg_sex)]
     stepErrorMessage.value = ''
   },
 )
@@ -190,10 +171,7 @@ watch(
       if (!form.tipo_cobranca_diaria) {
         form.tipo_cobranca_diaria = 'seg_sex'
       }
-      if (diasAtivosDiarios.value.length === 0) {
-        form.tipo_cobranca_diaria = 'seg_sex'
-        form.dias_cobranca = [...PRESETS_DIAS.seg_sex]
-      }
+      form.dias_cobranca = [...(PRESETS_DIAS[form.tipo_cobranca_diaria] ?? PRESETS_DIAS.seg_sex)]
     }
   },
 )
@@ -521,7 +499,6 @@ onBeforeUnmount(() => {
         </Button>
       </div>
 
-      <!-- Alertas de feedback -->
       <Alert v-if="errorMessage" variant="destructive" class="mb-4">
         <AlertTitle>Erro ao cadastrar empréstimo</AlertTitle>
         <AlertDescription>{{ errorMessage }}</AlertDescription>
@@ -537,7 +514,6 @@ onBeforeUnmount(() => {
         <AlertDescription>{{ successMessage }}</AlertDescription>
       </Alert>
 
-      <!-- Abas -->
       <div class="flex flex-col sm:flex-row sm:flex-wrap border-b mb-6 gap-1 sm:gap-2">
         <button
           v-for="tab in tabs"
@@ -555,196 +531,166 @@ onBeforeUnmount(() => {
       </div>
 
       <form @submit.prevent="salvarEmprestimo">
-        <!-- DADOS DO EMPRÉSTIMO -->
         <div v-if="activeTab === 'dados'">
-                     <div class="rounded-lg bg-white border p-5">
+          <div class="rounded-lg bg-white border p-5">
+            <h2 class="text-lg font-semibold mb-4">Condições do empréstimo</h2>
 
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div>
+                <label class="block text-sm font-medium mb-1">
+                  Cliente <span class="text-red-500">*</span>
+                </label>
+                <select
+                  v-if="clientes.length > 0"
+                  v-model="form.cliente_id"
+                  @change="stepErrorMessage = ''"
+                  class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
+                >
+                  <option value="">
+                    {{ isLoadingClientes ? 'Carregando...' : 'Selecione um cliente' }}
+                  </option>
+                  <option v-for="cli in clientes" :key="cli.id" :value="String(cli.id)">
+                    {{ formatarClienteOption(cli) }}
+                  </option>
+                </select>
+                <input
+                  v-else
+                  v-model="form.cliente_id"
+                  type="number"
+                  min="1"
+                  placeholder="ID do cliente (ex: 4)"
+                  @input="stepErrorMessage = ''"
+                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
 
-          <h2 class="text-lg font-semibold mb-4">Condições do empréstimo</h2>
+              <div>
+                <label class="block text-sm font-medium mb-1">
+                  Valor principal (R$) <span class="text-red-500">*</span>
+                </label>
+                <input
+                  v-model="form.valor_principal"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  @input="stepErrorMessage = ''"
+                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            <div>
-              <label class="block text-sm font-medium mb-1">
-                Cliente <span class="text-red-500">*</span>
-              </label>
-              <select
-                v-if="clientes.length > 0"
-                v-model="form.cliente_id"
-                @change="stepErrorMessage = ''"
-                class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
-              >
-                <option value="">
-                  {{ isLoadingClientes ? 'Carregando...' : 'Selecione um cliente' }}
-                </option>
-                <option v-for="cli in clientes" :key="cli.id" :value="String(cli.id)">
-                  {{ formatarClienteOption(cli) }}
-                </option>
-              </select>
-              <input
-                v-else
-                v-model="form.cliente_id"
-                type="number"
-                min="1"
-                placeholder="ID do cliente (ex: 4)"
-                @input="stepErrorMessage = ''"
-                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              <div>
+                <label class="block text-sm font-medium mb-1">
+                  Taxa de juros (%)
+                </label>
+                <input
+                  v-model="form.taxa_juros_mensal"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-1">
+                  Quantidade de parcelas <span class="text-red-500">*</span>
+                </label>
+                <input
+                  v-model="form.quantidade_parcelas"
+                  type="number"
+                  min="1"
+                  max="120"
+                  @input="stepErrorMessage = ''"
+                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-1">Periodicidade</label>
+                <select
+                  v-model="form.periodicidade"
+                  class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
+                >
+                  <option value="diario">Diária</option>
+                  <option value="semanal">Semanal</option>
+                  <option value="quinzenal">Quinzenal</option>
+                  <option value="mensal">Mensal</option>
+                </select>
+              </div>
+
+              <div v-if="form.periodicidade === 'diario'">
+                <label class="block text-sm font-medium mb-1">
+                  Dias de cobrança <span class="text-red-500">*</span>
+                </label>
+                <select
+                  v-model="form.tipo_cobranca_diaria"
+                  class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
+                >
+                  <option value="seg_sex">Segunda a sexta</option>
+                  <option value="seg_sab">Segunda a sábado</option>
+                  <option value="todos_os_dias">Todos os dias (seg a dom)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-1">
+                  Data de contratação <span class="text-red-500">*</span>
+                </label>
+                <input
+                  v-model="form.data_contratacao"
+                  type="date"
+                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-1">
+                  Primeiro vencimento <span class="text-red-500">*</span>
+                </label>
+                <input
+                  v-model="form.primeiro_vencimento"
+                  type="date"
+                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-1">Taxa de abertura (R$)</label>
+                <input
+                  v-model="form.taxa_abertura"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-1">Status</label>
+                <select
+                  v-model="form.status"
+                  class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
+                >
+                  <option value="ativo">Ativo</option>
+                  <option value="pendente">Pendente</option>
+                  <option value="quitado">Quitado</option>
+                  <option value="cancelado">Cancelado</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="mt-5">
+              <label class="block text-sm font-medium mb-1">Observações</label>
+              <textarea
+                v-model="form.observacoes"
+                rows="3"
+                placeholder="Ex: Teste API"
+                class="w-full rounded-md border p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium mb-1">
-                Valor principal (R$) <span class="text-red-500">*</span>
-              </label>
-              <input
-                v-model="form.valor_principal"
-                type="number"
-                step="0.01"
-                min="0"
-                @input="stepErrorMessage = ''"
-                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium mb-1">
-                Taxa de juros (%)
-              </label>
-              <input
-                v-model="form.taxa_juros_mensal"
-                type="number"
-                step="0.01"
-                min="0"
-                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium mb-1">
-                Quantidade de parcelas <span class="text-red-500">*</span>
-              </label>
-              <input
-                v-model="form.quantidade_parcelas"
-                type="number"
-                min="1"
-                max="120"
-                @input="stepErrorMessage = ''"
-                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium mb-1">Periodicidade</label>
-              <select
-                v-model="form.periodicidade"
-                class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
-              >
-                <option value="diario">Diária</option>
-                <option value="semanal">Semanal</option>
-                <option value="quinzenal">Quinzenal</option>
-                <option value="mensal">Mensal</option>
-              </select>
-            </div>
-
-            <div v-if="form.periodicidade === 'diario'">
-              <label class="block text-sm font-medium mb-1">
-                Dias de cobrança <span class="text-red-500">*</span>
-              </label>
-              <select
-                v-model="form.tipo_cobranca_diaria"
-                class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
-              >
-                <option value="seg_sex">Segunda a sexta</option>
-                <option value="seg_sab">Segunda a sábado</option>
-                <option value="todos_os_dias">Todos os dias (seg a dom)</option>
-                <!-- <option value="personalizado">Personalizado</option> -->
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium mb-1">
-                Data de contratação <span class="text-red-500">*</span>
-              </label>
-              <input
-                v-model="form.data_contratacao"
-                type="date"
-                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium mb-1">
-                Primeiro vencimento <span class="text-red-500">*</span>
-              </label>
-              <input
-                v-model="form.primeiro_vencimento"
-                type="date"
-                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium mb-1">Taxa de abertura (R$)</label>
-              <input
-                v-model="form.taxa_abertura"
-                type="number"
-                step="0.01"
-                min="0"
-                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium mb-1">Status</label>
-              <select
-                v-model="form.status"
-                class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
-              >
-                <option value="ativo">Ativo</option>
-                <option value="pendente">Pendente</option>
-                <option value="quitado">Quitado</option>
-                <option value="cancelado">Cancelado</option>
-              </select>
             </div>
           </div>
-
-          <!-- Dias personalizados (apenas quando periodicidade = diario e tipo = personalizado) -->
-          <div
-            v-if="form.periodicidade === 'diario' && form.tipo_cobranca_diaria === 'personalizado'"
-            class="mt-5 rounded-xl border border-gray-200 bg-gray-50/70 p-4 dark:border-gray-800 dark:bg-gray-900/40"
-          >
-            <p class="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2.5">
-              Selecione os dias da semana <span class="text-red-500">*</span>
-            </p>
-            <div class="flex flex-wrap gap-2">
-              <button
-                v-for="dia in OPCOES_DIAS_SEMANA"
-                :key="dia.value"
-                type="button"
-                @click="toggleDiaCobranca(dia.value)"
-                class="px-3.5 py-2 text-xs font-medium rounded-lg border cursor-pointer transition-colors"
-                :class="diasAtivosDiarios.includes(dia.value)
-                  ? 'border-primary bg-primary text-white font-semibold'
-                  : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-100 dark:bg-gray-900 dark:text-gray-200 dark:border-gray-700'"
-              >
-                {{ dia.label }}
-              </button>
-            </div>
-          </div>
-
-          <div class="mt-5">
-            <label class="block text-sm font-medium mb-1">Observações</label>
-            <textarea
-              v-model="form.observacoes"
-              rows="3"
-              placeholder="Ex: Teste API"
-              class="w-full rounded-md border p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
-          </div>
-
         </div>
 
-        <!-- PARCELAS -->
         <div v-if="activeTab === 'parcelas'">
           <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 mb-4">
             <div class="rounded-lg bg-white border p-5">
@@ -766,7 +712,6 @@ onBeforeUnmount(() => {
             </Button>
           </div>
 
-          <!-- Mobile: parcelas empilhadas -->
           <div class="divide-y divide-gray-200 border rounded-lg bg-white md:hidden dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900/40">
             <div
               v-for="(parcela, index) in parcelas"
@@ -802,7 +747,6 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <!-- Desktop: tabela -->
           <div class="hidden overflow-x-auto border bg-white rounded-lg md:block">
             <table class="w-full text-sm text-left">
               <thead class="bg-gray-50 border-b">
@@ -843,7 +787,6 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <!-- REVISÃO E ENVIO -->
         <div v-if="activeTab === 'revisao'" class="space-y-5">
           <div>
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
@@ -934,7 +877,6 @@ onBeforeUnmount(() => {
               Parcelas ({{ payloadPreview.parcelas.length }})
             </div>
 
-            <!-- Mobile: parcelas empilhadas -->
             <div class="divide-y divide-gray-100 md:hidden dark:divide-gray-800">
               <div
                 v-for="p in payloadPreview.parcelas"
@@ -961,7 +903,6 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <!-- Desktop: tabela -->
             <div class="hidden overflow-x-auto md:block">
               <table class="w-full text-left text-sm">
                 <thead class="bg-gray-50 text-xs uppercase text-gray-500 dark:bg-gray-900 dark:text-gray-400">
@@ -990,7 +931,6 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <!-- Rodapé de navegação e envio -->
         <div class="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t pt-5">
           <Button
             v-if="activeTab !== 'dados'"
