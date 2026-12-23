@@ -49,6 +49,11 @@ const successMessage = ref('')
 const errorMessage = ref('')
 const stepErrorMessage = ref('')
 const parcelasEditadasManualmente = ref(false)
+
+const clienteSearch = ref('')
+const clienteDropdownOpen = ref(false)
+const clienteComboboxRef = ref<HTMLElement | null>(null)
+
 let redirectTimeout: ReturnType<typeof setTimeout> | null = null
 
 const tabs: Array<{ id: TabId; label: string }> = [
@@ -100,9 +105,22 @@ function arredondar2(valor: number): number {
   return Math.round((valor + Number.EPSILON) * 100) / 100
 }
 
+function normalizarTexto(texto?: string): string {
+  if (!texto) return ''
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+}
+
+function somenteDigitos(valor?: string): string {
+  return (valor || '').replace(/\D/g, '')
+}
+
 function formatarCpf(cpf?: string): string {
   if (!cpf) return ''
-  const digits = cpf.replace(/\D/g, '')
+  const digits = somenteDigitos(cpf)
   if (digits.length !== 11) return cpf.trim()
   return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
 }
@@ -132,6 +150,77 @@ const form = reactive({
 
 const clientes = ref<ClienteOption[]>([])
 const parcelas = ref<ParcelaPayload[]>([])
+
+const clienteSelecionado = computed(() =>
+  clientes.value.find((c) => String(c.id) === String(form.cliente_id)) ?? null,
+)
+
+const clientesFiltrados = computed<ClienteOption[]>(() => {
+  const termo = clienteSearch.value.trim()
+  if (!termo) return clientes.value
+
+  const termoNorm = normalizarTexto(termo)
+  const termoDigitos = somenteDigitos(termo)
+
+  return clientes.value.filter((cli) => {
+    const nomeMatch = normalizarTexto(cli.nome_completo).includes(termoNorm)
+    const idMatch = String(cli.id).includes(termoNorm)
+    const cpfDigitos = somenteDigitos(cli.cpf)
+    const cpfMatch = termoDigitos.length > 0 && cpfDigitos.includes(termoDigitos)
+    return nomeMatch || idMatch || cpfMatch
+  })
+})
+
+function abrirBuscaCliente() {
+  clienteDropdownOpen.value = true
+}
+
+function onClienteSearchInput() {
+  stepErrorMessage.value = ''
+  clienteDropdownOpen.value = true
+
+  if (clienteSelecionado.value) {
+    const labelAtual = formatarClienteOption(clienteSelecionado.value)
+    if (clienteSearch.value !== labelAtual) {
+      form.cliente_id = ''
+    }
+  }
+}
+
+function selecionarCliente(cli: ClienteOption) {
+  form.cliente_id = String(cli.id)
+  clienteSearch.value = formatarClienteOption(cli)
+  clienteDropdownOpen.value = false
+  stepErrorMessage.value = ''
+}
+
+function limparClienteSelecionado() {
+  form.cliente_id = ''
+  clienteSearch.value = ''
+  clienteDropdownOpen.value = true
+  stepErrorMessage.value = ''
+}
+
+function handleClickOutside(event: MouseEvent) {
+  const target = event.target as Node | null
+  if (clienteComboboxRef.value && target && !clienteComboboxRef.value.contains(target)) {
+    clienteDropdownOpen.value = false
+    if (clienteSelecionado.value) {
+      clienteSearch.value = formatarClienteOption(clienteSelecionado.value)
+    }
+  }
+}
+
+watch(
+  () => form.cliente_id,
+  (novoId) => {
+    if (!novoId) return
+    const encontrado = clientes.value.find((c) => String(c.id) === String(novoId))
+    if (encontrado) {
+      clienteSearch.value = formatarClienteOption(encontrado)
+    }
+  },
+)
 
 const diasAtivosDiarios = computed<number[]>(() => {
   if (form.periodicidade !== 'diario') return []
@@ -174,10 +263,6 @@ watch(
       form.dias_cobranca = [...(PRESETS_DIAS[form.tipo_cobranca_diaria] ?? PRESETS_DIAS.seg_sex)]
     }
   },
-)
-
-const clienteSelecionado = computed(() =>
-  clientes.value.find((c) => String(c.id) === String(form.cliente_id)) ?? null,
 )
 
 const valorParcelaResumo = computed(() => {
@@ -270,6 +355,10 @@ async function carregarClientes() {
     const { data } = await api.get('/clientes')
     const lista = Array.isArray(data) ? data : data?.data ?? []
     clientes.value = lista
+
+    if (form.cliente_id && clienteSelecionado.value) {
+      clienteSearch.value = formatarClienteOption(clienteSelecionado.value)
+    }
   } catch {
     // Permite digitar cliente_id manualmente caso o endpoint retorne formato diferente
   } finally {
@@ -278,6 +367,7 @@ async function carregarClientes() {
 }
 
 onMounted(() => {
+  document.addEventListener('click', handleClickOutside)
   carregarClientes()
 })
 
@@ -378,6 +468,8 @@ function abaAnterior() {
 function resetarFormulario() {
   const hoje = hojeISO()
   form.cliente_id = ''
+  clienteSearch.value = ''
+  clienteDropdownOpen.value = false
   form.valor_principal = '0'
   form.taxa_juros_mensal = '0'
   form.quantidade_parcelas = '0'
@@ -474,6 +566,7 @@ async function salvarEmprestimo() {
 }
 
 onBeforeUnmount(() => {
+  document.removeEventListener('click', handleClickOutside)
   if (redirectTimeout) clearTimeout(redirectTimeout)
 })
 </script>
@@ -536,23 +629,70 @@ onBeforeUnmount(() => {
             <h2 class="text-lg font-semibold mb-4">Condições do empréstimo</h2>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              <div>
+              <div ref="clienteComboboxRef" class="relative">
                 <label class="block text-sm font-medium mb-1">
                   Cliente <span class="text-red-500">*</span>
                 </label>
-                <select
-                  v-if="clientes.length > 0"
-                  v-model="form.cliente_id"
-                  @change="stepErrorMessage = ''"
-                  class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
-                >
-                  <option value="">
-                    {{ isLoadingClientes ? 'Carregando...' : 'Selecione um cliente' }}
-                  </option>
-                  <option v-for="cli in clientes" :key="cli.id" :value="String(cli.id)">
-                    {{ formatarClienteOption(cli) }}
-                  </option>
-                </select>
+
+                <template v-if="clientes.length > 0">
+                  <div class="relative flex items-center">
+                    <input
+                      v-model="clienteSearch"
+                      type="text"
+                      autocomplete="off"
+                      :placeholder="isLoadingClientes ? 'Carregando clientes...' : 'Buscar por nome ou CPF...'"
+                      @focus="abrirBuscaCliente"
+                      @input="onClienteSearchInput"
+                      class="w-full h-10 rounded-md border bg-white pl-3 pr-16 text-sm focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-900"
+                    />
+                    <button
+                      v-if="clienteSearch"
+                      type="button"
+                      @click="limparClienteSelecionado"
+                      class="absolute right-8 px-1.5 text-xs text-gray-400 hover:text-gray-700 cursor-pointer"
+                      aria-label="Limpar cliente"
+                    >
+                      Limpar
+                    </button>
+                    <button
+                      type="button"
+                      @click="clienteDropdownOpen = !clienteDropdownOpen"
+                      class="absolute right-2 px-1 text-xs text-gray-500 hover:text-gray-800 cursor-pointer"
+                      aria-label="Abrir lista de clientes"
+                    >
+                      ▾
+                    </button>
+                  </div>
+
+                  <div
+                    v-if="clienteDropdownOpen"
+                    class="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-md border bg-white shadow-lg dark:bg-gray-900"
+                  >
+                    <button
+                      v-for="cli in clientesFiltrados"
+                      :key="cli.id"
+                      type="button"
+                      @click="selecionarCliente(cli)"
+                      class="flex w-full flex-col items-start px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
+                      :class="String(cli.id) === String(form.cliente_id) ? 'bg-gray-50 font-medium dark:bg-gray-800/70' : ''"
+                    >
+                      <span class="text-gray-900 dark:text-white">
+                        #{{ cli.id }} — {{ cli.nome_completo }}
+                      </span>
+                      <span v-if="cli.cpf" class="text-xs text-gray-500 dark:text-gray-400">
+                        CPF: {{ formatarCpf(cli.cpf) }}
+                      </span>
+                    </button>
+
+                    <div
+                      v-if="clientesFiltrados.length === 0"
+                      class="px-3 py-3 text-sm text-gray-500"
+                    >
+                      Nenhum cliente encontrado para "{{ clienteSearch }}".
+                    </div>
+                  </div>
+                </template>
+
                 <input
                   v-else
                   v-model="form.cliente_id"
