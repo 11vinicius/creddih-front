@@ -196,7 +196,7 @@ router.beforeEach((to, from, next) => {
   }
 
   if (!authenticated) {
-    return next({ name: 'Signin', query: { redirect: to.fullPath } })
+    return next({ name: 'Signin' })
   }
 
   next()
