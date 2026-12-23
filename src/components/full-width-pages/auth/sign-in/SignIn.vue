@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { isAxiosError } from 'axios'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
@@ -18,7 +18,6 @@ import { api, clearAuth } from '@/services/api'
 import { validateSignIn, type SignInFormData } from './schema'
 
 const router = useRouter()
-const route = useRoute()
 
 const showPassword = ref(false)
 const loginError = ref('')
@@ -45,14 +44,7 @@ const onSubmit = handleSubmit(async () => {
     storage.setItem('access_token', data.access_token)
     storage.setItem('user', JSON.stringify(data.user))
 
-    // Respeita o ?redirect=... se existir, caso contrário vai para /
-    const redirectPath =
-      typeof route.query.redirect === 'string' &&
-      route.query.redirect.startsWith('/')
-        ? route.query.redirect
-        : '/'
-
-    await router.push(redirectPath)
+    await router.push({ name: 'Dashboard' })
   } catch (error) {
     if (isAxiosError(error)) {
       loginError.value =
@@ -71,7 +63,7 @@ const onSubmit = handleSubmit(async () => {
         <img width="236" height="50" src="/images/logo/logo.webp" alt="Logo" />
       </div>
 
-      <h1 class="font-bold mb-8 text-xl ">Login</h1>
+      <h1 class="mb-8 text-xl font-bold">Login</h1>
       <form class="space-y-5" novalidate @submit="onSubmit">
         <Field :data-invalid="Boolean(errorOf('email'))">
           <FieldLabel class="mb-1.5 block">
@@ -113,8 +105,6 @@ const onSubmit = handleSubmit(async () => {
           </InputGroup>
           <FieldError :errors="[{ message: errorOf('password') }]" />
         </Field>
-
-       
 
         <p v-if="loginError" class="text-sm text-red-500">
           {{ loginError }}

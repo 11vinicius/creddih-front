@@ -63,6 +63,21 @@ interface TooltipSeriesItem {
 
 const { isDarkMode } = useTheme()
 
+const getStoredUserName = () => {
+  const raw =
+    localStorage.getItem('user') ?? sessionStorage.getItem('user') ?? ''
+  if (!raw) return 'Usuário'
+
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed?.name || parsed?.nome || parsed?.email || 'Usuário'
+  } catch {
+    return 'Usuário'
+  }
+}
+
+const userName = ref(getStoredUserName())
+
 const dashboard = ref<DashboardResponse | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -128,6 +143,7 @@ async function fetchDashboard() {
 }
 
 onMounted(() => {
+  userName.value = getStoredUserName()
   fetchDashboard()
 })
 
@@ -275,6 +291,19 @@ const chartOptions = computed<ApexOptions>(() => ({
 <template>
   <AdminLayout>
     <div class="space-y-6">
+      <div
+        class="flex flex-col gap-1 rounded-2xl border border-gray-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-gray-800 dark:bg-white/3"
+      >
+        <div>
+          <h1 class="text-lg font-semibold text-gray-900 dark:text-white">
+            Bem-vindo, {{ userName }}
+          </h1>
+          <p class="text-xs text-gray-500 dark:text-gray-400">
+            {{ dashboard?.periodo?.label ?? 'Resumo geral do painel' }}
+          </p>
+        </div>
+      </div>
+
       <div
         v-if="error"
         class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
