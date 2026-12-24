@@ -54,6 +54,18 @@ const router = createRouter({
       ],
     },
     {
+      path: '/financeiro',
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: 'pagamento',
+          name: 'pagamentos',
+          component: () => import('../views/Financeiro/Pagamentos.vue'),
+        },
+        
+      ],
+    },
+    {
       path: '/emprestimos',
       meta: { requiresAuth: true },
       children: [
