@@ -852,10 +852,20 @@ async function confirmarReparcelamento() {
       if (emprestimoSelecionado.value?.id === atualizado.id) {
         emprestimoSelecionado.value = atualizado
       }
-      emprestimoReparcelar.value = atualizado
     }
 
-    feedbackGlobal.value = data?.message || 'Empréstimo reparcelado com sucesso!'
+    const resumo = data?.resumo_reparcelamento as ResumoReparcelamento | undefined
+    const detalheResumo = resumo
+      ? ` (${resumo.novas_parcelas_geradas}x de ${formatMoney(resumo.valor_nova_parcela)})`
+      : ''
+
+    feedbackGlobal.value =
+      (data?.message || 'Empréstimo reparcelado com sucesso!') + detalheResumo
+
+    emprestimoReparcelar.value = null
+    erroReparcelamento.value = null
+    resumoReparcelamento.value = null
+
     await fetchEmprestimos(currentPage.value)
   } catch (err: any) {
     const errors = err?.response?.data?.errors
@@ -1494,10 +1504,6 @@ onMounted(() => {
                 <span class="text-slate-500">Saldo negociado estimado</span>
                 <p class="font-semibold text-amber-700">{{ formatMoney(saldoNegociadoEstimado) }}</p>
               </div>
-              <div>
-                <span class="text-slate-500">Cálculo atual</span>
-                <p class="font-semibold uppercase text-slate-900">{{ formReparcelar.tipo_calculo }}</p>
-              </div>
             </div>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1572,17 +1578,6 @@ onMounted(() => {
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label class="mb-1 block text-xs font-medium text-slate-600">Tipo de cálculo</label>
-                <select
-                  v-model="formReparcelar.tipo_calculo"
-                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-                >
-                  <option value="price">Tabela Price</option>
-                  <option value="simples">Juros Simples</option>
-                </select>
-              </div>
-
-              <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">Taxa juros mensal (%)</label>
                 <input
                   v-model.number="formReparcelar.taxa_juros_mensal"
@@ -1654,21 +1649,6 @@ onMounted(() => {
             >
               {{ erroReparcelamento }}
             </p>
-
-            <div
-              v-if="resumoReparcelamento"
-              class="space-y-1 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900"
-            >
-              <p class="font-semibold">Reparcelamento aplicado com sucesso:</p>
-              <p>
-                Parcelas pagas mantidas: <strong>{{ resumoReparcelamento.parcelas_pagas_mantidas }}</strong> ·
-                Novas parcelas: <strong>{{ resumoReparcelamento.novas_parcelas_geradas }}x de {{ formatMoney(resumoReparcelamento.valor_nova_parcela) }}</strong>
-              </p>
-              <p>
-                Saldo reparcelado: <strong>{{ formatMoney(resumoReparcelamento.saldo_reparcelado) }}</strong> ·
-                Novo total do contrato: <strong>{{ formatMoney(resumoReparcelamento.novo_valor_total_contrato) }}</strong>
-              </p>
-            </div>
 
             <div class="flex items-center justify-end gap-2 pt-2">
               <button
