@@ -1,18 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onUnmounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
 import { api } from '@/services/api'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 
-type TabId = 'pessoais' | 'documentacao' | 'profissionais'
-
-interface CampoForm {
-  name: string
-  label: string
-  type?: string
-  required?: boolean
+interface Localizacao {
+  nome: string
+  link_maps: string
 }
 
 const props = withDefaults(
@@ -34,267 +30,252 @@ const emit = defineEmits<{
 
 const router = useRouter()
 
-const activeTab = ref<TabId>('pessoais')
 const isSubmitting = ref(false)
+const isSearchingCep = ref(false)
 const successMessage = ref('')
 const errorMessage = ref('')
-const stepErrorMessage = ref('')
 let redirectTimeout: ReturnType<typeof setTimeout> | null = null
 
-const tabs: Array<{ id: TabId; label: string }> = [
-  { id: 'pessoais', label: 'Dados pessoais' },
-  { id: 'documentacao', label: 'Documentação' },
-  { id: 'profissionais', label: 'Dados profissionais' },
-]
-
-const form = reactive<Record<string, string>>({
-  nome_completo: '',
-  email: '',
-  cpf: '',
-  rg: '',
-  data_emissao_rg: '',
-  orgao_expedidor: '',
-  sexo: '',
-  estado_civil: '',
-  data_nascimento: '',
-  telefone_1: '',
-  telefone_2: '',
-  telefone_3: '',
-  cep: '',
-  endereco: '',
-  cidade: '',
-  estado: '',
-  nome_pai: '',
-  telefone_pai: '',
-  nome_mae: '',
-  telefone_mae: '',
-  nome_conjuge: '',
-  telefone_conjuge: '',
-  endereco_residencial: '',
-  nome_referencia_1: '',
-  telefone_referencia_1: '',
-  nome_referencia_2: '',
-  telefone_referencia_2: '',
+const form = reactive({
   status: 'ativo',
-  profissao: '',
-  renda_mensal: '',
-  renda_extra: '',
-  tipo_fonte_pagadora: '',
-  nome_empregador: '',
-  cnpj_empregador: '',
-  tempo_servico: '',
-  endereco_empregador: '',
-  cidade_empregador: '',
-  estado_empregador: '',
-  observacoes_gerais: '',
+
+  // Dados Pessoais
+  nome_completo: '',
+  tipo_documento: 'CPF',
+  cpf: '',
+  empresa_razao_social: '',
+  cnpj_empresa: '',
+  inscricao_estadual: '',
+  cep_empresa: '',
+  telefone_empresa: '',
+  email_empresa: '',
+  endereco_empresa: '',
+  convenio: '',
+
+  // Contatos (1..5)
+  telefone_1_ddi: '+55',
+  telefone_1: '',
+  telefone_1_quem: '',
+
+  telefone_2_ddi: '+55',
+  telefone_2: '',
+  telefone_2_quem: '',
+
+  telefone_3_ddi: '+55',
+  telefone_3: '',
+  telefone_3_quem: '',
+
+  telefone_4_ddi: '+55',
+  telefone_4: '',
+  telefone_4_quem: '',
+
+  telefone_5_ddi: '+55',
+  telefone_5: '',
+  telefone_5_quem: '',
+
+  // Endereço
+  cep: '',
+  estado: '',
+  cidade: '',
+  endereco: '',
+
+  // Localizações (3 obrigatórias, até 5)
+  localizacoes: [
+    { nome: '', link_maps: '' },
+    { nome: '', link_maps: '' },
+    { nome: '', link_maps: '' },
+    { nome: '', link_maps: '' },
+    { nome: '', link_maps: '' },
+  ] as Localizacao[],
 })
 
-const files = reactive<Record<string, File | null>>({
-  selfie_cliente: null,
-  documento_frente: null,
-  documento_verso: null,
-  comprovante_endereco: null,
-  documento_adicional: null,
-})
-
-const imagePreviews = reactive<Record<string, string | null>>({
-  selfie_cliente: null,
-  documento_frente: null,
-  documento_verso: null,
-  comprovante_endereco: null,
-  documento_adicional: null,
-})
-
-const fileInputs = reactive<Record<string, HTMLInputElement | null>>({})
-
-const camposPessoais: CampoForm[] = [
-  { name: 'nome_completo', label: 'Nome completo', required: true },
-  { name: 'email', label: 'E-mail', type: 'email' },
-  { name: 'cpf', label: 'CPF' },
-  { name: 'rg', label: 'RG' },
-  { name: 'data_emissao_rg', label: 'Data de emissão RG', type: 'date' },
-  { name: 'orgao_expedidor', label: 'Órgão expedidor' },
-  { name: 'sexo', label: 'Sexo' },
-  { name: 'estado_civil', label: 'Estado civil' },
-  { name: 'data_nascimento', label: 'Data de nascimento', type: 'date' },
-  { name: 'telefone_1', label: 'Telefone principal' },
-  { name: 'telefone_2', label: 'Telefone 2' },
-  { name: 'telefone_3', label: 'Telefone 3' },
-  { name: 'cep', label: 'CEP' },
-  { name: 'endereco', label: 'Endereço' },
-  { name: 'cidade', label: 'Cidade' },
-  { name: 'estado', label: 'Estado' },
-  { name: 'nome_conjuge', label: 'Nome do cônjuge' },
-  { name: 'telefone_conjuge', label: 'Telefone do cônjuge' },
-  { name: 'endereco_residencial', label: 'Endereço residencial' },
-]
-
-const camposPais: CampoForm[] = [
-  { name: 'nome_pai', label: 'Nome do pai' },
-  { name: 'telefone_pai', label: 'Telefone do pai' },
-  { name: 'nome_mae', label: 'Nome da mãe' },
-  { name: 'telefone_mae', label: 'Telefone da mãe' },
-]
-
-const camposReferencias: CampoForm[] = [
-  { name: 'nome_referencia_1', label: 'Nome da referência 1' },
-  { name: 'telefone_referencia_1', label: 'Telefone da referência 1' },
-  { name: 'nome_referencia_2', label: 'Nome da referência 2' },
-  { name: 'telefone_referencia_2', label: 'Telefone da referência 2' },
-]
-
-const camposProfissionais: CampoForm[] = [
-  { name: 'profissao', label: 'Profissão' },
-  { name: 'renda_mensal', label: 'Renda mensal', type: 'number' },
-  { name: 'renda_extra', label: 'Renda extra', type: 'number' },
-  { name: 'tipo_fonte_pagadora', label: 'Tipo de fonte pagadora' },
-  { name: 'nome_empregador', label: 'Nome do empregador' },
-  { name: 'cnpj_empregador', label: 'CNPJ do empregador' },
-  { name: 'tempo_servico', label: 'Tempo de serviço' },
-  { name: 'endereco_empregador', label: 'Endereço do empregador' },
-  { name: 'cidade_empregador', label: 'Cidade do empregador' },
-  { name: 'estado_empregador', label: 'Estado do empregador' },
-]
-
-const camposDocumentos = [
-  { name: 'selfie_cliente', label: 'Selfie do cliente', required: true },
-  { name: 'documento_frente', label: 'Documento - Frente', required: true },
-  { name: 'documento_verso', label: 'Documento - Verso', required: true },
-  { name: 'comprovante_endereco', label: 'Comprovante de endereço', required: true },
-  { name: 'documento_adicional', label: 'Documento adicional', required: false },
+const ddiOptions = [
+  { value: '+55', label: '🇧🇷 Brasil (+55)' },
+  { value: '+1', label: '🇺🇸 EUA (+1)' },
+  { value: '+351', label: '🇵🇹 Portugal (+351)' },
+  { value: '+595', label: '🇵🇾 Paraguai (+595)' },
+  { value: '+591', label: '🇧🇴 Bolívia (+591)' },
 ]
 
 const submitLabel = computed(() =>
   props.publicMode ? 'Enviar cadastro' : 'Salvar cliente'
 )
 
-function limparPreview(campo: string) {
-  const previewUrl = imagePreviews[campo]
-  if (previewUrl) {
-    URL.revokeObjectURL(previewUrl)
-    imagePreviews[campo] = null
-  }
+// ===================== MÁSCARAS =====================
+function somenteDigitos(valor: string): string {
+  return String(valor || '').replace(/\D/g, '')
 }
 
-function removerArquivo(campo: string) {
-  files[campo] = null
-  limparPreview(campo)
-  const input = fileInputs[campo]
-  if (input) input.value = ''
+function maskCpf(valor: string): string {
+  const v = somenteDigitos(valor).slice(0, 11)
+  return v
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d{1,2})$/, '$1-$2')
 }
 
-function selecionarArquivo(event: Event, campo: string) {
-  const target = event.target as HTMLInputElement
-  const file = target.files?.[0] ?? null
-  limparPreview(campo)
-  files[campo] = file
-  if (file && file.type.startsWith('image/')) {
-    imagePreviews[campo] = URL.createObjectURL(file)
-  }
-  stepErrorMessage.value = ''
+function maskCnpj(valor: string): string {
+  const v = somenteDigitos(valor).slice(0, 14)
+  return v
+    .replace(/^(\d{2})(\d)/, '$1.$2')
+    .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/\.(\d{3})(\d)/, '.$1/$2')
+    .replace(/(\d{4})(\d)/, '$1-$2')
 }
 
-function validarAba(tabId: TabId): string | null {
-  if (tabId === 'pessoais' && !form.nome_completo.trim()) {
-    return 'Preencha o nome completo antes de avançar.'
-  }
-  if (tabId === 'documentacao') {
-    const faltando = camposDocumentos
-      .filter(doc => doc.required && !files[doc.name])
-      .map(doc => doc.label)
-    if (faltando.length > 0) {
-      return `Anexe os documentos obrigatórios antes de avançar: ${faltando.join(', ')}.`
-    }
-  }
-  return null
+function maskDocumento(valor: string, tipo: string): string {
+  return tipo === 'CNPJ' ? maskCnpj(valor) : maskCpf(valor)
 }
 
-function podeAcessarAba(targetTab: TabId): boolean {
-  const currentIndex = tabs.findIndex(tab => tab.id === activeTab.value)
-  const targetIndex = tabs.findIndex(tab => tab.id === targetTab)
-  if (targetIndex <= currentIndex) return true
-  for (let i = 0; i < targetIndex; i++) {
-    if (validarAba(tabs[i].id) !== null) return false
-  }
-  return true
+function maskCep(valor: string): string {
+  const v = somenteDigitos(valor).slice(0, 8)
+  return v.replace(/(\d{5})(\d)/, '$1-$2')
 }
 
-function selecionarAba(targetTab: TabId) {
-  const currentIndex = tabs.findIndex(tab => tab.id === activeTab.value)
-  const targetIndex = tabs.findIndex(tab => tab.id === targetTab)
-  if (targetIndex > currentIndex) {
-    for (let i = currentIndex; i < targetIndex; i++) {
-      const erro = validarAba(tabs[i].id)
-      if (erro) {
-        stepErrorMessage.value = erro
-        return
-      }
-    }
+function maskTelefone(valor: string): string {
+  const v = somenteDigitos(valor).slice(0, 11)
+  if (v.length <= 10) {
+    return v
+      .replace(/^(\d{2})(\d)/, '($1) $2')
+      .replace(/(\d{4})(\d)/, '$1-$2')
   }
-  stepErrorMessage.value = ''
-  activeTab.value = targetTab
+  return v
+    .replace(/^(\d{2})(\d)/, '($1) $2')
+    .replace(/(\d{5})(\d)/, '$1-$2')
 }
 
-function proximaAba() {
-  const erro = validarAba(activeTab.value)
-  if (erro) {
-    stepErrorMessage.value = erro
+function maskUf(valor: string): string {
+  return String(valor || '')
+    .replace(/[^a-zA-Z]/g, '')
+    .slice(0, 2)
+    .toUpperCase()
+}
+
+function onTipoDocumentoChange() {
+  form.cpf = maskDocumento(form.cpf, form.tipo_documento)
+}
+// ====================================================
+
+async function buscarCep() {
+  const cepLimpo = somenteDigitos(form.cep)
+  if (cepLimpo.length !== 8) {
+    errorMessage.value = 'Informe um CEP válido com 8 dígitos.'
     return
   }
-  stepErrorMessage.value = ''
-  const index = tabs.findIndex(tab => tab.id === activeTab.value)
-  if (index < tabs.length - 1) activeTab.value = tabs[index + 1].id
-}
 
-function abaAnterior() {
-  stepErrorMessage.value = ''
-  const index = tabs.findIndex(tab => tab.id === activeTab.value)
-  if (index > 0) activeTab.value = tabs[index - 1].id
+  isSearchingCep.value = true
+  errorMessage.value = ''
+
+  try {
+    const resp = await fetch(`https://viacep.com.br/ws/${cepLimpo}/json/`)
+    const data = await resp.json()
+
+    if (data?.erro) {
+      errorMessage.value = 'CEP não encontrado.'
+      return
+    }
+
+    form.estado = maskUf(data.uf || form.estado)
+    form.cidade = data.localidade || form.cidade
+    const partes = [data.logradouro, data.bairro].filter(Boolean)
+    if (partes.length) {
+      form.endereco = partes.join(', ')
+    }
+  } catch {
+    errorMessage.value = 'Não foi possível consultar o CEP.'
+  } finally {
+    isSearchingCep.value = false
+  }
 }
 
 function resetarFormulario() {
-  Object.keys(form).forEach((key) => {
-    form[key] = key === 'status' ? 'ativo' : ''
-  })
-  Object.keys(files).forEach((key) => removerArquivo(key))
-  activeTab.value = 'pessoais'
+  form.status = 'ativo'
+  form.nome_completo = ''
+  form.tipo_documento = 'CPF'
+  form.cpf = ''
+  form.empresa_razao_social = ''
+  form.cnpj_empresa = ''
+  form.inscricao_estadual = ''
+  form.cep_empresa = ''
+  form.telefone_empresa = ''
+  form.email_empresa = ''
+  form.endereco_empresa = ''
+  form.convenio = ''
+
+  for (let i = 1; i <= 5; i++) {
+    ;(form as any)[`telefone_${i}_ddi`] = '+55'
+    ;(form as any)[`telefone_${i}`] = ''
+    ;(form as any)[`telefone_${i}_quem`] = ''
+  }
+
+  form.cep = ''
+  form.estado = ''
+  form.cidade = ''
+  form.endereco = ''
+  form.localizacoes = Array.from({ length: 5 }, () => ({ nome: '', link_maps: '' }))
+}
+
+function montarPayload() {
+  const localizacoes = form.localizacoes
+    .map((loc) => ({
+      nome: loc.nome.trim(),
+      link_maps: loc.link_maps.trim(),
+    }))
+    .filter((loc, index) => index < 3 || loc.nome !== '' || loc.link_maps !== '')
+
+  return {
+    status: form.status || 'ativo',
+    nome_completo: form.nome_completo.trim(),
+    tipo_documento: form.tipo_documento || 'CPF',
+    cpf: somenteDigitos(form.cpf),
+    empresa_razao_social: form.empresa_razao_social.trim() || null,
+    cnpj_empresa: somenteDigitos(form.cnpj_empresa) || null,
+    inscricao_estadual: form.inscricao_estadual.trim() || null,
+    cep_empresa: somenteDigitos(form.cep_empresa) || null,
+    telefone_empresa: somenteDigitos(form.telefone_empresa) || null,
+    email_empresa: form.email_empresa.trim() || null,
+    endereco_empresa: form.endereco_empresa.trim() || null,
+    convenio: form.convenio.trim() || null,
+
+    telefone_1_ddi: form.telefone_1_ddi || '+55',
+    telefone_1: somenteDigitos(form.telefone_1),
+    telefone_1_quem: form.telefone_1_quem.trim() || null,
+
+    telefone_2_ddi: form.telefone_2_ddi || '+55',
+    telefone_2: somenteDigitos(form.telefone_2),
+    telefone_2_quem: form.telefone_2_quem.trim() || null,
+
+    telefone_3_ddi: form.telefone_3_ddi || '+55',
+    telefone_3: somenteDigitos(form.telefone_3),
+    telefone_3_quem: form.telefone_3_quem.trim() || null,
+
+    telefone_4_ddi: form.telefone_4_ddi || '+55',
+    telefone_4: somenteDigitos(form.telefone_4) || null,
+    telefone_4_quem: form.telefone_4_quem.trim() || null,
+
+    telefone_5_ddi: form.telefone_5_ddi || '+55',
+    telefone_5: somenteDigitos(form.telefone_5) || null,
+    telefone_5_quem: form.telefone_5_quem.trim() || null,
+
+    cep: somenteDigitos(form.cep) || null,
+    estado: maskUf(form.estado) || null,
+    cidade: form.cidade.trim() || null,
+    endereco: form.endereco.trim() || null,
+
+    localizacoes,
+  }
 }
 
 async function salvarCliente() {
-  const erroPessoais = validarAba('pessoais')
-  if (erroPessoais) {
-    activeTab.value = 'pessoais'
-    stepErrorMessage.value = erroPessoais
-    return
-  }
-  const erroDocs = validarAba('documentacao')
-  if (erroDocs) {
-    activeTab.value = 'documentacao'
-    stepErrorMessage.value = erroDocs
-    return
-  }
-
-  stepErrorMessage.value = ''
   isSubmitting.value = true
   successMessage.value = ''
   errorMessage.value = ''
 
   try {
-    const formData = new FormData()
-    Object.entries(form).forEach(([key, value]) => {
-      const trimmed = value.trim()
-      if (trimmed !== '') formData.append(key, trimmed)
-    })
-    if (!formData.has('status')) formData.append('status', form.status || 'ativo')
-
-    Object.entries(files).forEach(([key, file]) => {
-      if (file) formData.append(key, file, file.name)
-    })
-
-    const { data } = await api.post(props.submitUrl, formData, {
+    const payload = montarPayload()
+    const { data } = await api.post(props.submitUrl, payload, {
       timeout: 30000,
-      transformRequest: [(payload) => payload],
-      headers: { 'Content-Type': undefined },
+      headers: { 'Content-Type': 'application/json' },
     })
 
     successMessage.value = data?.message || 'Cadastro salvo com sucesso!'
@@ -324,229 +305,313 @@ async function salvarCliente() {
 onBeforeUnmount(() => {
   if (redirectTimeout) clearTimeout(redirectTimeout)
 })
-
-onUnmounted(() => {
-  Object.keys(imagePreviews).forEach(campo => limparPreview(campo))
-})
 </script>
 
 <template>
-  <div>
-    <div class="flex flex-wrap border-b mb-6 gap-2">
-      <button
-        v-for="tab in tabs"
-        :key="tab.id"
-        type="button"
-        :disabled="!podeAcessarAba(tab.id)"
-        @click="selecionarAba(tab.id)"
-        class="px-5 py-3 text-sm font-medium border-b-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-        :class="activeTab === tab.id
-          ? 'border-primary text-primary'
-          : 'border-transparent text-gray-500 hover:text-gray-900'"
-      >
-        {{ tab.label }}
-      </button>
-    </div>
-
-    <form @submit.prevent="salvarCliente">
-      <!-- DADOS PESSOAIS -->
-      <div v-if="activeTab === 'pessoais'" class="space-y-8">
-        <div class="rounded-lg border bg-white p-5">
-          <h2 class="text-lg font-semibold mb-4">Informações pessoais</h2>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            <div v-for="campo in camposPessoais" :key="campo.name">
-              <label class="block text-sm font-medium mb-1">
-                {{ campo.label }}
-                <span v-if="campo.required" class="text-red-500">*</span>
-              </label>
-              <input
-                v-model="form[campo.name]"
-                :type="campo.type || 'text'"
-                :required="campo.required || false"
-                @input="stepErrorMessage = ''"
-                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-
-            <div v-if="!publicMode">
-              <label class="block text-sm font-medium mb-1">Status</label>
-              <select
-                v-model="form.status"
-                class="w-full h-10 rounded-md border px-3 text-sm cursor-pointer"
-              >
-                <option value="ativo">Ativo</option>
-                <option value="inativo">Inativo</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- INFORMAÇÕES DOS PAIS -->
-        <div class="rounded-lg border bg-white p-5">
-          <h2 class="text-lg font-semibold mb-4">Informações dos pais</h2>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div v-for="campo in camposPais" :key="campo.name">
-              <label class="block text-sm font-medium mb-1">{{ campo.label }}</label>
-              <input
-                v-model="form[campo.name]"
-                :type="campo.type || 'text'"
-                @input="stepErrorMessage = ''"
-                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- REFERÊNCIAS -->
-        <div class="rounded-lg border bg-white p-5">
-          <h2 class="text-lg font-semibold mb-4">Referências</h2>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div v-for="campo in camposReferencias" :key="campo.name">
-              <label class="block text-sm font-medium mb-1">{{ campo.label }}</label>
-              <input
-                v-model="form[campo.name]"
-                :type="campo.type || 'text'"
-                @input="stepErrorMessage = ''"
-                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-          </div>
-        </div>
+  <form class="space-y-8" @submit.prevent="salvarCliente">
+    <!-- DADOS PESSOAIS -->
+    <div class="rounded-lg border bg-white p-5 space-y-5">
+      <div class="flex items-center justify-between gap-4">
+        <h2 class="text-lg font-semibold">Dados Pessoais</h2>
+        <select
+          v-if="!publicMode"
+          v-model="form.status"
+          class="h-9 rounded-md border px-3 text-sm cursor-pointer"
+        >
+          <option value="ativo">Ativo</option>
+          <option value="inativo">Inativo</option>
+          <option value="bloqueado">Bloqueado</option>
+        </select>
       </div>
 
-      <!-- DOCUMENTAÇÃO -->
-      <div v-if="activeTab === 'documentacao'">
-  <h2 class="text-lg font-semibold mb-2">Documentação do cliente</h2>
-  <p class="text-sm text-gray-500 mb-6">
-    Anexe os documentos solicitados. Itens com <span class="text-red-500">*</span> são obrigatórios para avançar.
-  </p>
-
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <div
-        v-for="campo in camposDocumentos"
-        :key="campo.name"
-        class="border rounded-lg p-5 flex flex-col gap-3"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <label :for="`file-${campo.name}`" class="block text-sm font-medium cursor-pointer">
-            {{ campo.label }}
-            <span v-if="campo.required" class="text-red-500">*</span>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div>
+          <label class="block text-sm font-medium mb-1">
+            Nome Completo <span class="text-red-500">*</span>
           </label>
-          <button
-            v-if="files[campo.name]"
-            type="button"
-            @click="removerArquivo(campo.name)"
-            class="text-xs text-red-600 hover:underline cursor-pointer"
-          >
-            Remover
-          </button>
-        </div>
-
-        <input
-          :id="`file-${campo.name}`"
-          :ref="el => { fileInputs[campo.name] = el as HTMLInputElement | null }"
-          type="file"
-          accept="image/*,.pdf"
-          @change="selecionarArquivo($event, campo.name)"
-          class="w-full text-sm cursor-pointer file:cursor-pointer"
-        />
-
-        <div v-if="imagePreviews[campo.name]" class="mt-1 rounded-md border bg-gray-50 p-2">
-          <img
-            :src="imagePreviews[campo.name]!"
-            :alt="`Preview de ${campo.label}`"
-            class="h-44 w-full object-contain rounded"
+          <input
+            v-model="form.nome_completo"
+            type="text"
+            required
+            placeholder="Nome do cliente"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
-        <div v-else-if="files[campo.name]" class="mt-1 rounded-md border bg-gray-50 px-3 py-2 text-xs text-gray-700">
-          PDF anexado (sem prévia visual).
+
+        <div>
+          <label class="block text-sm font-medium mb-1">Tipo de Documento</label>
+          <select
+            v-model="form.tipo_documento"
+            class="w-full h-10 rounded-md border px-3 text-sm cursor-pointer"
+            @change="onTipoDocumentoChange"
+          >
+            <option value="CPF">CPF</option>
+            <option value="CNPJ">CNPJ</option>
+          </select>
         </div>
-        <p v-if="files[campo.name]" class="text-xs text-green-600 break-all">
-          Arquivo selecionado: {{ files[campo.name]?.name }}
-        </p>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">
+            {{ form.tipo_documento === 'CNPJ' ? 'CNPJ' : 'CPF' }} <span class="text-red-500">*</span>
+          </label>
+          <input
+            v-model="form.cpf"
+            type="text"
+            required
+            :maxlength="form.tipo_documento === 'CNPJ' ? 18 : 14"
+            :placeholder="form.tipo_documento === 'CNPJ' ? '00.000.000/0000-00' : '000.000.000-00'"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            @input="form.cpf = maskDocumento(form.cpf, form.tipo_documento)"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">Empresa (Razão Social)</label>
+          <input
+            v-model="form.empresa_razao_social"
+            type="text"
+            placeholder="Nome da empresa (opcional)"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">CNPJ da Empresa</label>
+          <input
+            v-model="form.cnpj_empresa"
+            type="text"
+            maxlength="18"
+            placeholder="00.000.000/0000-00 (opcional)"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            @input="form.cnpj_empresa = maskCnpj(form.cnpj_empresa)"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">Inscrição Estadual</label>
+          <input
+            v-model="form.inscricao_estadual"
+            type="text"
+            placeholder="Inscrição estadual (opcional)"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">CEP da Empresa</label>
+          <input
+            v-model="form.cep_empresa"
+            type="text"
+            maxlength="9"
+            placeholder="00000-000 (opcional)"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            @input="form.cep_empresa = maskCep(form.cep_empresa)"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">Telefone da Empresa</label>
+          <input
+            v-model="form.telefone_empresa"
+            type="text"
+            maxlength="15"
+            placeholder="(00) 00000-0000 (opcional)"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            @input="form.telefone_empresa = maskTelefone(form.telefone_empresa)"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">Email da Empresa</label>
+          <input
+            v-model="form.email_empresa"
+            type="email"
+            placeholder="email@empresa.com (opcional)"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+        </div>
+
+        <!-- <div>
+          <label class="block text-sm font-medium mb-1">Convênio</label>
+          <input
+            v-model="form.convenio"
+            type="text"
+            placeholder="Nome do convênio (opcional)"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+        </div> -->
+
+        <div class="md:col-span-2">
+          <label class="block text-sm font-medium mb-1">Endereço da Empresa</label>
+          <input
+            v-model="form.endereco_empresa"
+            type="text"
+            placeholder="Endereço completo da empresa (opcional)"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+        </div>
       </div>
     </div>
-  </div>
 
-      <!-- DADOS PROFISSIONAIS -->
-      <div v-if="activeTab === 'profissionais'">
-        <div class="rounded-lg border bg-white p-5">
+    <!-- CONTATOS -->
+    <div class="rounded-lg border bg-white p-5 space-y-4">
+      <h2 class="text-lg font-semibold">Contatos (3 obrigatórios)</h2>
 
-          <h2 class="text-lg font-semibold mb-4">Informações profissionais</h2>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            <div v-for="campo in camposProfissionais" :key="campo.name">
-              <label class="block text-sm font-medium mb-1">{{ campo.label }}</label>
-              <input
-                v-model="form[campo.name]"
-                :type="campo.type || 'text'"
-                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-          </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div
+          v-for="n in 5"
+          :key="`tel-${n}`"
+          class="rounded-lg border p-4 space-y-3"
+        >
+          <label class="block text-sm font-medium">
+            Telefone {{ n }} <span v-if="n <= 3" class="text-red-500">*</span>
+          </label>
 
-          <div class="mt-5">
-            <label class="block text-sm font-medium mb-1">Observações gerais</label>
-            <textarea
-              v-model="form.observacoes_gerais"
-              rows="4"
-              class="w-full rounded-md border p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          <select
+            v-model="(form as any)[`telefone_${n}_ddi`]"
+            class="w-full h-10 rounded-md border px-3 text-sm cursor-pointer"
+          >
+            <option v-for="ddi in ddiOptions" :key="ddi.value" :value="ddi.value">
+              {{ ddi.label }}
+            </option>
+          </select>
+
+          <input
+            v-model="(form as any)[`telefone_${n}`]"
+            type="text"
+            maxlength="15"
+            :required="n <= 3"
+            placeholder="(00) 00000-0000"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            @input="(form as any)[`telefone_${n}`] = maskTelefone((form as any)[`telefone_${n}`])"
+          />
+
+          <input
+            v-model="(form as any)[`telefone_${n}_quem`]"
+            type="text"
+            placeholder="Quem é esse contato?"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- ENDEREÇO -->
+    <div class="rounded-lg border bg-white p-5 space-y-5">
+      <h2 class="text-lg font-semibold">Endereço</h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div>
+          <label class="block text-sm font-medium mb-1">CEP</label>
+          <div class="flex gap-2">
+            <input
+              v-model="form.cep"
+              type="text"
+              maxlength="9"
+              placeholder="00000-000"
+              class="flex-1 h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              @input="form.cep = maskCep(form.cep)"
             />
+            <Button
+              type="button"
+              variant="default"
+              class="bg-emerald-600 hover:bg-emerald-700 cursor-pointer"
+              :disabled="isSearchingCep"
+              @click="buscarCep"
+            >
+              {{ isSearchingCep ? 'Buscando...' : 'Buscar' }}
+            </Button>
           </div>
         </div>
 
+        <div>
+          <label class="block text-sm font-medium mb-1">Estado</label>
+          <input
+            v-model="form.estado"
+            type="text"
+            maxlength="2"
+            placeholder="UF"
+            class="w-full h-10 rounded-md border px-3 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-primary"
+            @input="form.estado = maskUf(form.estado)"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">Cidade</label>
+          <input
+            v-model="form.cidade"
+            type="text"
+            placeholder="Nome da cidade"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+        </div>
+
+        <div class="md:col-span-2">
+          <label class="block text-sm font-medium mb-1">Endereço Completo</label>
+          <input
+            v-model="form.endereco"
+            type="text"
+            placeholder="Rua, número, bairro, complemento"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+        </div>
       </div>
+    </div>
 
-      <!-- ALERTAS -->
-      <div class="mt-6 flex flex-col gap-3">
-        <Alert v-if="stepErrorMessage" variant="warning">
-          <AlertTitle>Atenção</AlertTitle>
-          <AlertDescription>{{ stepErrorMessage }}</AlertDescription>
-        </Alert>
+    <!-- LOCALIZAÇÕES -->
+    <div class="rounded-lg border bg-white p-5 space-y-4">
+      <h2 class="text-lg font-semibold">Localizações (3 obrigatórias)</h2>
 
-        <Alert v-if="successMessage" variant="success">
-          <AlertTitle>Sucesso</AlertTitle>
-          <AlertDescription>
-            {{ successMessage }}
-            <span v-if="!publicMode"> Redirecionando para /cliente...</span>
-          </AlertDescription>
-        </Alert>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div
+          v-for="(loc, idx) in form.localizacoes"
+          :key="`loc-${idx}`"
+          class="rounded-lg border p-4 space-y-3"
+        >
+          <label class="block text-sm font-medium">
+            Localização {{ idx + 1 }} <span v-if="idx < 3" class="text-red-500">*</span>
+          </label>
 
-        <Alert v-if="errorMessage" variant="destructive">
-          <AlertTitle>Erro</AlertTitle>
-          <AlertDescription>{{ errorMessage }}</AlertDescription>
-        </Alert>
+          <input
+            v-model="loc.nome"
+            type="text"
+            :required="idx < 3"
+            placeholder="Nome do local"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+
+          <input
+            v-model="loc.link_maps"
+            type="url"
+            :required="idx < 3"
+            placeholder="Link do Google Maps"
+            class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+        </div>
       </div>
+    </div>
 
-      <!-- BOTÕES -->
-      <div class="flex justify-between mt-8 pt-5 border-t">
-        <Button
-          v-if="activeTab !== 'pessoais'"
-          type="button"
-          variant="outline"
-          class="cursor-pointer"
-          @click="abaAnterior"
-        >
-          Voltar
-        </Button>
-        <div v-else />
+    <!-- ALERTAS -->
+    <div class="flex flex-col gap-3">
+      <Alert v-if="successMessage" variant="success">
+        <AlertTitle>Sucesso</AlertTitle>
+        <AlertDescription>
+          {{ successMessage }}
+          <span v-if="!publicMode"> Redirecionando para /cliente...</span>
+        </AlertDescription>
+      </Alert>
 
-        <Button
-          v-if="activeTab !== 'profissionais'"
-          type="button"
-          class="cursor-pointer"
-          @click="proximaAba"
-        >
-          Próximo
-        </Button>
-        <Button
-          v-else
-          type="submit"
-          class="cursor-pointer"
-          :disabled="isSubmitting"
-        >
-          {{ isSubmitting ? 'Enviando...' : submitLabel }}
-        </Button>
-      </div>
-    </form>
-  </div>
+      <Alert v-if="errorMessage" variant="destructive">
+        <AlertTitle>Erro</AlertTitle>
+        <AlertDescription>{{ errorMessage }}</AlertDescription>
+      </Alert>
+    </div>
+
+    <!-- BOTÃO -->
+    <div class="flex justify-end pt-4 border-t">
+      <Button type="submit" class="cursor-pointer" :disabled="isSubmitting">
+        {{ isSubmitting ? 'Enviando...' : submitLabel }}
+      </Button>
+    </div>
+  </form>
 </template>

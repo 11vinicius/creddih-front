@@ -12,52 +12,48 @@ interface SessionUser {
   roles?: string[]
 }
 
+interface Localizacao {
+  nome: string
+  link_maps: string
+}
+
 interface Cliente {
   id: number
-  nome_completo: string
-  email: string
-  cpf: string
-  rg: string | null
-  data_emissao_rg: string | null
-  orgao_expedidor: string | null
-  sexo: string | null
-  estado_civil: string | null
-  data_nascimento: string | null
-  telefone_1: string | null
-  telefone_2: string | null
-  telefone_3: string | null
-  cep: string | null
-  endereco: string | null
-  cidade: string | null
-  estado: string | null
-  nome_pai: string | null
-  telefone_pai: string | null
-  nome_mae: string | null
-  telefone_mae: string | null
-  nome_conjuge: string | null
-  telefone_conjuge: string | null
-  endereco_residencial: string | null
-  nome_referencia_1: string | null
-  telefone_referencia_1: string | null
-  nome_referencia_2: string | null
-  telefone_referencia_2: string | null
   status: string
-  selfie_cliente: string | null
-  documento_frente: string | null
-  documento_verso: string | null
-  comprovante_endereco: string | null
-  documento_adicional: string | null
-  profissao: string | null
-  renda_mensal: string | number | null
-  renda_extra: string | number | null
-  tipo_fonte_pagadora: string | null
-  nome_empregador: string | null
-  cnpj_empregador: string | null
-  tempo_servico: string | null
-  endereco_empregador: string | null
-  cidade_empregador: string | null
-  estado_empregador: string | null
-  observacoes_gerais: string | null
+  nome_completo: string
+  tipo_documento: string | null
+  cpf: string
+  empresa_razao_social: string | null
+  cnpj_empresa: string | null
+  inscricao_estadual: string | null
+  cep_empresa: string | null
+  telefone_empresa: string | null
+  email_empresa: string | null
+  endereco_empresa: string | null
+  convenio: string | null
+
+  telefone_1_ddi: string | null
+  telefone_1: string | null
+  telefone_1_quem: string | null
+  telefone_2_ddi: string | null
+  telefone_2: string | null
+  telefone_2_quem: string | null
+  telefone_3_ddi: string | null
+  telefone_3: string | null
+  telefone_3_quem: string | null
+  telefone_4_ddi: string | null
+  telefone_4: string | null
+  telefone_4_quem: string | null
+  telefone_5_ddi: string | null
+  telefone_5: string | null
+  telefone_5_quem: string | null
+
+  cep: string | null
+  estado: string | null
+  cidade: string | null
+  endereco: string | null
+
+  localizacoes: Localizacao[] | null
   created_at: string
 }
 
@@ -101,20 +97,6 @@ const toItem = ref<number | null>(null)
 const clienteSelecionado = ref<Cliente | null>(null)
 let abortController: AbortController | null = null
 
-const storageBaseUrl = computed(() => {
-  if (import.meta.env.VITE_STORAGE_URL) {
-    return String(import.meta.env.VITE_STORAGE_URL).replace(/\/+$/, '')
-  }
-  const apiUrl = String(api.defaults.baseURL || 'http://localhost:8000/api')
-  return `${apiUrl.replace(/\/api\/?$/, '')}/storage`
-})
-
-function getDocumentUrl(path: string | null): string | null {
-  if (!path) return null
-  if (/^https?:\/\//i.test(path)) return path
-  return `${storageBaseUrl.value}/${path.replace(/^\/+/, '')}`
-}
-
 function onlyDigits(value: string | null | undefined): string {
   return String(value ?? '').replace(/\D/g, '')
 }
@@ -134,6 +116,13 @@ function formatCpf(cpf: string | null): string {
   return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
 }
 
+function formatCnpj(cnpj: string | null): string {
+  if (!cnpj) return '—'
+  const digits = onlyDigits(cnpj)
+  if (digits.length !== 14) return cnpj
+  return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')
+}
+
 function formatPhone(phone: string | null): string {
   if (!phone) return '—'
   const digits = onlyDigits(phone)
@@ -142,18 +131,21 @@ function formatPhone(phone: string | null): string {
   return phone
 }
 
-function formatMoney(value: string | number | null): string {
-  if (value === null || value === undefined || value === '') return '—'
-  const num = Number(value)
-  if (Number.isNaN(num)) return String(value)
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(num)
-}
-
-function formatDate(dateStr: string | null): string {
-  if (!dateStr) return '—'
-  const date = new Date(dateStr)
-  if (Number.isNaN(date.getTime())) return dateStr
-  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(date)
+function listarContatos(cliente: Cliente) {
+  const itens = []
+  for (let i = 1; i <= 5; i++) {
+    const tel = cliente[`telefone_${i}` as keyof Cliente] as string | null
+    if (!tel) continue
+    const ddi = (cliente[`telefone_${i}_ddi` as keyof Cliente] as string | null) || '+55'
+    const quem = cliente[`telefone_${i}_quem` as keyof Cliente] as string | null
+    itens.push({
+      ordem: i,
+      ddi,
+      numero: formatPhone(tel),
+      quem: quem || '—',
+    })
+  }
+  return itens
 }
 
 function statusBadgeClass(status: string): string {
@@ -178,14 +170,22 @@ function matchesCliente(cliente: Cliente, rawSearch: string, status: string): bo
 
   const queryDigits = onlyDigits(rawSearch)
   const nome = normalizeText(cliente.nome_completo)
-  const email = normalizeText(cliente.email)
+  const empresa = normalizeText(cliente.empresa_razao_social)
+  const email = normalizeText(cliente.email_empresa)
   const cidade = normalizeText(cliente.cidade)
   const cpfDigits = onlyDigits(cliente.cpf)
+  const cnpjDigits = onlyDigits(cliente.cnpj_empresa)
 
-  const matchText = nome.includes(query) || email.includes(query) || cidade.includes(query)
-  const matchCpf = queryDigits.length > 0 && cpfDigits.includes(queryDigits)
+  const matchText =
+    nome.includes(query) ||
+    empresa.includes(query) ||
+    email.includes(query) ||
+    cidade.includes(query)
+  const matchDoc =
+    queryDigits.length > 0 &&
+    (cpfDigits.includes(queryDigits) || cnpjDigits.includes(queryDigits))
 
-  return matchText || matchCpf
+  return matchText || matchDoc
 }
 
 async function fetchClientes(page = currentPage.value) {
@@ -197,7 +197,6 @@ async function fetchClientes(page = currentPage.value) {
 
   try {
     const rawSearch = search.value.trim()
-    const digitsOnly = onlyDigits(rawSearch)
     const hasActiveFilter = Boolean(rawSearch || statusFilter.value)
 
     const params: Record<string, string | number> = {
@@ -206,11 +205,7 @@ async function fetchClientes(page = currentPage.value) {
     }
 
     if (rawSearch) {
-      params.search = rawSearch
-      params.q = rawSearch
-      if (digitsOnly.length >= 1) {
-        params.cpf = digitsOnly
-      }
+      params.busca = rawSearch
     }
 
     if (statusFilter.value) {
@@ -305,7 +300,7 @@ onBeforeUnmount(() => {
             <input
               v-model="search"
               type="text"
-              placeholder="Nome, e-mail, CPF ou cidade..."
+              placeholder="Nome, empresa, CPF, CNPJ, e-mail ou cidade..."
               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
               @keydown.enter.prevent="dispararBusca"
             />
@@ -345,7 +340,7 @@ onBeforeUnmount(() => {
 
       <!-- Listagem -->
       <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <!-- Mobile: cards verticais sem rolagem lateral -->
+        <!-- Mobile -->
         <div class="divide-y divide-slate-200 md:hidden">
           <div v-if="loading && clientes.length === 0" class="p-8 text-center text-sm text-slate-500">
             Carregando clientes...
@@ -362,15 +357,7 @@ onBeforeUnmount(() => {
           >
             <div class="flex items-start justify-between gap-3">
               <div class="flex min-w-0 items-center gap-3">
-                <img
-                  v-if="getDocumentUrl(cliente.selfie_cliente)"
-                  :src="getDocumentUrl(cliente.selfie_cliente)!"
-                  :alt="cliente.nome_completo"
-                  class="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
-                  loading="lazy"
-                />
                 <div
-                  v-else
                   class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
                 >
                   {{ cliente.nome_completo.slice(0, 2).toUpperCase() }}
@@ -380,7 +367,7 @@ onBeforeUnmount(() => {
                     {{ cliente.nome_completo }}
                   </p>
                   <p class="truncate text-xs text-slate-500">
-                    #{{ cliente.id }} · {{ cliente.email }}
+                    #{{ cliente.id }} · {{ cliente.empresa_razao_social || cliente.email_empresa || '—' }}
                   </p>
                 </div>
               </div>
@@ -409,8 +396,8 @@ onBeforeUnmount(() => {
                 </span>
               </div>
               <div class="flex justify-between gap-2">
-                <span class="text-slate-500">Renda Mensal</span>
-                <span class="font-semibold text-slate-900">{{ formatMoney(cliente.renda_mensal) }}</span>
+                <span class="text-slate-500">Convênio</span>
+                <span class="font-medium text-slate-800">{{ cliente.convenio || '—' }}</span>
               </div>
             </div>
 
@@ -434,7 +421,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <!-- Desktop: tabela tradicional -->
+        <!-- Desktop -->
         <div class="hidden overflow-x-auto md:block">
           <Table class="divide-y divide-slate-200 text-left text-sm">
             <TableHeader class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
@@ -444,7 +431,7 @@ onBeforeUnmount(() => {
                 <TableCell :is-header="true" class="px-4 py-3">CPF</TableCell>
                 <TableCell :is-header="true" class="px-4 py-3">Telefone</TableCell>
                 <TableCell :is-header="true" class="px-4 py-3">Cidade/UF</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3">Renda Mensal</TableCell>
+                <TableCell :is-header="true" class="px-4 py-3">Convênio</TableCell>
                 <TableCell :is-header="true" class="px-4 py-3">Status</TableCell>
                 <TableCell :is-header="true" class="px-4 py-3 text-right">Ações</TableCell>
               </TableRow>
@@ -474,22 +461,16 @@ onBeforeUnmount(() => {
 
                 <TableCell class="px-4 py-3">
                   <div class="flex items-center gap-3">
-                    <img
-                      v-if="getDocumentUrl(cliente.selfie_cliente)"
-                      :src="getDocumentUrl(cliente.selfie_cliente)!"
-                      :alt="cliente.nome_completo"
-                      class="h-9 w-9 shrink-0 rounded-full border border-slate-200 object-cover"
-                      loading="lazy"
-                    />
                     <div
-                      v-else
                       class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
                     >
                       {{ cliente.nome_completo.slice(0, 2).toUpperCase() }}
                     </div>
                     <div class="min-w-0">
                       <p class="truncate font-medium text-slate-900">{{ cliente.nome_completo }}</p>
-                      <p class="truncate text-xs text-slate-500">{{ cliente.email }}</p>
+                      <p class="truncate text-xs text-slate-500">
+                        {{ cliente.empresa_razao_social || cliente.email_empresa || '—' }}
+                      </p>
                     </div>
                   </div>
                 </TableCell>
@@ -506,8 +487,8 @@ onBeforeUnmount(() => {
                   {{ cliente.cidade || '—' }}<span v-if="cliente.estado">/{{ cliente.estado }}</span>
                 </TableCell>
 
-                <TableCell class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">
-                  {{ formatMoney(cliente.renda_mensal) }}
+                <TableCell class="whitespace-nowrap px-4 py-3 text-slate-700">
+                  {{ cliente.convenio || '—' }}
                 </TableCell>
 
                 <TableCell class="whitespace-nowrap px-4 py-3">
@@ -595,115 +576,92 @@ onBeforeUnmount(() => {
 
       <!-- Modal de Detalhes -->
       <div
-  v-if="clienteSelecionado"
-  class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
-  @click.self="fecharDetalhes"
->
-  <div class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-    <!-- Cabeçalho: nome e botão fechar na mesma linha -->
-    <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-4">
-      <div class="min-w-0 flex-1">
-        <h2 class="truncate text-lg font-semibold text-slate-900">
-          {{ clienteSelecionado.nome_completo }}
-        </h2>
-        <p class="text-sm text-slate-500">
-          {{ clienteSelecionado.email }} · CPF {{ formatCpf(clienteSelecionado.cpf) }}
-        </p>
-      </div>
-      <button
-        type="button"
-        aria-label="Fechar detalhes"
-        class="shrink-0 rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-        @click="fecharDetalhes"
+        v-if="clienteSelecionado"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        @click.self="fecharDetalhes"
       >
-        ✕
-      </button>
-    </div>
+        <div class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+          <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-4">
+            <div class="min-w-0 flex-1">
+              <h2 class="truncate text-lg font-semibold text-slate-900">
+                {{ clienteSelecionado.nome_completo }}
+              </h2>
+              <p class="text-sm text-slate-500">
+                {{ clienteSelecionado.tipo_documento || 'CPF' }}: {{ formatCpf(clienteSelecionado.cpf) }}
+                <span v-if="clienteSelecionado.convenio"> · {{ clienteSelecionado.convenio }}</span>
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Fechar detalhes"
+              class="shrink-0 rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              @click="fecharDetalhes"
+            >
+              ✕
+            </button>
+          </div>
 
-    <div class="mt-5 grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
-      <div class="space-y-2">
-        <h3 class="font-semibold text-slate-900">Dados Pessoais</h3>
-        <p><span class="text-slate-500">RG:</span> {{ clienteSelecionado.rg || '—' }} ({{ clienteSelecionado.orgao_expedidor || '—' }})</p>
-        <p><span class="text-slate-500">Nascimento:</span> {{ formatDate(clienteSelecionado.data_nascimento) }}</p>
-        <p><span class="text-slate-500">Sexo / Estado Civil:</span> {{ clienteSelecionado.sexo || '—' }} / {{ clienteSelecionado.estado_civil || '—' }}</p>
-        <p><span class="text-slate-500">Telefones:</span> {{ [clienteSelecionado.telefone_1, clienteSelecionado.telefone_2, clienteSelecionado.telefone_3].filter(Boolean).map(formatPhone).join(' · ') || '—' }}</p>
+          <div class="mt-5 grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
+            <div class="space-y-2">
+              <h3 class="font-semibold text-slate-900">Empresa</h3>
+              <p><span class="text-slate-500">Razão Social:</span> {{ clienteSelecionado.empresa_razao_social || '—' }}</p>
+              <p><span class="text-slate-500">CNPJ:</span> {{ formatCnpj(clienteSelecionado.cnpj_empresa) }}</p>
+              <p><span class="text-slate-500">Inscrição Estadual:</span> {{ clienteSelecionado.inscricao_estadual || '—' }}</p>
+              <p><span class="text-slate-500">Telefone:</span> {{ formatPhone(clienteSelecionado.telefone_empresa) }}</p>
+              <p><span class="text-slate-500">E-mail:</span> {{ clienteSelecionado.email_empresa || '—' }}</p>
+              <p><span class="text-slate-500">CEP / Endereço:</span> {{ clienteSelecionado.cep_empresa || '—' }} · {{ clienteSelecionado.endereco_empresa || '—' }}</p>
+            </div>
+
+            <div class="space-y-2">
+              <h3 class="font-semibold text-slate-900">Endereço</h3>
+              <p>{{ clienteSelecionado.endereco || '—' }}</p>
+              <p>{{ clienteSelecionado.cidade || '—' }} / {{ clienteSelecionado.estado || '—' }} · CEP {{ clienteSelecionado.cep || '—' }}</p>
+            </div>
+          </div>
+
+          <div class="mt-6">
+            <h3 class="mb-2 text-sm font-semibold text-slate-900">Contatos</h3>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-sm">
+              <div
+                v-for="contato in listarContatos(clienteSelecionado)"
+                :key="`c-${contato.ordem}`"
+                class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+              >
+                <p class="font-medium text-slate-900">
+                  Telefone {{ contato.ordem }}: {{ contato.ddi }} {{ contato.numero }}
+                </p>
+                <p class="text-xs text-slate-500">Quem é: {{ contato.quem }}</p>
+              </div>
+              <p v-if="listarContatos(clienteSelecionado).length === 0" class="text-xs text-slate-500">
+                Nenhum contato cadastrado.
+              </p>
+            </div>
+          </div>
+
+          <div class="mt-6">
+            <h3 class="mb-2 text-sm font-semibold text-slate-900">Localizações</h3>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3 text-sm">
+              <a
+                v-for="(loc, idx) in (clienteSelecionado.localizacoes || []).filter((l) => l && (l.nome || l.link_maps))"
+                :key="`mloc-${idx}`"
+                :href="loc.link_maps"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="rounded-lg border border-slate-200 bg-slate-50 p-3 hover:border-slate-400"
+              >
+                <p class="font-medium text-slate-900">{{ loc.nome || `Localização ${idx + 1}` }}</p>
+                <p class="mt-1 truncate text-xs text-blue-600 underline">Abrir no Google Maps</p>
+              </a>
+              <p
+                v-if="!(clienteSelecionado.localizacoes || []).some((l) => l && (l.nome || l.link_maps))"
+                class="text-xs text-slate-500"
+              >
+                Nenhuma localização cadastrada.
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
-
-      <div class="space-y-2">
-        <h3 class="font-semibold text-slate-900">Endereço</h3>
-        <p>{{ clienteSelecionado.endereco_residencial || clienteSelecionado.endereco || '—' }}</p>
-        <p>{{ clienteSelecionado.cidade || '—' }} / {{ clienteSelecionado.estado || '—' }} · CEP {{ clienteSelecionado.cep || '—' }}</p>
-      </div>
-
-      <div class="space-y-2">
-        <h3 class="font-semibold text-slate-900">Renda e Emprego</h3>
-        <p><span class="text-slate-500">Profissão:</span> {{ clienteSelecionado.profissao || '—' }} ({{ clienteSelecionado.tipo_fonte_pagadora || '—' }})</p>
-        <p><span class="text-slate-500">Renda Mensal:</span> {{ formatMoney(clienteSelecionado.renda_mensal) }}</p>
-        <p><span class="text-slate-500">Renda Extra:</span> {{ formatMoney(clienteSelecionado.renda_extra) }}</p>
-        <p><span class="text-slate-500">Empregador:</span> {{ clienteSelecionado.nome_empregador || '—' }}</p>
-      </div>
-
-      <div class="space-y-2">
-        <h3 class="font-semibold text-slate-900">Filiação e Referências</h3>
-        <p><span class="text-slate-500">Pai:</span> {{ clienteSelecionado.nome_pai || '—' }}</p>
-        <p><span class="text-slate-500">Mãe:</span> {{ clienteSelecionado.nome_mae || '—' }}</p>
-        <p><span class="text-slate-500">Cônjuge:</span> {{ clienteSelecionado.nome_conjuge || '—' }}</p>
-        <p><span class="text-slate-500">Ref. 1:</span> {{ clienteSelecionado.nome_referencia_1 || '—' }} ({{ formatPhone(clienteSelecionado.telefone_referencia_1) }})</p>
-        <p><span class="text-slate-500">Ref. 2:</span> {{ clienteSelecionado.nome_referencia_2 || '—' }} ({{ formatPhone(clienteSelecionado.telefone_referencia_2) }})</p>
-      </div>
-    </div>
-
-    <div class="mt-6">
-      <h3 class="mb-3 text-sm font-semibold text-slate-900">Documentos</h3>
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <template
-          v-for="doc in [
-            { label: 'Selfie', path: clienteSelecionado.selfie_cliente },
-            { label: 'Frente', path: clienteSelecionado.documento_frente },
-            { label: 'Verso', path: clienteSelecionado.documento_verso },
-            { label: 'Comprovante', path: clienteSelecionado.comprovante_endereco },
-            { label: 'Adicional', path: clienteSelecionado.documento_adicional },
-          ]"
-          :key="doc.label"
-        >
-          <a
-            v-if="getDocumentUrl(doc.path)"
-            :href="getDocumentUrl(doc.path)!"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="group overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-2 text-center hover:border-slate-400"
-          >
-            <img
-              :src="getDocumentUrl(doc.path)!"
-              :alt="doc.label"
-              class="h-20 w-full rounded object-cover"
-            />
-            <span class="mt-1.5 block text-xs font-medium text-slate-700 group-hover:underline">
-              {{ doc.label }}
-            </span>
-          </a>
-        </template>
-      </div>
-
-      <!-- Botão Editar abaixo das fotos
-      <div v-if="isAdmin" class="mt-4 flex justify-end">
-        <RouterLink
-          :to="{ name: 'EditarUsuarios', params: { id: clienteSelecionado.id } }"
-          class="inline-flex w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-slate-800 sm:w-auto"
-        >
-          Editar
-        </RouterLink>
-      </div> -->
-    </div>
-
-    <p
-      v-if="clienteSelecionado.observacoes_gerais"
-      class="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"
-    >
-      <strong class="text-slate-800">Observações:</strong> {{ clienteSelecionado.observacoes_gerais }}
-    </p>
-  </div>
-</div>
     </div>
   </AdminLayout>
 </template>
