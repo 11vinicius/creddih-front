@@ -36,7 +36,7 @@ onMounted(async () => {
 
 <template>
   <div class="min-h-screen bg-gray-50 py-10 px-4">
-    <div class="w-full max-w-5xl mx-auto rounded-xl border bg-white p-6 md:p-8 shadow-sm">
+    <div class="w-full max-w-5xl mx-auto ">
       <div class="mb-6">
         <h1 class="text-2xl font-semibold">Cadastro de cliente</h1>
         <p class="text-sm text-gray-500">
