@@ -15,6 +15,8 @@ interface SessionUser {
   chave_pix?: string | null
   pix_key?: string | null
   whatsapp?: string | null
+  telefone?: string | null
+  celular?: string | null
 }
 
 interface ClienteResumo {
@@ -23,6 +25,10 @@ interface ClienteResumo {
   email?: string
   cpf?: string
   telefone_1?: string | null
+  telefone_2?: string | null
+  celular?: string | null
+  whatsapp?: string | null
+  telefone?: string | null
   selfie_cliente?: string | null
 }
 
@@ -62,9 +68,13 @@ interface Emprestimo {
   parcelas?: ParcelaResumo[]
   pix_cobrador?: string | null
   chave_pix_cobrador?: string | null
+  telefone_cobranca?: string | null
+  whatsapp_cliente?: string | null
   cobrador?: {
     pix?: string | null
     chave_pix?: string | null
+    whatsapp?: string | null
+    telefone?: string | null
   } | null
 }
 
@@ -83,6 +93,12 @@ interface ResultadoEnvioWhatsApp {
   motivo?: string
   url?: string
   mensagem?: string
+}
+
+interface TelefoneOpcaoWhatsApp {
+  chave: string
+  label: string
+  numero: string
 }
 
 const MAX_PAGES_FALLBACK = 20
@@ -181,33 +197,31 @@ function extrairPixDeObjeto(payload: unknown, profundidade = 0): string {
   return ''
 }
 
+function obterUsuarioSessao(): SessionUser | null {
+  if (typeof window === 'undefined') return null
+  const rawUser = sessionStorage.getItem('user') || localStorage.getItem('user')
+  if (!rawUser) return null
+  try {
+    return JSON.parse(rawUser) as SessionUser
+  } catch {
+    return null
+  }
+}
+
 function obterPixSessao(): string {
   if (typeof window === 'undefined') return ''
-  const rawUser = sessionStorage.getItem('user') || localStorage.getItem('user')
-  if (rawUser) {
-    try {
-      const parsed = JSON.parse(rawUser) as SessionUser
-      const pixUser = extrairPixDeObjeto(parsed)
-      if (pixUser) return pixUser
-    } catch {
-      // ignora JSON inválido
-    }
+  const parsed = obterUsuarioSessao()
+  if (parsed) {
+    const pixUser = extrairPixDeObjeto(parsed)
+    if (pixUser) return pixUser
   }
   return (localStorage.getItem(STORAGE_PIX_COBRADOR_KEY) || '').trim()
 }
 
 const isAdmin = computed(() => {
-  if (typeof window === 'undefined') return false
-
-  const rawUser = sessionStorage.getItem('user') || localStorage.getItem('user')
-  if (!rawUser) return false
-
-  try {
-    const parsed = JSON.parse(rawUser) as SessionUser
-    return Array.isArray(parsed.roles) && parsed.roles.includes('admin')
-  } catch {
-    return false
-  }
+  const parsed = obterUsuarioSessao()
+  if (!parsed) return false
+  return Array.isArray(parsed.roles) && parsed.roles.includes('admin')
 })
 
 const emprestimos = ref<Emprestimo[]>([])
@@ -234,6 +248,9 @@ const templateCobranca = ref<string>(
     : TEMPLATE_COBRANCA_PADRAO
 )
 const pixCobrador = ref<string>(obterPixSessao())
+const opcoesTelefoneCobranca = ref<TelefoneOpcaoWhatsApp[]>([])
+const telefoneSelecionadoChave = ref<string>('custom')
+const usandoTelefonePersonalizado = ref(false)
 const telefoneCobranca = ref('')
 const mensagemEditada = ref('')
 const feedbackCobranca = ref<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
@@ -260,6 +277,55 @@ function normalizeKey(value: string | null | undefined): string {
 
 function onlyDigits(value: string | null | undefined): string {
   return String(value ?? '').replace(/\D/g, '')
+}
+
+function formatTelefoneBR(telefone: string | null | undefined): string {
+  const digits = onlyDigits(telefone)
+  if (!digits) return String(telefone ?? '').trim()
+  const semPais = digits.startsWith('55') && digits.length > 11 ? digits.slice(2) : digits
+  if (semPais.length === 11) {
+    return semPais.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3')
+  }
+  if (semPais.length === 10) {
+    return semPais.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3')
+  }
+  return telefone ? String(telefone).trim() : digits
+}
+
+function extrairTelefonesEmprestimo(emprestimo: Emprestimo): TelefoneOpcaoWhatsApp[] {
+  const cliente = emprestimo.cliente
+  const sessao = obterUsuarioSessao()
+
+  const candidatos: Array<{ origem: string; valor: string | null | undefined }> = [
+    { origem: 'Telefone 1', valor: cliente?.telefone_1 },
+    { origem: 'Telefone 2', valor: cliente?.telefone_2 },
+    { origem: 'Celular', valor: cliente?.celular },
+    { origem: 'WhatsApp', valor: cliente?.whatsapp ?? emprestimo.whatsapp_cliente },
+    { origem: 'Telefone', valor: cliente?.telefone },
+    { origem: 'Cobrança', valor: emprestimo.telefone_cobranca },
+    { origem: 'Cobrador (WhatsApp)', valor: emprestimo.cobrador?.whatsapp ?? sessao?.whatsapp },
+    { origem: 'Cobrador (Telefone)', valor: emprestimo.cobrador?.telefone ?? sessao?.telefone ?? sessao?.celular },
+  ]
+
+  const vistos = new Set<string>()
+  const opcoes: TelefoneOpcaoWhatsApp[] = []
+
+  for (const item of candidatos) {
+    const bruto = String(item.valor ?? '').trim()
+    const digitos = onlyDigits(bruto)
+    if (!digitos || digitos.length < 8) continue
+    const chaveNormalizada = digitos.startsWith('55') && digitos.length > 11 ? digitos.slice(2) : digitos
+    if (vistos.has(chaveNormalizada)) continue
+    vistos.add(chaveNormalizada)
+
+    opcoes.push({
+      chave: `tel_${opcoes.length}_${chaveNormalizada}`,
+      label: `${item.origem} · ${formatTelefoneBR(bruto)}`,
+      numero: bruto,
+    })
+  }
+
+  return opcoes
 }
 
 function parseMoneyQuery(raw: string): number | null {
@@ -501,7 +567,7 @@ function montarMapaVariaveis(emprestimo: Emprestimo): Record<string, string> {
     id: String(emprestimo.id),
     cliente: nomeCliente(emprestimo),
     cpf: formatCpf(emprestimo.cliente?.cpf),
-    telefone: emprestimo.cliente?.telefone_1 || '',
+    telefone: telefoneCobranca.value || emprestimo.cliente?.telefone_1 || '',
     principal: formatMoney(emprestimo.valor_principal),
     parcelas: `${emprestimo.quantidade_parcelas}x de ${formatMoney(emprestimo.valor_parcela)}`,
     valor_parcela: formatMoney(emprestimo.valor_parcela),
@@ -570,9 +636,33 @@ watch(templateCobranca, (novoTemplate) => {
   }
 })
 
+watch(telefoneSelecionadoChave, (novaChave) => {
+  if (novaChave === 'custom') {
+    usandoTelefonePersonalizado.value = true
+    return
+  }
+  usandoTelefonePersonalizado.value = false
+  const encontrada = opcoesTelefoneCobranca.value.find((op) => op.chave === novaChave)
+  if (encontrada) {
+    telefoneCobranca.value = encontrada.numero
+  }
+})
+
 async function abrirModalCobranca(emprestimo: Emprestimo) {
   emprestimoCobranca.value = emprestimo
-  telefoneCobranca.value = emprestimo.cliente?.telefone_1 || ''
+  const opcoes = extrairTelefonesEmprestimo(emprestimo)
+  opcoesTelefoneCobranca.value = opcoes
+
+  if (opcoes.length > 0) {
+    telefoneSelecionadoChave.value = opcoes[0].chave
+    usandoTelefonePersonalizado.value = false
+    telefoneCobranca.value = opcoes[0].numero
+  } else {
+    telefoneSelecionadoChave.value = 'custom'
+    usandoTelefonePersonalizado.value = true
+    telefoneCobranca.value = emprestimo.cliente?.telefone_1 || ''
+  }
+
   pixCobrador.value = resolverPixCobrador(emprestimo)
   feedbackCobranca.value = null
   mensagemEditada.value = renderizarMensagemVariaveis(templateCobranca.value, emprestimo)
@@ -1143,16 +1233,39 @@ onMounted(() => {
           </div>
 
           <div class="mt-4 space-y-4 text-sm">
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">
-                Telefone (DDD + número)
+            <div class="space-y-2">
+              <label
+                for="select-numero-whatsapp"
+                class="block text-xs font-medium text-slate-600"
+              >
+                Selecionar número para envio
               </label>
-              <input
-                v-model="telefoneCobranca"
-                type="text"
-                placeholder="Ex.: 65999999999"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
+              <select
+                id="select-numero-whatsapp"
+                v-model="telefoneSelecionadoChave"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              >
+                <option
+                  v-for="op in opcoesTelefoneCobranca"
+                  :key="op.chave"
+                  :value="op.chave"
+                >
+                  {{ op.label }}
+                </option>
+                <option value="custom">Outro número (digitar manualmente)</option>
+              </select>
+
+              <div v-if="usandoTelefonePersonalizado || opcoesTelefoneCobranca.length === 0">
+                <label class="mb-1 block text-xs font-medium text-slate-600">
+                  Telefone (DDD + número)
+                </label>
+                <input
+                  v-model="telefoneCobranca"
+                  type="text"
+                  placeholder="Ex.: 65999999999"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
             </div>
 
             <div>
