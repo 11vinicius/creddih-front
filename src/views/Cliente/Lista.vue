@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { Icon } from '@iconify/vue'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/services/api'
@@ -148,6 +149,13 @@ function listarContatos(cliente: Cliente) {
   return itens
 }
 
+function primeiraLocalizacao(cliente: Cliente): Localizacao | null {
+  const lista = cliente.localizacoes
+  if (!Array.isArray(lista)) return null
+  const encontrada = lista.find((loc) => loc && typeof loc.link_maps === 'string' && loc.link_maps.trim().length > 0)
+  return encontrada ?? null
+}
+
 function statusBadgeClass(status: string): string {
   switch (status?.toLowerCase()) {
     case 'ativo':
@@ -286,9 +294,11 @@ onBeforeUnmount(() => {
         </div>
         <RouterLink
           to="/cliente/criar"
-          class="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800"
+          title="Cadastrar"
+          aria-label="Cadastrar"
+          class="inline-flex items-center justify-center rounded-lg bg-slate-900 p-2.5 text-white shadow-sm transition hover:bg-slate-800"
         >
-          Cadastrar
+          <Icon icon="lucide:user-plus" class="h-4 w-4" />
         </RouterLink>
       </div>
 
@@ -322,10 +332,16 @@ onBeforeUnmount(() => {
           <button
             type="button"
             :disabled="loading"
-            class="shrink-0 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
+            :title="loading ? 'Buscando...' : 'Buscar'"
+            :aria-label="loading ? 'Buscando...' : 'Buscar'"
+            class="inline-flex shrink-0 items-center justify-center rounded-lg bg-slate-900 p-2.5 text-white transition hover:bg-slate-800 disabled:opacity-50"
             @click="dispararBusca"
           >
-            {{ loading ? 'Buscando...' : 'Buscar' }}
+            <Icon
+              :icon="loading ? 'lucide:loader-2' : 'lucide:search'"
+              class="h-4 w-4"
+              :class="{ 'animate-spin': loading }"
+            />
           </button>
         </div>
       </div>
@@ -401,21 +417,37 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <div class="flex flex-col gap-2">
+            <div class="flex items-center gap-2">
+              <a
+                v-if="primeiraLocalizacao(cliente)"
+                :href="primeiraLocalizacao(cliente)!.link_maps"
+                target="_blank"
+                rel="noopener noreferrer"
+                :title="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
+                :aria-label="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
+                class="flex flex-1 items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 p-2 text-emerald-700 transition hover:bg-emerald-100"
+              >
+                <Icon icon="lucide:map-pin" class="h-4 w-4" />
+              </a>
+
               <button
                 type="button"
-                class="flex w-full items-center justify-center rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                title="Detalhes"
+                aria-label="Detalhes"
+                class="flex flex-1 items-center justify-center rounded-lg border border-slate-300 p-2 text-slate-700 transition hover:bg-slate-100"
                 @click="abrirDetalhes(cliente)"
               >
-                Detalhes
+                <Icon icon="lucide:eye" class="h-4 w-4" />
               </button>
 
               <RouterLink
                 v-if="isAdmin"
                 :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
-                class="flex w-full items-center justify-center rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+                title="Editar"
+                aria-label="Editar"
+                class="flex flex-1 items-center justify-center rounded-lg bg-slate-900 p-2 text-white transition hover:bg-slate-800"
               >
-                Editar
+                <Icon icon="lucide:pencil" class="h-4 w-4" />
               </RouterLink>
             </div>
           </div>
@@ -501,21 +533,37 @@ onBeforeUnmount(() => {
                 </TableCell>
 
                 <TableCell class="whitespace-nowrap px-4 py-3 text-right">
-                  <div class="inline-flex items-center gap-2">
+                  <div class="inline-flex items-center gap-1.5">
+                    <a
+                      v-if="primeiraLocalizacao(cliente)"
+                      :href="primeiraLocalizacao(cliente)!.link_maps"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      :title="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
+                      :aria-label="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
+                      class="inline-flex items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 p-2 text-emerald-700 transition hover:bg-emerald-100"
+                    >
+                      <Icon icon="lucide:map-pin" class="h-4 w-4" />
+                    </a>
+
                     <button
                       type="button"
-                      class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                      title="Detalhes"
+                      aria-label="Detalhes"
+                      class="inline-flex items-center justify-center rounded-lg border border-slate-300 p-2 text-slate-700 transition hover:bg-slate-100"
                       @click="abrirDetalhes(cliente)"
                     >
-                      Detalhes
+                      <Icon icon="lucide:eye" class="h-4 w-4" />
                     </button>
 
                     <RouterLink
                       v-if="isAdmin"
                       :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
-                      class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
+                      title="Editar"
+                      aria-label="Editar"
+                      class="inline-flex items-center justify-center rounded-lg bg-slate-900 p-2 text-white transition hover:bg-slate-800"
                     >
-                      Editar
+                      <Icon icon="lucide:pencil" class="h-4 w-4" />
                     </RouterLink>
                   </div>
                 </TableCell>
@@ -540,10 +588,12 @@ onBeforeUnmount(() => {
             <button
               type="button"
               :disabled="currentPage <= 1 || loading"
-              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              title="Anterior"
+              aria-label="Anterior"
+              class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
               @click="goToPage(currentPage - 1)"
             >
-              Anterior
+              <Icon icon="lucide:chevron-left" class="h-4 w-4" />
             </button>
 
             <button
@@ -565,10 +615,12 @@ onBeforeUnmount(() => {
             <button
               type="button"
               :disabled="currentPage >= lastPage || loading"
-              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              title="Próximo"
+              aria-label="Próximo"
+              class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
               @click="goToPage(currentPage + 1)"
             >
-              Próximo
+              <Icon icon="lucide:chevron-right" class="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -593,11 +645,12 @@ onBeforeUnmount(() => {
             </div>
             <button
               type="button"
+              title="Fechar detalhes"
               aria-label="Fechar detalhes"
-              class="shrink-0 rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              class="inline-flex shrink-0 items-center justify-center rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               @click="fecharDetalhes"
             >
-              ✕
+              <Icon icon="lucide:x" class="h-4 w-4" />
             </button>
           </div>
 
@@ -650,7 +703,10 @@ onBeforeUnmount(() => {
                 class="rounded-lg border border-slate-200 bg-slate-50 p-3 hover:border-slate-400"
               >
                 <p class="font-medium text-slate-900">{{ loc.nome || `Localização ${idx + 1}` }}</p>
-                <p class="mt-1 truncate text-xs text-blue-600 underline">Abrir no Google Maps</p>
+                <p class="mt-1 inline-flex items-center gap-1 truncate text-xs text-blue-600 underline">
+                  <Icon icon="lucide:external-link" class="h-3.5 w-3.5 shrink-0" />
+                  Abrir no Google Maps
+                </p>
               </a>
               <p
                 v-if="!(clienteSelecionado.localizacoes || []).some((l) => l && (l.nome || l.link_maps))"
