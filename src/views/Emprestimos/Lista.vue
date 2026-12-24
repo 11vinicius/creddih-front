@@ -41,6 +41,11 @@ interface Emprestimo {
   cliente?: ClienteResumo | null
   valor_principal: string | number
   taxa_juros_mensal: string | number
+  multa_percentual?: string | number | null
+  mora_diaria_percentual?: string | number | null
+  mora_minima?: string | number | null
+  carencia_dias?: number | null
+  teto_divida?: string | number | null
   quantidade_parcelas: number
   periodicidade: string
   tipo_cobranca_diaria?: string | null
@@ -414,16 +419,6 @@ function formatDiasCobranca(emprestimo: Emprestimo): string {
 
   const nomes = diasEfetivos.map((d) => LABELS_DIA_SEMANA[d] || String(d)).join(', ')
   return labelTipo ? `${labelTipo} (${nomes})` : nomes
-}
-
-function formatTipoCalculo(tipo: string | null | undefined): string {
-  if (!tipo) return '—'
-  const map: Record<string, string> = {
-    price: 'Tabela Price',
-    sac: 'SAC',
-    simples: 'Juros Simples',
-  }
-  return map[normalizeKey(tipo)] || tipo
 }
 
 function formatStatus(status: string | null | undefined): string {
@@ -843,7 +838,6 @@ onMounted(() => {
       </div>
 
       <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <!-- Mobile: cards verticais sem rolagem lateral -->
         <div class="divide-y divide-slate-200 md:hidden">
           <div v-if="loading && emprestimos.length === 0" class="p-8 text-center text-sm text-slate-500">
             A carregar empréstimos...
@@ -948,7 +942,6 @@ onMounted(() => {
           </div>
         </div>
 
-        <!-- Desktop: tabela tradicional -->
         <div class="hidden overflow-x-auto md:block">
           <Table class="divide-y divide-slate-200 text-left text-sm">
             <TableHeader class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
@@ -1300,6 +1293,15 @@ onMounted(() => {
               <p><span class="text-slate-500">Taxa de Abertura:</span> {{ formatMoney(emprestimoSelecionado.taxa_abertura) }}</p>
               <p><span class="text-slate-500">Valor da Parcela:</span> {{ formatMoney(emprestimoSelecionado.valor_parcela) }}</p>
               <p><span class="text-slate-500">Valor Total:</span> <strong class="text-slate-900">{{ formatMoney(emprestimoSelecionado.valor_total) }}</strong></p>
+
+              <div class="border-t border-slate-100 pt-2 space-y-1">
+                <p class="text-xs font-semibold text-slate-700">Mora e Multa por Atraso</p>
+                <p><span class="text-slate-500">Multa:</span> {{ formatPercent(emprestimoSelecionado.multa_percentual ?? 0) }}</p>
+                <p><span class="text-slate-500">Mora / dia:</span> {{ formatPercent(emprestimoSelecionado.mora_diaria_percentual ?? 0) }}</p>
+                <p><span class="text-slate-500">Mora Mínima:</span> {{ formatMoney(emprestimoSelecionado.mora_minima ?? 0) }}</p>
+                <p><span class="text-slate-500">Carência:</span> {{ emprestimoSelecionado.carencia_dias ?? 0 }} dias</p>
+                <p><span class="text-slate-500">Teto da Dívida:</span> {{ emprestimoSelecionado.teto_divida ?? 0 }}× emprestado</p>
+              </div>
             </div>
 
             <div class="space-y-2">
@@ -1309,7 +1311,6 @@ onMounted(() => {
               <p v-if="isPeriodicidadeDiaria(emprestimoSelecionado.periodicidade)">
                 <span class="text-slate-500">Dias de Cobrança:</span> {{ formatDiasCobranca(emprestimoSelecionado) }}
               </p>
-              <!-- <p><span class="text-slate-500">Tipo de Cálculo:</span> {{ formatTipoCalculo(emprestimoSelecionado.tipo_calculo) }}</p> -->
               <p><span class="text-slate-500">Data de Contratação:</span> {{ formatDate(emprestimoSelecionado.data_contratacao) }}</p>
               <p><span class="text-slate-500">Primeiro Vencimento:</span> {{ formatDate(emprestimoSelecionado.primeiro_vencimento) }}</p>
             </div>

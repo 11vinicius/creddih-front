@@ -136,6 +136,11 @@ const form = reactive({
   cliente_id: '',
   valor_principal: '0',
   taxa_juros_mensal: '0',
+  multa_percentual: '3.0',
+  mora_diaria_percentual: '3.0',
+  mora_minima: '3.00',
+  carencia_dias: '0',
+  teto_divida: '5',
   quantidade_parcelas: '0',
   periodicidade: 'mensal' as Periodicidade,
   tipo_cobranca_diaria: 'seg_sex' as TipoCobrancaDiaria,
@@ -472,6 +477,11 @@ function resetarFormulario() {
   clienteDropdownOpen.value = false
   form.valor_principal = '0'
   form.taxa_juros_mensal = '0'
+  form.multa_percentual = '3.0'
+  form.mora_diaria_percentual = '3.0'
+  form.mora_minima = '3.00'
+  form.carencia_dias = '0'
+  form.teto_divida = '5'
   form.quantidade_parcelas = '0'
   form.periodicidade = 'mensal'
   form.tipo_cobranca_diaria = 'seg_sex'
@@ -495,6 +505,11 @@ const payloadPreview = computed(() => {
     cliente_id: Number(form.cliente_id) || 0,
     valor_principal: Number(form.valor_principal) || 0,
     taxa_juros_mensal: Number(form.taxa_juros_mensal) || 0,
+    multa_percentual: Number(form.multa_percentual) || 0,
+    mora_diaria_percentual: Number(form.mora_diaria_percentual) || 0,
+    mora_minima: Number(form.mora_minima) || 0,
+    carencia_dias: Math.max(0, Math.floor(Number(form.carencia_dias) || 0)),
+    teto_divida: Number(form.teto_divida) || 0,
     quantidade_parcelas: Number(form.quantidade_parcelas) || 0,
     periodicidade: form.periodicidade,
     tipo_cobranca_diaria: isDiaria ? tipoDiario : null,
@@ -624,7 +639,7 @@ onBeforeUnmount(() => {
       </div>
 
       <form @submit.prevent="salvarEmprestimo">
-        <div v-if="activeTab === 'dados'">
+        <div v-if="activeTab === 'dados'" class="space-y-5">
           <div class="rounded-lg bg-white border p-5">
             <h2 class="text-lg font-semibold mb-4">Condições do empréstimo</h2>
 
@@ -819,6 +834,69 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
+            <div class="mt-6 border-t pt-5">
+              <h3 class="text-base font-semibold mb-3">Mora e multa por atraso</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div>
+                  <label class="block text-sm font-medium mb-1">Multa (%)</label>
+                  <input
+                    v-model="form.multa_percentual"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                    class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium mb-1">Mora / dia (%)</label>
+                  <input
+                    v-model="form.mora_diaria_percentual"
+                    type="number"
+                    step="0.001"
+                    min="0"
+                    max="100"
+                    class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium mb-1">Mora mín. (R$)</label>
+                  <input
+                    v-model="form.mora_minima"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium mb-1">Carência (dias)</label>
+                  <input
+                    v-model="form.carencia_dias"
+                    type="number"
+                    step="1"
+                    min="0"
+                    max="365"
+                    class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium mb-1">Teto (× emprestado)</label>
+                  <input
+                    v-model="form.teto_divida"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </div>
+              </div>
+            </div>
+
             <div class="mt-5">
               <label class="block text-sm font-medium mb-1">Observações</label>
               <textarea
@@ -974,6 +1052,12 @@ onBeforeUnmount(() => {
                 <dt class="text-gray-500 dark:text-gray-400">Taxa de juros</dt>
                 <dd class="font-medium text-gray-900 sm:col-span-2 dark:text-white">
                   {{ Number(form.taxa_juros_mensal) || 0 }}%
+                </dd>
+              </div>
+              <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-3">
+                <dt class="text-gray-500 dark:text-gray-400">Mora e multa por atraso</dt>
+                <dd class="font-medium text-gray-900 sm:col-span-2 dark:text-white">
+                  Multa {{ Number(form.multa_percentual) || 0 }}% · Mora {{ Number(form.mora_diaria_percentual) || 0 }}%/dia · Mín. R$ {{ (Number(form.mora_minima) || 0).toFixed(2) }} · Carência {{ Number(form.carencia_dias) || 0 }}d · Teto {{ Number(form.teto_divida) || 0 }}×
                 </dd>
               </div>
               <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-3">
