@@ -629,11 +629,11 @@ onBeforeUnmount(() => {
       <!-- Modal de Detalhes -->
       <div
         v-if="clienteSelecionado"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharDetalhes"
       >
-        <div class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-          <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-4">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl">
+          <div class="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 sm:px-6">
             <div class="min-w-0 flex-1">
               <h2 class="truncate text-lg font-semibold text-slate-900">
                 {{ clienteSelecionado.nome_completo }}
@@ -654,66 +654,68 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <div class="mt-5 grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
-            <div class="space-y-2">
-              <h3 class="font-semibold text-slate-900">Empresa</h3>
-              <p><span class="text-slate-500">Razão Social:</span> {{ clienteSelecionado.empresa_razao_social || '—' }}</p>
-              <p><span class="text-slate-500">CNPJ:</span> {{ formatCnpj(clienteSelecionado.cnpj_empresa) }}</p>
-              <p><span class="text-slate-500">Inscrição Estadual:</span> {{ clienteSelecionado.inscricao_estadual || '—' }}</p>
-              <p><span class="text-slate-500">Telefone:</span> {{ formatPhone(clienteSelecionado.telefone_empresa) }}</p>
-              <p><span class="text-slate-500">E-mail:</span> {{ clienteSelecionado.email_empresa || '—' }}</p>
-              <p><span class="text-slate-500">CEP / Endereço:</span> {{ clienteSelecionado.cep_empresa || '—' }} · {{ clienteSelecionado.endereco_empresa || '—' }}</p>
-            </div>
-
-            <div class="space-y-2">
-              <h3 class="font-semibold text-slate-900">Endereço</h3>
-              <p>{{ clienteSelecionado.endereco || '—' }}</p>
-              <p>{{ clienteSelecionado.cidade || '—' }} / {{ clienteSelecionado.estado || '—' }} · CEP {{ clienteSelecionado.cep || '—' }}</p>
-            </div>
-          </div>
-
-          <div class="mt-6">
-            <h3 class="mb-2 text-sm font-semibold text-slate-900">Contatos</h3>
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-sm">
-              <div
-                v-for="contato in listarContatos(clienteSelecionado)"
-                :key="`c-${contato.ordem}`"
-                class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
-              >
-                <p class="font-medium text-slate-900">
-                  Telefone {{ contato.ordem }}: {{ contato.ddi }} {{ contato.numero }}
-                </p>
-                <p class="text-xs text-slate-500">Quem é: {{ contato.quem }}</p>
+          <div class="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+            <div class="grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
+              <div class="space-y-2">
+                <h3 class="font-semibold text-slate-900">Empresa</h3>
+                <p><span class="text-slate-500">Razão Social:</span> {{ clienteSelecionado.empresa_razao_social || '—' }}</p>
+                <p><span class="text-slate-500">CNPJ:</span> {{ formatCnpj(clienteSelecionado.cnpj_empresa) }}</p>
+                <p><span class="text-slate-500">Inscrição Estadual:</span> {{ clienteSelecionado.inscricao_estadual || '—' }}</p>
+                <p><span class="text-slate-500">Telefone:</span> {{ formatPhone(clienteSelecionado.telefone_empresa) }}</p>
+                <p><span class="text-slate-500">E-mail:</span> {{ clienteSelecionado.email_empresa || '—' }}</p>
+                <p><span class="text-slate-500">CEP / Endereço:</span> {{ clienteSelecionado.cep_empresa || '—' }} · {{ clienteSelecionado.endereco_empresa || '—' }}</p>
               </div>
-              <p v-if="listarContatos(clienteSelecionado).length === 0" class="text-xs text-slate-500">
-                Nenhum contato cadastrado.
-              </p>
-            </div>
-          </div>
 
-          <div class="mt-6">
-            <h3 class="mb-2 text-sm font-semibold text-slate-900">Localizações</h3>
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3 text-sm">
-              <a
-                v-for="(loc, idx) in (clienteSelecionado.localizacoes || []).filter((l) => l && (l.nome || l.link_maps))"
-                :key="`mloc-${idx}`"
-                :href="loc.link_maps"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="rounded-lg border border-slate-200 bg-slate-50 p-3 hover:border-slate-400"
-              >
-                <p class="font-medium text-slate-900">{{ loc.nome || `Localização ${idx + 1}` }}</p>
-                <p class="mt-1 inline-flex items-center gap-1 truncate text-xs text-blue-600 underline">
-                  <Icon icon="lucide:external-link" class="h-3.5 w-3.5 shrink-0" />
-                  Abrir no Google Maps
+              <div class="space-y-2">
+                <h3 class="font-semibold text-slate-900">Endereço</h3>
+                <p>{{ clienteSelecionado.endereco || '—' }}</p>
+                <p>{{ clienteSelecionado.cidade || '—' }} / {{ clienteSelecionado.estado || '—' }} · CEP {{ clienteSelecionado.cep || '—' }}</p>
+              </div>
+            </div>
+
+            <div class="mt-6">
+              <h3 class="mb-2 text-sm font-semibold text-slate-900">Contatos</h3>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-sm">
+                <div
+                  v-for="contato in listarContatos(clienteSelecionado)"
+                  :key="`c-${contato.ordem}`"
+                  class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+                >
+                  <p class="font-medium text-slate-900">
+                    Telefone {{ contato.ordem }}: {{ contato.ddi }} {{ contato.numero }}
+                  </p>
+                  <p class="text-xs text-slate-500">Quem é: {{ contato.quem }}</p>
+                </div>
+                <p v-if="listarContatos(clienteSelecionado).length === 0" class="text-xs text-slate-500">
+                  Nenhum contato cadastrado.
                 </p>
-              </a>
-              <p
-                v-if="!(clienteSelecionado.localizacoes || []).some((l) => l && (l.nome || l.link_maps))"
-                class="text-xs text-slate-500"
-              >
-                Nenhuma localização cadastrada.
-              </p>
+              </div>
+            </div>
+
+            <div class="mt-6">
+              <h3 class="mb-2 text-sm font-semibold text-slate-900">Localizações</h3>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-3 text-sm">
+                <a
+                  v-for="(loc, idx) in (clienteSelecionado.localizacoes || []).filter((l) => l && (l.nome || l.link_maps))"
+                  :key="`mloc-${idx}`"
+                  :href="loc.link_maps"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="rounded-lg border border-slate-200 bg-slate-50 p-3 hover:border-slate-400"
+                >
+                  <p class="font-medium text-slate-900">{{ loc.nome || `Localização ${idx + 1}` }}</p>
+                  <p class="mt-1 inline-flex items-center gap-1 truncate text-xs text-blue-600 underline">
+                    <Icon icon="lucide:external-link" class="h-3.5 w-3.5 shrink-0" />
+                    Abrir no Google Maps
+                  </p>
+                </a>
+                <p
+                  v-if="!(clienteSelecionado.localizacoes || []).some((l) => l && (l.nome || l.link_maps))"
+                  class="text-xs text-slate-500"
+                >
+                  Nenhuma localização cadastrada.
+                </p>
+              </div>
             </div>
           </div>
         </div>
