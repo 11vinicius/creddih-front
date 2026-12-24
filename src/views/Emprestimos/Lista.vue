@@ -34,11 +34,14 @@ interface ClienteResumo {
 
 interface ParcelaResumo {
   id?: number
+  numero?: number
   numero_parcela?: number
   vencimento?: string
   valor?: string | number
+  valor_pago?: string | number
   status?: string
   pago_em?: string | null
+  data_pagamento?: string | null
 }
 
 interface Emprestimo {
@@ -99,6 +102,18 @@ interface TelefoneOpcaoWhatsApp {
   chave: string
   label: string
   numero: string
+}
+
+interface ResumoReparcelamento {
+  parcelas_pagas_mantidas: number
+  saldo_anterior_aberto: number
+  valor_acrescimo: number
+  valor_desconto: number
+  valor_entrada: number
+  saldo_reparcelado: number
+  novas_parcelas_geradas: number
+  valor_nova_parcela: number
+  novo_valor_total_contrato: number
 }
 
 const MAX_PAGES_FALLBACK = 20
@@ -227,6 +242,7 @@ const isAdmin = computed(() => {
 const emprestimos = ref<Emprestimo[]>([])
 const loading = ref(false)
 const errorMessage = ref<string | null>(null)
+const feedbackGlobal = ref<string | null>(null)
 const avisoBuscaLocal = ref<string | null>(null)
 
 const search = ref('')
@@ -255,6 +271,26 @@ const telefoneCobranca = ref('')
 const mensagemEditada = ref('')
 const feedbackCobranca = ref<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
 const templateTextareaRef = ref<HTMLTextAreaElement | null>(null)
+
+// Estado do modal de reparcelamento
+const emprestimoReparcelar = ref<Emprestimo | null>(null)
+const reparcelando = ref(false)
+const erroReparcelamento = ref<string | null>(null)
+const resumoReparcelamento = ref<ResumoReparcelamento | null>(null)
+const formReparcelar = ref({
+  quantidade_parcelas: 6,
+  primeiro_vencimento: '',
+  periodicidade: 'mensal' as 'diario' | 'semanal' | 'quinzenal' | 'mensal',
+  tipo_cobranca_diaria: 'seg_sex' as 'seg_sex' | 'seg_sab' | 'todos_os_dias' | 'personalizado',
+  dias_cobranca: [1, 2, 3, 4, 5] as number[],
+  tipo_calculo: 'price' as 'price' | 'simples',
+  taxa_juros_mensal: 0,
+  valor_acrescimo: 0,
+  valor_desconto: 0,
+  valor_entrada: 0,
+  data_entrada: '',
+  observacoes: '',
+})
 
 let activeRequestId = 0
 
@@ -422,6 +458,10 @@ function formatDate(dateStr: string | null | undefined): string {
   return new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(date)
 }
 
+function hojeIsoDate(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
 function isPeriodicidadeDiaria(periodicidade: string | null | undefined): boolean {
   const key = normalizeKey(periodicidade)
   return key === 'diaria' || key === 'diario'
@@ -523,6 +563,29 @@ function obterProximaParcela(emprestimo: Emprestimo): ParcelaResumo | null {
     return st !== 'pago' && st !== 'quitado'
   })
   return pendente ?? parcelas[0]
+}
+
+function calcularSaldoEstimadoEmAberto(emprestimo: Emprestimo | null | undefined): number {
+  if (!emprestimo) return 0
+  const parcelas = Array.isArray(emprestimo.parcelas) ? emprestimo.parcelas : []
+  if (parcelas.length > 0) {
+    const pendentes = parcelas.filter((p) => {
+      const st = normalizeKey(p.status)
+      return st !== 'pago' && st !== 'quitado'
+    })
+    if (pendentes.length > 0) {
+      return Number(
+        pendentes
+          .reduce((acc, p) => {
+            const valor = Number(p.valor ?? 0)
+            const pago = Number(p.valor_pago ?? 0)
+            return acc + Math.max(0, valor - pago)
+          }, 0)
+          .toFixed(2),
+      )
+    }
+  }
+  return Number(emprestimo.valor_total ?? 0)
 }
 
 function resolverPixCobrador(emprestimo: Emprestimo): string {
@@ -676,6 +739,136 @@ async function abrirModalCobranca(emprestimo: Emprestimo) {
 function fecharModalCobranca() {
   emprestimoCobranca.value = null
   feedbackCobranca.value = null
+}
+
+function abrirModalReparcelar(emprestimo: Emprestimo) {
+  emprestimoReparcelar.value = emprestimo
+  erroReparcelamento.value = null
+  resumoReparcelamento.value = null
+
+  const perKey = normalizeKey(emprestimo.periodicidade)
+  const periodicidadeNormalizada: 'diario' | 'semanal' | 'quinzenal' | 'mensal' =
+    perKey === 'diaria' || perKey === 'diario'
+      ? 'diario'
+      : perKey === 'semanal' || perKey === 'quinzenal' || perKey === 'mensal'
+        ? perKey
+        : 'mensal'
+
+  const tipoDiarioKey = normalizeKey(emprestimo.tipo_cobranca_diaria)
+  const tipoDiario: 'seg_sex' | 'seg_sab' | 'todos_os_dias' | 'personalizado' =
+    tipoDiarioKey === 'seg_sab' ||
+    tipoDiarioKey === 'todos_os_dias' ||
+    tipoDiarioKey === 'personalizado'
+      ? tipoDiarioKey
+      : 'seg_sex'
+
+  const diasExistentes = normalizarDiasCobranca(emprestimo.dias_cobranca)
+
+  formReparcelar.value = {
+    quantidade_parcelas: Math.max(1, Number(emprestimo.quantidade_parcelas) || 6),
+    primeiro_vencimento: hojeIsoDate(),
+    periodicidade: periodicidadeNormalizada,
+    tipo_cobranca_diaria: tipoDiario,
+    dias_cobranca: diasExistentes.length > 0 ? diasExistentes : [1, 2, 3, 4, 5],
+    tipo_calculo: normalizeKey(emprestimo.tipo_calculo) === 'simples' ? 'simples' : 'price',
+    taxa_juros_mensal: Number(emprestimo.taxa_juros_mensal ?? 0) || 0,
+    valor_acrescimo: 0,
+    valor_desconto: 0,
+    valor_entrada: 0,
+    data_entrada: hojeIsoDate(),
+    observacoes: '',
+  }
+}
+
+function fecharModalReparcelar() {
+  if (reparcelando.value) return
+  emprestimoReparcelar.value = null
+  erroReparcelamento.value = null
+  resumoReparcelamento.value = null
+}
+
+function toggleDiaReparcelar(dia: number) {
+  const atual = formReparcelar.value.dias_cobranca
+  if (atual.includes(dia)) {
+    if (atual.length > 1) {
+      formReparcelar.value.dias_cobranca = atual.filter((d) => d !== dia)
+    }
+  } else {
+    formReparcelar.value.dias_cobranca = [...atual, dia].sort((a, b) => a - b)
+  }
+}
+
+const saldoNegociadoEstimado = computed(() => {
+  const base = calcularSaldoEstimadoEmAberto(emprestimoReparcelar.value)
+  const acrescimo = Number(formReparcelar.value.valor_acrescimo || 0)
+  const desconto = Number(formReparcelar.value.valor_desconto || 0)
+  const entrada = Number(formReparcelar.value.valor_entrada || 0)
+  return Number(Math.max(0, base + acrescimo - desconto - entrada).toFixed(2))
+})
+
+async function confirmarReparcelamento() {
+  if (!emprestimoReparcelar.value) return
+
+  reparcelando.value = true
+  erroReparcelamento.value = null
+  feedbackGlobal.value = null
+
+  try {
+    const payload: Record<string, unknown> = {
+      quantidade_parcelas: Number(formReparcelar.value.quantidade_parcelas),
+      primeiro_vencimento: formReparcelar.value.primeiro_vencimento,
+      periodicidade: formReparcelar.value.periodicidade,
+      tipo_calculo: formReparcelar.value.tipo_calculo,
+      taxa_juros_mensal: Number(formReparcelar.value.taxa_juros_mensal || 0),
+      valor_acrescimo: Number(formReparcelar.value.valor_acrescimo || 0),
+      valor_desconto: Number(formReparcelar.value.valor_desconto || 0),
+      valor_entrada: Number(formReparcelar.value.valor_entrada || 0),
+      observacoes: formReparcelar.value.observacoes?.trim() || null,
+    }
+
+    if (Number(formReparcelar.value.valor_entrada || 0) > 0 && formReparcelar.value.data_entrada) {
+      payload.data_entrada = formReparcelar.value.data_entrada
+    }
+
+    if (formReparcelar.value.periodicidade === 'diario') {
+      payload.tipo_cobranca_diaria = formReparcelar.value.tipo_cobranca_diaria
+      if (formReparcelar.value.tipo_cobranca_diaria === 'personalizado') {
+        payload.dias_cobranca = formReparcelar.value.dias_cobranca
+      }
+    }
+
+    const { data } = await api.post(
+      `/emprestimos/${emprestimoReparcelar.value.id}/reparcelar`,
+      payload,
+    )
+
+    const atualizado: Emprestimo | null = data?.data ?? null
+    resumoReparcelamento.value = data?.resumo_reparcelamento ?? null
+
+    if (atualizado) {
+      emprestimos.value = emprestimos.value.map((item) =>
+        item.id === atualizado.id ? atualizado : item,
+      )
+      if (emprestimoSelecionado.value?.id === atualizado.id) {
+        emprestimoSelecionado.value = atualizado
+      }
+      emprestimoReparcelar.value = atualizado
+    }
+
+    feedbackGlobal.value = data?.message || 'Empréstimo reparcelado com sucesso!'
+    await fetchEmprestimos(currentPage.value)
+  } catch (err: any) {
+    const errors = err?.response?.data?.errors
+    if (errors && typeof errors === 'object') {
+      const primeiroErro = Object.values(errors).flat()[0]
+      erroReparcelamento.value = String(primeiroErro || 'Falha de validação ao reparcelar.')
+    } else {
+      erroReparcelamento.value =
+        err?.response?.data?.message || 'Não foi possível reparcelar o empréstimo.'
+    }
+  } finally {
+    reparcelando.value = false
+  }
 }
 
 function salvarTemplatePadrao() {
@@ -856,9 +1049,11 @@ onMounted(() => {
         </div>
         <RouterLink
           to="/emprestimos/criar"
-          class="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800"
+          title="Novo Empréstimo"
+          aria-label="Novo Empréstimo"
+          class="inline-flex items-center justify-center rounded-lg bg-slate-900 p-2.5 text-white shadow-sm transition hover:bg-slate-800"
         >
-          Novo Empréstimo
+          <Icon icon="lucide:plus" class="h-4 w-4" />
         </RouterLink>
       </div>
 
@@ -905,12 +1100,34 @@ onMounted(() => {
           <button
             type="button"
             :disabled="loading"
-            class="shrink-0 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
+            title="Buscar"
+            aria-label="Buscar"
+            class="inline-flex shrink-0 items-center justify-center rounded-lg bg-slate-900 p-2.5 text-white transition hover:bg-slate-800 disabled:opacity-50"
             @click="dispararBusca"
           >
-            {{ loading ? 'A buscar...' : 'Buscar' }}
+            <Icon
+              :icon="loading ? 'lucide:loader-2' : 'lucide:search'"
+              class="h-4 w-4"
+              :class="{ 'animate-spin': loading }"
+            />
           </button>
         </div>
+      </div>
+
+      <div
+        v-if="feedbackGlobal"
+        class="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+      >
+        <span>{{ feedbackGlobal }}</span>
+        <button
+          type="button"
+          title="Fechar"
+          aria-label="Fechar"
+          class="rounded-md p-1 text-emerald-800 hover:bg-emerald-100"
+          @click="feedbackGlobal = null"
+        >
+          <Icon icon="lucide:x" class="h-4 w-4" />
+        </button>
       </div>
 
       <div
@@ -1000,33 +1217,47 @@ onMounted(() => {
               </div>
             </div>
 
-            <div class="flex flex-col gap-2">
+            <div class="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                title="Detalhes"
+                aria-label="Detalhes"
+                class="flex items-center justify-center rounded-lg border border-slate-300 p-2 text-slate-700 transition hover:bg-slate-100"
                 @click="abrirDetalhes(emprestimo)"
               >
                 <Icon icon="lucide:eye" class="h-4 w-4" />
-                Detalhes
               </button>
 
               <button
                 v-if="podePagarParcela(emprestimo)"
                 type="button"
-                class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-emerald-700 transition hover:bg-slate-100"
+                title="Reparcelar"
+                aria-label="Reparcelar"
+                class="flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-800 transition hover:bg-amber-100"
+                @click="abrirModalReparcelar(emprestimo)"
+              >
+                <Icon icon="lucide:repeat" class="h-4 w-4" />
+              </button>
+
+              <button
+                v-if="podePagarParcela(emprestimo)"
+                type="button"
+                title="Cobrar no WhatsApp"
+                aria-label="Cobrar no WhatsApp"
+                class="flex items-center justify-center rounded-lg border border-slate-300 p-2 text-emerald-700 transition hover:bg-slate-100"
                 @click="abrirModalCobranca(emprestimo)"
               >
                 <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
-                Cobrar no WhatsApp
               </button>
 
               <RouterLink
                 v-if="podePagarParcela(emprestimo)"
                 :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
-                class="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+                title="Pagar Parcela"
+                aria-label="Pagar Parcela"
+                class="flex items-center justify-center rounded-lg bg-slate-900 p-2 text-white transition hover:bg-slate-800"
               >
                 <Icon icon="lucide:banknote" class="h-4 w-4" />
-                Pagar Parcela
               </RouterLink>
             </div>
           </div>
@@ -1135,6 +1366,17 @@ onMounted(() => {
                     <button
                       v-if="podePagarParcela(emprestimo)"
                       type="button"
+                      title="Reparcelar"
+                      aria-label="Reparcelar"
+                      class="flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-700 transition hover:bg-amber-100"
+                      @click="abrirModalReparcelar(emprestimo)"
+                    >
+                      <Icon icon="lucide:repeat" class="h-4 w-4" />
+                    </button>
+
+                    <button
+                      v-if="podePagarParcela(emprestimo)"
+                      type="button"
                       title="WhatsApp"
                       aria-label="WhatsApp"
                       class="flex items-center justify-center rounded-lg border border-slate-300 p-2 text-emerald-600 transition hover:bg-slate-100"
@@ -1174,10 +1416,12 @@ onMounted(() => {
             <button
               type="button"
               :disabled="currentPage <= 1 || loading"
-              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              title="Anterior"
+              aria-label="Anterior"
+              class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
               @click="goToPage(currentPage - 1)"
             >
-              Anterior
+              <Icon icon="lucide:chevron-left" class="h-4 w-4" />
             </button>
 
             <button
@@ -1199,11 +1443,259 @@ onMounted(() => {
             <button
               type="button"
               :disabled="currentPage >= lastPage || loading"
-              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              title="Próximo"
+              aria-label="Próximo"
+              class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
               @click="goToPage(currentPage + 1)"
             >
-              Próximo
+              <Icon icon="lucide:chevron-right" class="h-4 w-4" />
             </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Reparcelamento -->
+      <div
+        v-if="emprestimoReparcelar"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        @click.self="fecharModalReparcelar"
+      >
+        <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+          <div class="flex items-start justify-between border-b border-slate-200 pb-4">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900">
+                Reparcelar Empréstimo · #{{ emprestimoReparcelar.id }}
+              </h2>
+              <p class="text-sm text-slate-500">
+                {{ nomeCliente(emprestimoReparcelar) }} · Saldo estimado em aberto:
+                <strong class="text-slate-800">{{ formatMoney(calcularSaldoEstimadoEmAberto(emprestimoReparcelar)) }}</strong>
+              </p>
+            </div>
+            <button
+              type="button"
+              title="Fechar"
+              aria-label="Fechar"
+              class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+              @click="fecharModalReparcelar"
+            >
+              <Icon icon="lucide:x" class="h-4 w-4" />
+            </button>
+          </div>
+
+          <div class="mt-4 space-y-4 text-sm">
+            <div class="grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 text-xs sm:grid-cols-3">
+              <div>
+                <span class="text-slate-500">Saldo em aberto</span>
+                <p class="font-semibold text-slate-900">
+                  {{ formatMoney(calcularSaldoEstimadoEmAberto(emprestimoReparcelar)) }}
+                </p>
+              </div>
+              <div>
+                <span class="text-slate-500">Saldo negociado estimado</span>
+                <p class="font-semibold text-amber-700">{{ formatMoney(saldoNegociadoEstimado) }}</p>
+              </div>
+              <div>
+                <span class="text-slate-500">Cálculo atual</span>
+                <p class="font-semibold uppercase text-slate-900">{{ formReparcelar.tipo_calculo }}</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">Novas parcelas</label>
+                <input
+                  v-model.number="formReparcelar.quantidade_parcelas"
+                  type="number"
+                  min="1"
+                  max="120"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">1º vencimento</label>
+                <input
+                  v-model="formReparcelar.primeiro_vencimento"
+                  type="date"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">Periodicidade</label>
+                <select
+                  v-model="formReparcelar.periodicidade"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                >
+                  <option value="mensal">Mensal</option>
+                  <option value="quinzenal">Quinzenal</option>
+                  <option value="semanal">Semanal</option>
+                  <option value="diario">Diária</option>
+                </select>
+              </div>
+            </div>
+
+            <div
+              v-if="formReparcelar.periodicidade === 'diario'"
+              class="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+            >
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">Cobrança diária</label>
+                <select
+                  v-model="formReparcelar.tipo_cobranca_diaria"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                >
+                  <option value="seg_sex">Segunda a sexta</option>
+                  <option value="seg_sab">Segunda a sábado</option>
+                  <option value="todos_os_dias">Todos os dias</option>
+                  <option value="personalizado">Personalizado</option>
+                </select>
+              </div>
+
+              <div v-if="formReparcelar.tipo_cobranca_diaria === 'personalizado'" class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="dia in [1, 2, 3, 4, 5, 6, 7]"
+                  :key="dia"
+                  type="button"
+                  class="rounded-md border px-2.5 py-1 text-xs font-medium"
+                  :class="
+                    formReparcelar.dias_cobranca.includes(dia)
+                      ? 'border-slate-900 bg-slate-900 text-white'
+                      : 'border-slate-300 bg-white text-slate-700'
+                  "
+                  @click="toggleDiaReparcelar(dia)"
+                >
+                  {{ LABELS_DIA_SEMANA[dia] }}
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">Tipo de cálculo</label>
+                <select
+                  v-model="formReparcelar.tipo_calculo"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                >
+                  <option value="price">Tabela Price</option>
+                  <option value="simples">Juros Simples</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">Taxa juros mensal (%)</label>
+                <input
+                  v-model.number="formReparcelar.taxa_juros_mensal"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">Acréscimo (R$)</label>
+                <input
+                  v-model.number="formReparcelar.valor_acrescimo"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">Desconto (R$)</label>
+                <input
+                  v-model.number="formReparcelar.valor_desconto"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">Entrada (R$)</label>
+                <input
+                  v-model.number="formReparcelar.valor_entrada"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">Data da entrada</label>
+                <input
+                  v-model="formReparcelar.data_entrada"
+                  type="date"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="mb-1 block text-xs font-medium text-slate-600">Observações da renegociação</label>
+              <textarea
+                v-model="formReparcelar.observacoes"
+                rows="2"
+                placeholder="Ex.: Acordo fechado com entrada no PIX..."
+                class="w-full rounded-lg border border-slate-300 p-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+
+            <p
+              v-if="erroReparcelamento"
+              class="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700"
+            >
+              {{ erroReparcelamento }}
+            </p>
+
+            <div
+              v-if="resumoReparcelamento"
+              class="space-y-1 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900"
+            >
+              <p class="font-semibold">Reparcelamento aplicado com sucesso:</p>
+              <p>
+                Parcelas pagas mantidas: <strong>{{ resumoReparcelamento.parcelas_pagas_mantidas }}</strong> ·
+                Novas parcelas: <strong>{{ resumoReparcelamento.novas_parcelas_geradas }}x de {{ formatMoney(resumoReparcelamento.valor_nova_parcela) }}</strong>
+              </p>
+              <p>
+                Saldo reparcelado: <strong>{{ formatMoney(resumoReparcelamento.saldo_reparcelado) }}</strong> ·
+                Novo total do contrato: <strong>{{ formatMoney(resumoReparcelamento.novo_valor_total_contrato) }}</strong>
+              </p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                :disabled="reparcelando"
+                title="Fechar"
+                aria-label="Fechar"
+                class="inline-flex items-center justify-center rounded-lg border border-slate-300 p-2.5 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                @click="fecharModalReparcelar"
+              >
+                <Icon icon="lucide:x" class="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                :disabled="reparcelando"
+                title="Confirmar Reparcelamento"
+                aria-label="Confirmar Reparcelamento"
+                class="inline-flex items-center justify-center rounded-lg bg-amber-600 p-2.5 text-white hover:bg-amber-700 disabled:opacity-50"
+                @click="confirmarReparcelamento"
+              >
+                <Icon
+                  :icon="reparcelando ? 'lucide:loader-2' : 'lucide:check'"
+                  class="h-4 w-4"
+                  :class="{ 'animate-spin': reparcelando }"
+                />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1225,10 +1717,12 @@ onMounted(() => {
             </div>
             <button
               type="button"
-              class="rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100"
+              title="Fechar"
+              aria-label="Fechar"
+              class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
               @click="fecharModalCobranca"
             >
-              ✕
+              <Icon icon="lucide:x" class="h-4 w-4" />
             </button>
           </div>
 
@@ -1271,20 +1765,24 @@ onMounted(() => {
             <div>
               <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <label class="text-xs font-medium text-slate-600">Modelo com variáveis</label>
-                <div class="flex gap-3">
+                <div class="flex gap-2">
                   <button
                     type="button"
-                    class="text-xs text-slate-500 underline hover:text-slate-800"
+                    title="Restaurar padrão"
+                    aria-label="Restaurar padrão"
+                    class="rounded-md border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
                     @click="restaurarTemplatePadrao"
                   >
-                    Restaurar padrão
+                    <Icon icon="lucide:rotate-ccw" class="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
-                    class="text-xs font-medium text-slate-900 underline"
+                    title="Guardar modelo"
+                    aria-label="Guardar modelo"
+                    class="rounded-md border border-slate-200 p-1.5 text-slate-900 hover:bg-slate-100"
                     @click="salvarTemplatePadrao"
                   >
-                    Guardar modelo
+                    <Icon icon="lucide:save" class="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
@@ -1342,21 +1840,24 @@ onMounted(() => {
               {{ feedbackCobranca.texto }}
             </p>
 
-            <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <div class="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
-                class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                title="Cancelar"
+                aria-label="Cancelar"
+                class="inline-flex items-center justify-center rounded-lg border border-slate-300 p-2.5 text-slate-700 hover:bg-slate-50"
                 @click="fecharModalCobranca"
               >
-                Cancelar
+                <Icon icon="lucide:x" class="h-4 w-4" />
               </button>
               <button
                 type="button"
-                class="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                title="Enviar no WhatsApp"
+                aria-label="Enviar no WhatsApp"
+                class="inline-flex items-center justify-center rounded-lg bg-emerald-600 p-2.5 text-white hover:bg-emerald-700"
                 @click="dispararWhatsAppModal"
               >
                 <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
-                Enviar no WhatsApp
               </button>
             </div>
           </div>
@@ -1385,11 +1886,12 @@ onMounted(() => {
 
               <button
                 type="button"
+                title="Fechar detalhes"
                 aria-label="Fechar detalhes"
-                class="shrink-0 rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                class="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                 @click="fecharDetalhes"
               >
-                ✕
+                <Icon icon="lucide:x" class="h-4 w-4" />
               </button>
             </div>
 
@@ -1446,7 +1948,7 @@ onMounted(() => {
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
                   <tr v-for="(parcela, idx) in emprestimoSelecionado.parcelas" :key="parcela.id ?? idx">
-                    <td class="px-3 py-2 font-mono">{{ parcela.numero_parcela ?? idx + 1 }}</td>
+                    <td class="px-3 py-2 font-mono">{{ parcela.numero ?? parcela.numero_parcela ?? idx + 1 }}</td>
                     <td class="px-3 py-2">{{ formatDate(parcela.vencimento) }}</td>
                     <td class="px-3 py-2 font-medium">{{ formatMoney(parcela.valor) }}</td>
                     <td class="px-3 py-2">
@@ -1465,7 +1967,7 @@ onMounted(() => {
 
           <p
             v-if="emprestimoSelecionado.observacoes"
-            class="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"
+            class="mt-5 whitespace-pre-line rounded-lg bg-slate-50 p-3 text-xs text-slate-600"
           >
             <strong class="text-slate-800">Observações:</strong> {{ emprestimoSelecionado.observacoes }}
           </p>

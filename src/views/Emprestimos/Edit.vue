@@ -1,1361 +1,432 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
-import AdminLayout from '@/components/layout/AdminLayout.vue'
-import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { isAxiosError } from 'axios'
 import { api } from '@/services/api'
-import { Icon } from '@iconify/vue'
+import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import AdminLayout from '@/components/layout/AdminLayout.vue'
 
-interface SessionUser {
-  id?: number
-  name?: string
-  email?: string
-  roles?: string[]
-  pix?: string | null
-  chave_pix?: string | null
-  pix_key?: string | null
-  whatsapp?: string | null
-}
-
-interface ClienteResumo {
-  id?: number
-  nome_completo?: string
-  email?: string
-  cpf?: string
-  telefone_1?: string | null
-  selfie_cliente?: string | null
-}
-
-interface ParcelaResumo {
-  id?: number
-  numero_parcela?: number
-  vencimento?: string
-  valor?: string | number
-  status?: string
-  pago_em?: string | null
-}
-
-interface Emprestimo {
+interface ParcelaItem {
   id: number
-  cliente_id: number
-  cliente?: ClienteResumo | null
-  valor_principal: string | number
-  taxa_juros_mensal: string | number
-  multa_percentual?: string | number | null
-  mora_diaria_percentual?: string | number | null
-  mora_minima?: string | number | null
-  carencia_dias?: number | null
-  teto_divida?: string | number | null
-  quantidade_parcelas: number
-  periodicidade: string
-  tipo_cobranca_diaria?: string | null
-  dias_cobranca?: Array<number | string> | string | null
-  tipo_calculo: string
-  data_contratacao: string
-  primeiro_vencimento: string
-  taxa_abertura: string | number
-  valor_parcela: string | number
-  valor_total: string | number
+  emprestimo_id: number
+  numero: number
+  vencimento: string
+  valor: number | string
+  valor_pago?: number | string | null
+  data_pagamento?: string | null
   status: string
-  observacoes?: string | null
-  created_at?: string
-  parcelas?: ParcelaResumo[]
-  pix_cobrador?: string | null
-  chave_pix_cobrador?: string | null
-  cobrador?: {
-    pix?: string | null
-    chave_pix?: string | null
-  } | null
+  saldo_restante?: number | string | null
 }
 
-interface PaginatedEmprestimosResponse {
-  current_page?: number
-  data?: Emprestimo[]
-  from?: number | null
-  last_page?: number
-  per_page?: number
-  to?: number | null
-  total?: number
+interface EmprestimoResponse {
+  id: number
+  cliente_id: number | string
+  valor_principal: number | string
+  valor_total?: number | string
+  status: string
+  parcelas?: ParcelaItem[]
 }
 
-interface ResultadoEnvioWhatsApp {
-  ok: boolean
-  motivo?: string
-  url?: string
-  mensagem?: string
+const route = useRoute()
+const router = useRouter()
+
+const emprestimoId = computed(() => {
+  const id = Number(route.params.id)
+  return Number.isFinite(id) && id > 0 ? id : null
+})
+
+const isLoading = ref(false)
+const isSubmittingId = ref<number | null>(null)
+const emprestimo = ref<EmprestimoResponse | null>(null)
+const parcelas = ref<ParcelaItem[]>([])
+const successMessage = ref('')
+const errorMessage = ref('')
+
+// Controle do modal simples de baixa
+const parcelaSelecionada = ref<ParcelaItem | null>(null)
+const valorPagoInput = ref('')
+const dataPagamentoInput = ref(new Date().toISOString().slice(0, 10))
+
+function toNumber(valor: number | string | null | undefined): number {
+  const num = Number(valor ?? 0)
+  return Number.isFinite(num) ? num : 0
 }
 
-const MAX_PAGES_FALLBACK = 20
-const STORAGE_TEMPLATE_KEY = 'creddih_whatsapp_template_cobranca_v1'
-const STORAGE_PIX_COBRADOR_KEY = 'creddih_whatsapp_pix_cobrador_v1'
-
-const LABELS_DIA_SEMANA: Record<number, string> = {
-  1: 'Seg',
-  2: 'Ter',
-  3: 'Qua',
-  4: 'Qui',
-  5: 'Sex',
-  6: 'Sáb',
-  7: 'Dom',
+function formatarMoeda(valor: number | string | null | undefined): string {
+  return toNumber(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
 
-const PRESETS_DIAS_COBRANCA: Record<string, number[]> = {
-  seg_sex: [1, 2, 3, 4, 5],
-  seg_sab: [1, 2, 3, 4, 5, 6],
-  todos_os_dias: [1, 2, 3, 4, 5, 6, 7],
-  todos: [1, 2, 3, 4, 5, 6, 7],
+function formatarData(dataISO?: string | null): string {
+  if (!dataISO) return '-'
+  const [y, m, d] = dataISO.slice(0, 10).split('-')
+  return y && m && d ? `${d}/${m}/${y}` : dataISO
 }
 
-const TEMPLATE_COBRANCA_PADRAO = [
-  'Olá {{cliente}}, tudo bem?',
-  'Passando para lembrar do empréstimo #{{id}} ({{parcelas}}).',
-  'Próxima parcela: {{proxima_parcela}} com vencimento em {{proximo_vencimento}}.',
-  'Chave PIX para pagamento: {{pix_cobrador}}',
-  'Valor total: {{valor_total}} (Status: {{status}}).'
-].join('\n')
+function isPaga(status?: string): boolean {
+  return (status || '').toLowerCase() === 'pago'
+}
 
-const VARIAVEIS_DISPONIVEIS = [
-  { key: 'id', label: 'ID', token: '{{id}}' },
-  { key: 'cliente', label: 'Cliente', token: '{{cliente}}' },
-  { key: 'cpf', label: 'CPF', token: '{{cpf}}' },
-  { key: 'telefone', label: 'Telefone', token: '{{telefone}}' },
-  { key: 'principal', label: 'Principal', token: '{{principal}}' },
-  { key: 'parcelas', label: 'Parcelas', token: '{{parcelas}}' },
-  { key: 'valor_parcela', label: 'Valor Parcela', token: '{{valor_parcela}}' },
-  { key: 'valor_total', label: 'Valor Total', token: '{{valor_total}}' },
-  { key: 'vencimento', label: '1º Vencimento', token: '{{vencimento}}' },
-  { key: 'proxima_parcela', label: 'Próx. Parcela', token: '{{proxima_parcela}}' },
-  { key: 'proximo_vencimento', label: 'Próx. Vencimento', token: '{{proximo_vencimento}}' },
-  { key: 'pix_cobrador', label: 'PIX do Cobrador', token: '{{pix_cobrador}}' },
-  { key: 'status', label: 'Status', token: '{{status}}' },
-] as const
+function calcularSaldoRestante(parcela: ParcelaItem): number {
+  if (isPaga(parcela.status)) return 0
 
-function extrairPixDeObjeto(payload: unknown, profundidade = 0): string {
-  if (!payload || profundidade > 4) return ''
-  if (typeof payload === 'string') return ''
-
-  if (Array.isArray(payload)) {
-    for (const item of payload) {
-      const achado = extrairPixDeObjeto(item, profundidade + 1)
-      if (achado) return achado
-    }
-    return ''
+  if (parcela.saldo_restante !== undefined && parcela.saldo_restante !== null) {
+    return Math.max(0, Number(toNumber(parcela.saldo_restante).toFixed(2)))
   }
 
-  if (typeof payload === 'object') {
-    const obj = payload as Record<string, unknown>
-    const chavesDiretas = [
-      'chave_pix',
-      'chavePix',
-      'pix_key',
-      'pixKey',
-      'pix_cobrador',
-      'chave_pix_cobrador',
-      'pix',
-    ]
-
-    for (const chave of chavesDiretas) {
-      const val = obj[chave]
-      if (typeof val === 'string' && val.trim()) {
-        return val.trim()
-      }
-    }
-
-    const chavesAninhadas = [
-      'data',
-      'configuracao',
-      'configuracoes',
-      'conta',
-      'usuario',
-      'user',
-      'profile',
-    ]
-    for (const chave of chavesAninhadas) {
-      if (obj[chave]) {
-        const achado = extrairPixDeObjeto(obj[chave], profundidade + 1)
-        if (achado) return achado
-      }
-    }
-  }
-
-  return ''
+  const saldo = toNumber(parcela.valor) - toNumber(parcela.valor_pago)
+  return Math.max(0, Number(saldo.toFixed(2)))
 }
 
-function obterPixSessao(): string {
-  if (typeof window === 'undefined') return ''
-  const rawUser = sessionStorage.getItem('user') || localStorage.getItem('user')
-  if (rawUser) {
-    try {
-      const parsed = JSON.parse(rawUser) as SessionUser
-      const pixUser = extrairPixDeObjeto(parsed)
-      if (pixUser) return pixUser
-    } catch {
-      // ignora JSON inválido
-    }
-  }
-  return (localStorage.getItem(STORAGE_PIX_COBRADOR_KEY) || '').trim()
-}
+const totalParcelas = computed(() => parcelas.value.length)
+const totalPagas = computed(() => parcelas.value.filter(p => isPaga(p.status)).length)
+const totalPendentes = computed(() => totalParcelas.value - totalPagas.value)
 
-const isAdmin = computed(() => {
-  if (typeof window === 'undefined') return false
+async function carregarEmprestimo() {
+  if (!emprestimoId.value) return
 
-  const rawUser = sessionStorage.getItem('user') || localStorage.getItem('user')
-  if (!rawUser) return false
+  isLoading.value = true
+  errorMessage.value = ''
 
   try {
-    const parsed = JSON.parse(rawUser) as SessionUser
-    return Array.isArray(parsed.roles) && parsed.roles.includes('admin')
-  } catch {
-    return false
-  }
-})
-
-const emprestimos = ref<Emprestimo[]>([])
-const loading = ref(false)
-const errorMessage = ref<string | null>(null)
-const avisoBuscaLocal = ref<string | null>(null)
-
-const search = ref('')
-const statusFilter = ref('')
-const periodicidadeFilter = ref('')
-const currentPage = ref(1)
-const perPage = ref(15)
-const total = ref(0)
-const lastPage = ref(1)
-const fromItem = ref<number | null>(null)
-const toItem = ref<number | null>(null)
-
-const emprestimoSelecionado = ref<Emprestimo | null>(null)
-
-const emprestimoCobranca = ref<Emprestimo | null>(null)
-const templateCobranca = ref<string>(
-  typeof window !== 'undefined'
-    ? localStorage.getItem(STORAGE_TEMPLATE_KEY) || TEMPLATE_COBRANCA_PADRAO
-    : TEMPLATE_COBRANCA_PADRAO
-)
-const pixCobrador = ref<string>(obterPixSessao())
-const telefoneCobranca = ref('')
-const mensagemEditada = ref('')
-const feedbackCobranca = ref<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
-const templateTextareaRef = ref<HTMLTextAreaElement | null>(null)
-
-let activeRequestId = 0
-
-const storageBaseUrl = computed(() => {
-  if (import.meta.env.VITE_STORAGE_URL) {
-    return String(import.meta.env.VITE_STORAGE_URL).replace(/\/+$/, '')
-  }
-  const apiUrl = String(api.defaults.baseURL || 'http://localhost:8000/api')
-  return `${apiUrl.replace(/\/api\/?$/, '')}/storage`
-})
-
-function normalizeKey(value: string | null | undefined): string {
-  if (!value) return ''
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim()
-}
-
-function onlyDigits(value: string | null | undefined): string {
-  return String(value ?? '').replace(/\D/g, '')
-}
-
-function parseMoneyQuery(raw: string): number | null {
-  const cleaned = raw
-    .replace(/R\$/gi, '')
-    .replace(/\s+/g, '')
-    .replace(/\.(?=\d{3}(\D|$))/g, '')
-    .replace(',', '.')
-  if (!cleaned) return null
-  const num = Number(cleaned)
-  return Number.isNaN(num) ? null : num
-}
-
-function formatMoney(value: string | number | null | undefined): string {
-  if (value === null || value === undefined || value === '') return '—'
-  const num = Number(value)
-  if (Number.isNaN(num)) return String(value)
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(num)
-}
-
-function matchesSearch(emprestimo: Emprestimo, rawTerm: string): boolean {
-  const term = rawTerm.trim()
-  if (!term) return true
-
-  const normTerm = normalizeKey(term)
-  const digitsTerm = onlyDigits(term)
-  const moneyTerm = parseMoneyQuery(term)
-
-  const idMatch = String(emprestimo.id) === term.replace(/^#/, '')
-  const clienteIdMatch = String(emprestimo.cliente_id) === term.replace(/^#/, '')
-  const nomeMatch = normalizeKey(emprestimo.cliente?.nome_completo).includes(normTerm)
-  const cpfMatch =
-    digitsTerm.length > 0 && onlyDigits(emprestimo.cliente?.cpf).includes(digitsTerm)
-
-  const valores = [
-    emprestimo.valor_principal,
-    emprestimo.valor_parcela,
-    emprestimo.valor_total,
-  ]
-
-  const valorMatch = valores.some((v) => {
-    const rawStr = String(v ?? '')
-    const num = Number(v)
-    const formatted = formatMoney(v)
-    return (
-      normalizeKey(formatted).includes(normTerm) ||
-      rawStr.includes(term) ||
-      (moneyTerm !== null && !Number.isNaN(num) && Math.abs(num - moneyTerm) < 0.005)
-    )
-  })
-
-  return idMatch || clienteIdMatch || nomeMatch || cpfMatch || valorMatch
-}
-
-function matchesPeriodicidade(emprestimo: Emprestimo, filtro: string): boolean {
-  if (!filtro) return true
-  const alvo = normalizeKey(filtro)
-  const itemPer = normalizeKey(emprestimo.periodicidade)
-  if (alvo === 'diaria' || alvo === 'diario') {
-    return itemPer === 'diaria' || itemPer === 'diario'
-  }
-  return itemPer === alvo
-}
-
-function podePagarParcela(emprestimo: Emprestimo | null | undefined): boolean {
-  if (!emprestimo || !emprestimo.id) return false
-  return isAdmin.value && normalizeKey(emprestimo.status) !== 'quitado'
-}
-
-function getDocumentUrl(path: string | null | undefined): string | null {
-  if (!path) return null
-  if (/^https?:\/\//i.test(path)) return path
-  return `${storageBaseUrl.value}/${path.replace(/^\/+/, '')}`
-}
-
-function formatCpf(cpf: string | null | undefined): string {
-  if (!cpf) return '—'
-  const digits = onlyDigits(cpf)
-  if (digits.length !== 11) return cpf
-  return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
-}
-
-function formatPercent(value: string | number | null | undefined): string {
-  if (value === null || value === undefined || value === '') return '—'
-  const num = Number(value)
-  if (Number.isNaN(num)) return `${value}%`
-  return `${num.toFixed(2).replace('.', ',')}%`
-}
-
-function formatDate(dateStr: string | null | undefined): string {
-  if (!dateStr) return '—'
-  const date = new Date(dateStr)
-  if (Number.isNaN(date.getTime())) return dateStr
-  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(date)
-}
-
-function isPeriodicidadeDiaria(periodicidade: string | null | undefined): boolean {
-  const key = normalizeKey(periodicidade)
-  return key === 'diaria' || key === 'diario'
-}
-
-function formatPeriodicidade(periodicidade: string | null | undefined): string {
-  if (!periodicidade) return '—'
-  const map: Record<string, string> = {
-    diaria: 'Diária',
-    diario: 'Diária',
-    semanal: 'Semanal',
-    quinzenal: 'Quinzenal',
-    mensal: 'Mensal',
-  }
-  return map[normalizeKey(periodicidade)] || periodicidade
-}
-
-function normalizarDiasCobranca(raw: Emprestimo['dias_cobranca']): number[] {
-  let lista: unknown[] = []
-  if (Array.isArray(raw)) {
-    lista = raw
-  } else if (typeof raw === 'string' && raw.trim()) {
-    try {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed)) lista = parsed
-    } catch {
-      lista = raw.split(',')
-    }
-  }
-
-  return Array.from(
-    new Set(
-      lista
-        .map((d) => Number(d))
-        .filter((d) => Number.isInteger(d) && d >= 1 && d <= 7),
-    ),
-  ).sort((a, b) => a - b)
-}
-
-function formatTipoCobrancaDiaria(tipo: string | null | undefined): string | null {
-  const key = normalizeKey(tipo)
-  if (!key) return null
-  const map: Record<string, string> = {
-    seg_sex: 'Segunda a sexta',
-    seg_sab: 'Segunda a sábado',
-    todos_os_dias: 'Todos os dias (seg a dom)',
-    todos: 'Todos os dias (seg a dom)',
-  }
-  return map[key] || tipo || null
-}
-
-function formatDiasCobranca(emprestimo: Emprestimo): string {
-  const dias = normalizarDiasCobranca(emprestimo.dias_cobranca)
-  const presetDias = PRESETS_DIAS_COBRANCA[normalizeKey(emprestimo.tipo_cobranca_diaria)]
-  const diasEfetivos = dias.length > 0 ? dias : (presetDias ?? [])
-  const labelTipo = formatTipoCobrancaDiaria(emprestimo.tipo_cobranca_diaria)
-
-  if (diasEfetivos.length === 0) {
-    return labelTipo || 'Não informado'
-  }
-
-  const nomes = diasEfetivos.map((d) => LABELS_DIA_SEMANA[d] || String(d)).join(', ')
-  return labelTipo ? `${labelTipo} (${nomes})` : nomes
-}
-
-function formatStatus(status: string | null | undefined): string {
-  if (!status) return '—'
-  return status.replace(/_/g, ' ')
-}
-
-function statusBadgeClass(status: string | null | undefined): string {
-  switch (normalizeKey(status)) {
-    case 'ativo':
-    case 'em_andamento':
-    case 'pago':
-      return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20'
-    case 'quitado':
-    case 'atrasado':
-    case 'inadimplente':
-    case 'cancelado':
-      return 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/20'
-    case 'pendente':
-      return 'bg-amber-50 text-amber-700 ring-1 ring-amber-600/20'
-    default:
-      return 'bg-slate-100 text-slate-700 ring-1 ring-slate-600/20'
-  }
-}
-
-function nomeCliente(emprestimo: Emprestimo | null | undefined): string {
-  if (!emprestimo) return 'Cliente'
-  return emprestimo.cliente?.nome_completo || `Cliente #${emprestimo.cliente_id}`
-}
-
-function obterProximaParcela(emprestimo: Emprestimo): ParcelaResumo | null {
-  const parcelas = Array.isArray(emprestimo.parcelas) ? emprestimo.parcelas : []
-  if (!parcelas.length) return null
-  const pendente = parcelas.find((p) => {
-    const st = normalizeKey(p.status)
-    return st !== 'pago' && st !== 'quitado'
-  })
-  return pendente ?? parcelas[0]
-}
-
-function resolverPixCobrador(emprestimo: Emprestimo): string {
-  const doEmprestimo =
-    emprestimo.pix_cobrador ||
-    emprestimo.chave_pix_cobrador ||
-    emprestimo.cobrador?.chave_pix ||
-    emprestimo.cobrador?.pix
-  return (pixCobrador.value || doEmprestimo || obterPixSessao() || '').trim()
-}
-
-async function buscarPixConfiguracao(): Promise<string> {
-  const endpoints = [
-    '/auth/me/completo',
-    '/configuracoes',
-    '/configuracao',
-    '/perfil',
-    '/auth/me',
-    '/user',
-  ]
-  for (const endpoint of endpoints) {
-    try {
-      const { data } = await api.get(endpoint)
-      const pixEncontrado = extrairPixDeObjeto(data)
-      if (pixEncontrado) {
-        pixCobrador.value = pixEncontrado
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(STORAGE_PIX_COBRADOR_KEY, pixEncontrado)
-        }
-        return pixEncontrado
-      }
-    } catch {
-      // tenta próxima rota disponível
-    }
-  }
-  return pixCobrador.value
-}
-
-function montarMapaVariaveis(emprestimo: Emprestimo): Record<string, string> {
-  const proxima = obterProximaParcela(emprestimo)
-  return {
-    id: String(emprestimo.id),
-    cliente: nomeCliente(emprestimo),
-    cpf: formatCpf(emprestimo.cliente?.cpf),
-    telefone: emprestimo.cliente?.telefone_1 || '',
-    principal: formatMoney(emprestimo.valor_principal),
-    parcelas: `${emprestimo.quantidade_parcelas}x de ${formatMoney(emprestimo.valor_parcela)}`,
-    valor_parcela: formatMoney(emprestimo.valor_parcela),
-    valor_total: formatMoney(emprestimo.valor_total),
-    vencimento: formatDate(emprestimo.primeiro_vencimento),
-    proxima_parcela:
-      proxima?.valor !== undefined
-        ? formatMoney(proxima.valor)
-        : formatMoney(emprestimo.valor_parcela),
-    proximo_vencimento: proxima?.vencimento
-      ? formatDate(proxima.vencimento)
-      : formatDate(emprestimo.primeiro_vencimento),
-    pix_cobrador: resolverPixCobrador(emprestimo) || '—',
-    status: formatStatus(emprestimo.status),
-  }
-}
-
-function renderizarMensagemVariaveis(template: string, emprestimo: Emprestimo): string {
-  const mapa = montarMapaVariaveis(emprestimo)
-  return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, chave) => {
-    return Object.prototype.hasOwnProperty.call(mapa, chave) ? mapa[chave] : match
-  })
-}
-
-function normalizarTelefoneBR(telefone: string | null | undefined): string {
-  const digitos = onlyDigits(telefone)
-  if (!digitos) return ''
-  return digitos.startsWith('55') ? digitos : `55${digitos}`
-}
-
-function enviarCobrancaWhatsApp(params: {
-  emprestimo: Emprestimo
-  template?: string
-  telefoneOverride?: string
-  mensagemOverride?: string
-}): ResultadoEnvioWhatsApp {
-  const telefone = params.telefoneOverride ?? params.emprestimo.cliente?.telefone_1
-  const fone = normalizarTelefoneBR(telefone)
-  if (!fone) {
-    return { ok: false, motivo: 'Cliente sem telefone válido para WhatsApp.' }
-  }
-
-  const mensagem =
-    params.mensagemOverride ??
-    renderizarMensagemVariaveis(
-      params.template ?? templateCobranca.value,
-      params.emprestimo
-    )
-
-  const url = `https://wa.me/${fone}?text=${encodeURIComponent(mensagem)}`
-  if (typeof window !== 'undefined') {
-    window.open(url, '_blank', 'noopener,noreferrer')
-  }
-
-  return { ok: true, url, mensagem }
-}
-
-const previaTemplateCobranca = computed(() => {
-  if (!emprestimoCobranca.value) return ''
-  return renderizarMensagemVariaveis(templateCobranca.value, emprestimoCobranca.value)
-})
-
-watch(templateCobranca, (novoTemplate) => {
-  if (emprestimoCobranca.value) {
-    mensagemEditada.value = renderizarMensagemVariaveis(novoTemplate, emprestimoCobranca.value)
-  }
-})
-
-async function abrirModalCobranca(emprestimo: Emprestimo) {
-  emprestimoCobranca.value = emprestimo
-  telefoneCobranca.value = emprestimo.cliente?.telefone_1 || ''
-  pixCobrador.value = resolverPixCobrador(emprestimo)
-  feedbackCobranca.value = null
-  mensagemEditada.value = renderizarMensagemVariaveis(templateCobranca.value, emprestimo)
-
-  const pixApi = await buscarPixConfiguracao()
-  if (pixApi && emprestimoCobranca.value?.id === emprestimo.id) {
-    mensagemEditada.value = renderizarMensagemVariaveis(templateCobranca.value, emprestimo)
-  }
-}
-
-function fecharModalCobranca() {
-  emprestimoCobranca.value = null
-  feedbackCobranca.value = null
-}
-
-function salvarTemplatePadrao() {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(STORAGE_TEMPLATE_KEY, templateCobranca.value)
-  }
-  feedbackCobranca.value = { tipo: 'ok', texto: 'Modelo guardado.' }
-}
-
-function restaurarTemplatePadrao() {
-  templateCobranca.value = TEMPLATE_COBRANCA_PADRAO
-  if (typeof window !== 'undefined') {
-    localStorage.setItem(STORAGE_TEMPLATE_KEY, TEMPLATE_COBRANCA_PADRAO)
-  }
-  feedbackCobranca.value = { tipo: 'ok', texto: 'Modelo padrão restaurado.' }
-}
-
-function inserirVariavelNoTemplate(chave: string) {
-  const token = `{{${chave}}}`
-  const el = templateTextareaRef.value
-  if (!el) {
-    templateCobranca.value += token
-    return
-  }
-
-  const inicio = el.selectionStart ?? templateCobranca.value.length
-  const fim = el.selectionEnd ?? templateCobranca.value.length
-  templateCobranca.value =
-    templateCobranca.value.slice(0, inicio) + token + templateCobranca.value.slice(fim)
-
-  requestAnimationFrame(() => {
-    el.focus()
-    const pos = inicio + token.length
-    el.setSelectionRange(pos, pos)
-  })
-}
-
-function dispararWhatsAppModal() {
-  if (!emprestimoCobranca.value) return
-  const resultado = enviarCobrancaWhatsApp({
-    emprestimo: emprestimoCobranca.value,
-    template: templateCobranca.value,
-    telefoneOverride: telefoneCobranca.value,
-    mensagemOverride: mensagemEditada.value,
-  })
-
-  if (!resultado.ok) {
-    feedbackCobranca.value = {
-      tipo: 'erro',
-      texto: resultado.motivo || 'Não foi possível abrir o WhatsApp.',
-    }
-    return
-  }
-
-  feedbackCobranca.value = {
-    tipo: 'ok',
-    texto: 'WhatsApp aberto com a mensagem pronta para envio.',
-  }
-}
-
-async function requestPage(page: number, termoBusca: string, pageSize = perPage.value) {
-  const params: Record<string, string | number> = {
-    page,
-    per_page: pageSize,
-  }
-  if (termoBusca) {
-    params.search = termoBusca
-    params.q = termoBusca
-    params.cpf = onlyDigits(termoBusca) || termoBusca
-  }
-  if (statusFilter.value) params.status = statusFilter.value
-  if (periodicidadeFilter.value) params.periodicidade = periodicidadeFilter.value
-
-  const { data } = await api.get<PaginatedEmprestimosResponse>('/emprestimos', { params })
-  return {
-    data,
-    items: Array.isArray(data?.data) ? data.data.filter(Boolean) : [],
-  }
-}
-
-async function fetchEmprestimos(page = currentPage.value) {
-  const reqId = ++activeRequestId
-  loading.value = true
-  errorMessage.value = null
-  avisoBuscaLocal.value = null
-
-  try {
-    const termoBusca = search.value.trim()
-    const temPeriodicidade = Boolean(periodicidadeFilter.value)
-    const { data, items } = await requestPage(page, termoBusca)
-    if (reqId !== activeRequestId) return
-
-    let lista = items.filter((item) => matchesPeriodicidade(item, periodicidadeFilter.value))
-
-    const serverFiltered =
-      !termoBusca ||
-      (items.length > 0 && items.every((item) => matchesSearch(item, termoBusca)))
-
-    if (termoBusca && !serverFiltered) {
-      const firstPageMatches = lista.filter((item) => matchesSearch(item, termoBusca))
-      const apiLastPage = Math.max(1, data?.last_page ?? 1)
-
-      if (firstPageMatches.length > 0) {
-        lista = firstPageMatches
-        avisoBuscaLocal.value =
-          'O servidor não filtrou a pesquisa; a mostrar correspondências da página atual.'
-      } else if (apiLastPage > 1) {
-        const acumulados: Emprestimo[] = []
-        const pagesToScan = Math.min(apiLastPage, MAX_PAGES_FALLBACK)
-
-        for (let p = 1; p <= pagesToScan; p++) {
-          if (p === page) continue
-          const res = await requestPage(p, termoBusca, 50)
-          if (reqId !== activeRequestId) return
-          const matches = res.items.filter(
-            (item) =>
-              matchesPeriodicidade(item, periodicidadeFilter.value) &&
-              matchesSearch(item, termoBusca),
-          )
-          acumulados.push(...matches)
-        }
-        lista = acumulados
-      } else {
-        lista = []
-      }
+    const { data } = await api.get(`/emprestimos/${emprestimoId.value}`)
+    const payload: EmprestimoResponse | undefined = data?.data ?? data
+
+    if (!payload) {
+      errorMessage.value = 'Empréstimo não encontrado.'
+      return
     }
 
-    const temFiltroLocal = temPeriodicidade || (Boolean(termoBusca) && !serverFiltered)
-
-    emprestimos.value = lista
-    currentPage.value = temFiltroLocal ? 1 : (data?.current_page ?? 1)
-    lastPage.value = temFiltroLocal ? 1 : Math.max(1, data?.last_page ?? 1)
-    total.value = temFiltroLocal ? lista.length : (data?.total ?? lista.length)
-    fromItem.value = lista.length ? 1 : (data?.from ?? null)
-    toItem.value = lista.length ? lista.length : (data?.to ?? null)
-  } catch (err: any) {
-    if (reqId !== activeRequestId) return
-    errorMessage.value =
-      err?.response?.data?.message || 'Não foi possível carregar a lista de empréstimos.'
+    emprestimo.value = payload
+    parcelas.value = Array.isArray(payload.parcelas) ? payload.parcelas : []
+  } catch (error) {
+    if (isAxiosError(error)) {
+      errorMessage.value =
+        error.response?.data?.message ||
+        `Erro ao carregar parcelas (HTTP ${error.response?.status ?? 'rede'}).`
+    } else {
+      errorMessage.value = 'Erro ao conectar com o servidor.'
+    }
   } finally {
-    if (reqId === activeRequestId) loading.value = false
+    isLoading.value = false
   }
 }
 
-function dispararBusca() {
-  currentPage.value = 1
-  fetchEmprestimos(1)
+function abrirModalBaixa(parcela: ParcelaItem) {
+  parcelaSelecionada.value = parcela
+  valorPagoInput.value = String(calcularSaldoRestante(parcela))
+  dataPagamentoInput.value = new Date().toISOString().slice(0, 10)
+  successMessage.value = ''
+  errorMessage.value = ''
 }
 
-function goToPage(page: number) {
-  if (page < 1 || page > lastPage.value || page === currentPage.value) return
-  fetchEmprestimos(page)
+function fecharModalBaixa() {
+  parcelaSelecionada.value = null
 }
 
-function abrirDetalhes(emprestimo: Emprestimo) {
-  emprestimoSelecionado.value = emprestimo
+async function confirmarBaixa() {
+  const parcela = parcelaSelecionada.value
+  if (!parcela) return
+
+  isSubmittingId.value = parcela.id
+  successMessage.value = ''
+  errorMessage.value = ''
+
+  try {
+    const { data } = await api.patch(`/parcelas/${parcela.id}/baixar`, {
+      valor_pago: Number(valorPagoInput.value) || calcularSaldoRestante(parcela),
+      data_pagamento: dataPagamentoInput.value,
+    })
+
+    const atualizadas: ParcelaItem[] = Array.isArray(data?.parcelas_atualizadas)
+      ? data.parcelas_atualizadas
+      : data?.data
+        ? [data.data]
+        : []
+
+    if (atualizadas.length > 0) {
+      for (const item of atualizadas) {
+        const idx = parcelas.value.findIndex(p => p.id === item.id)
+        if (idx !== -1) {
+          parcelas.value[idx] = { ...parcelas.value[idx], ...item }
+        }
+      }
+    } else {
+      await carregarEmprestimo()
+    }
+
+    successMessage.value = data?.message || 'Parcela baixada (quitada) com sucesso.'
+    fecharModalBaixa()
+  } catch (error) {
+    if (isAxiosError(error)) {
+      errorMessage.value =
+        error.response?.data?.message ||
+        `Erro ao baixar parcela (HTTP ${error.response?.status ?? 'rede'}).`
+    } else {
+      errorMessage.value = 'Erro ao conectar com o servidor.'
+    }
+  } finally {
+    isSubmittingId.value = null
+  }
 }
 
-function fecharDetalhes() {
-  emprestimoSelecionado.value = null
-}
-
-onMounted(() => {
-  fetchEmprestimos(1)
-  buscarPixConfiguracao()
-})
+watch(
+  emprestimoId,
+  (id) => {
+    if (id) carregarEmprestimo()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <AdminLayout>
-    <div class="space-y-6 p-4 sm:p-6">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="w-full max-w-6xl mx-auto p-4 sm:p-6">
+      <!-- Cabeçalho -->
+      <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div>
-          <h1 class="text-2xl font-semibold text-slate-900">Empréstimos</h1>
-          <p class="text-sm text-slate-500">
-            {{ total }} {{ total === 1 ? 'empréstimo encontrado' : 'empréstimos encontrados' }}
+          <h1 class="text-2xl font-semibold">
+            Baixar parcelas {{ emprestimoId ? `— Empréstimo #${emprestimoId}` : '' }}
+          </h1>
+          <p class="text-sm text-gray-500">
+            Consulte o status das parcelas e registre a quitação.
           </p>
         </div>
-        <RouterLink
-          to="/emprestimos/criar"
-          class="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800"
+
+        <Button
+          type="button"
+          variant="outline"
+          class="w-full sm:w-auto cursor-pointer"
+          @click="router.push('/emprestimos')"
         >
-          Novo Empréstimo
-        </RouterLink>
+          Voltar para empréstimos
+        </Button>
       </div>
 
-      <div class="rounded-xl border border-slate-200 bg-white p-4">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div class="min-w-0 flex-1">
-            <label class="mb-1 block text-xs font-medium text-slate-600">Buscar</label>
-            <input
-              v-model="search"
-              type="text"
-              placeholder="ID, cliente, CPF ou valor..."
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
-              @keydown.enter.prevent="dispararBusca"
-            />
-          </div>
+      <!-- Alertas -->
+      <div class="mb-6 flex flex-col gap-3">
+        <Alert v-if="successMessage" variant="success">
+          <AlertTitle>Sucesso</AlertTitle>
+          <AlertDescription>{{ successMessage }}</AlertDescription>
+        </Alert>
 
-          <div class="w-full shrink-0 sm:w-44">
-            <label class="mb-1 block text-xs font-medium text-slate-600">Periodicidade</label>
-            <select
-              v-model="periodicidadeFilter"
-              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-            >
-              <option value="">Todas</option>
-              <option value="diaria">Diária</option>
-              <option value="semanal">Semanal</option>
-              <option value="quinzenal">Quinzenal</option>
-              <option value="mensal">Mensal</option>
-            </select>
-          </div>
+        <Alert v-if="errorMessage" variant="destructive">
+          <AlertTitle>Erro</AlertTitle>
+          <AlertDescription>{{ errorMessage }}</AlertDescription>
+        </Alert>
+      </div>
 
-          <div class="w-full shrink-0 sm:w-44">
-            <label class="mb-1 block text-xs font-medium text-slate-600">Status</label>
-            <select
-              v-model="statusFilter"
-              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-            >
-              <option value="">Todos</option>
-              <option value="ativo">Ativo</option>
-              <option value="atrasado">Atrasado</option>
-              <option value="quitado">Quitado</option>
-            </select>
-          </div>
+      <!-- Carregando -->
+      <div v-if="isLoading" class="py-12 text-center text-sm text-gray-500">
+        Carregando parcelas...
+      </div>
 
-          <button
-            type="button"
-            :disabled="loading"
-            class="shrink-0 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50"
-            @click="dispararBusca"
-          >
-            {{ loading ? 'A buscar...' : 'Buscar' }}
-          </button>
+      <template v-else>
+        <!-- Resumo rápido -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <div class="rounded-lg border p-4">
+            <p class="text-xs text-gray-500">Total de parcelas</p>
+            <p class="text-xl font-semibold">{{ totalParcelas }}</p>
+          </div>
+          <div class="rounded-lg border p-4">
+            <p class="text-xs text-gray-500">Pagas</p>
+            <p class="text-xl font-semibold text-green-600">{{ totalPagas }}</p>
+          </div>
+          <div class="rounded-lg border p-4">
+            <p class="text-xs text-gray-500">Pendentes</p>
+            <p class="text-xl font-semibold text-amber-600">{{ totalPendentes }}</p>
+          </div>
         </div>
-      </div>
 
-      <div
-        v-if="avisoBuscaLocal"
-        class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
-      >
-        {{ avisoBuscaLocal }}
-      </div>
-
-      <div
-        v-if="errorMessage"
-        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-      >
-        {{ errorMessage }}
-      </div>
-
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="divide-y divide-slate-200 md:hidden">
-          <div v-if="loading && emprestimos.length === 0" class="p-8 text-center text-sm text-slate-500">
-            A carregar empréstimos...
-          </div>
-
-          <div v-else-if="emprestimos.length === 0" class="p-8 text-center text-sm text-slate-500">
-            Nenhum empréstimo encontrado.
+        <!-- Mobile: cards verticais sem rolagem lateral -->
+        <div class="divide-y divide-gray-200 border rounded-lg bg-white md:hidden">
+          <div
+            v-if="parcelas.length === 0"
+            class="p-6 text-center text-sm text-gray-500"
+          >
+            Nenhuma parcela encontrada para este empréstimo.
           </div>
 
           <div
-            v-for="(emprestimo, index) in emprestimos"
-            :key="emprestimo?.id ?? `emp-m-${index}`"
-            class="space-y-3 p-4"
+            v-for="parcela in parcelas"
+            :key="`m-${parcela.id}`"
+            class="space-y-3 p-4 text-sm"
           >
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex min-w-0 items-center gap-3">
-                <img
-                  v-if="getDocumentUrl(emprestimo.cliente?.selfie_cliente)"
-                  :src="getDocumentUrl(emprestimo.cliente?.selfie_cliente)!"
-                  :alt="nomeCliente(emprestimo)"
-                  class="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
-                  loading="lazy"
-                />
-                <div
-                  v-else
-                  class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
-                >
-                  {{ nomeCliente(emprestimo).slice(0, 2).toUpperCase() }}
-                </div>
-                <div class="min-w-0">
-                  <p class="truncate text-sm font-semibold text-slate-900">
-                    {{ nomeCliente(emprestimo) }}
-                  </p>
-                  <p class="text-xs text-slate-500">
-                    #{{ emprestimo.id }} · Cliente #{{ emprestimo.cliente_id }}
-                  </p>
-                </div>
-              </div>
-
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-gray-900">Parcela #{{ parcela.numero }}</span>
               <span
-                class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize"
-                :class="statusBadgeClass(emprestimo.status)"
+                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
+                :class="isPaga(parcela.status)
+                  ? 'bg-green-100 text-green-800'
+                  : 'bg-amber-100 text-amber-800'"
               >
-                {{ formatStatus(emprestimo.status) }}
+                {{ isPaga(parcela.status) ? 'Pago' : (parcela.status || 'Pendente') }}
               </span>
             </div>
 
-            <div class="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs">
+            <div class="space-y-1.5 rounded-lg bg-gray-50 p-3 text-xs">
               <div class="flex justify-between gap-2">
-                <span class="text-slate-500">CPF</span>
-                <span class="font-medium text-slate-800">{{ formatCpf(emprestimo.cliente?.cpf) }}</span>
+                <span class="text-gray-500">Vencimento</span>
+                <span class="font-medium text-gray-800">{{ formatarData(parcela.vencimento) }}</span>
               </div>
               <div class="flex justify-between gap-2">
-                <span class="text-slate-500">Principal</span>
-                <span class="font-medium text-slate-900">{{ formatMoney(emprestimo.valor_principal) }}</span>
+                <span class="text-gray-500">Valor</span>
+                <span class="font-medium text-gray-900">{{ formatarMoeda(parcela.valor) }}</span>
               </div>
               <div class="flex justify-between gap-2">
-                <span class="text-slate-500">Parcelas</span>
-                <span class="font-medium text-slate-900">
-                  {{ emprestimo.quantidade_parcelas }}x de {{ formatMoney(emprestimo.valor_parcela) }}
-                </span>
+                <span class="text-gray-500">Valor pago</span>
+                <span class="font-medium text-gray-800">{{ formatarMoeda(parcela.valor_pago) }}</span>
               </div>
               <div class="flex justify-between gap-2">
-                <span class="text-slate-500">Valor Total</span>
-                <span class="font-semibold text-slate-900">{{ formatMoney(emprestimo.valor_total) }}</span>
+                <span class="text-gray-500">Saldo restante</span>
+                <span class="font-semibold text-gray-900">{{ formatarMoeda(calcularSaldoRestante(parcela)) }}</span>
               </div>
               <div class="flex justify-between gap-2">
-                <span class="text-slate-500">1º Vencimento</span>
-                <span class="font-medium text-slate-800">{{ formatDate(emprestimo.primeiro_vencimento) }}</span>
+                <span class="text-gray-500">Data pagamento</span>
+                <span class="font-medium text-gray-800">{{ formatarData(parcela.data_pagamento) }}</span>
               </div>
             </div>
 
             <div class="flex flex-col gap-2">
-              <button
+              <Button
+                v-if="!isPaga(parcela.status)"
                 type="button"
-                class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
-                @click="abrirDetalhes(emprestimo)"
+                size="sm"
+                class="w-full cursor-pointer"
+                :disabled="isSubmittingId === parcela.id"
+                @click="abrirModalBaixa(parcela)"
               >
-                <Icon icon="lucide:eye" class="h-4 w-4" />
-                Detalhes
-              </button>
-
-              <button
-                v-if="podePagarParcela(emprestimo)"
-                type="button"
-                class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-emerald-700 transition hover:bg-slate-100"
-                @click="abrirModalCobranca(emprestimo)"
+                {{ isSubmittingId === parcela.id ? 'Baixando...' : 'Baixar parcela' }}
+              </Button>
+              <div
+                v-else
+                class="py-1.5 text-center text-xs font-medium text-gray-400"
               >
-                <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
-                Cobrar no WhatsApp
-              </button>
-
-              <RouterLink
-                v-if="podePagarParcela(emprestimo)"
-                :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
-                class="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
-              >
-                <Icon icon="lucide:banknote" class="h-4 w-4" />
-                Pagar Parcela
-              </RouterLink>
+                Quitada
+              </div>
             </div>
           </div>
         </div>
 
-        <div class="hidden overflow-x-auto md:block">
-          <Table class="divide-y divide-slate-200 text-left text-sm">
-            <TableHeader class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
-              <TableRow>
-                <TableCell :is-header="true" class="px-4 py-3">ID</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3">Cliente</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3">Principal</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3">Parcelas</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3">Valor Total</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3">1º Vencimento</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3">Status</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3 text-right">Ações</TableCell>
-              </TableRow>
-            </TableHeader>
-
-            <TableBody class="divide-y divide-slate-100 bg-white">
-              <TableRow v-if="loading && emprestimos.length === 0">
-                <TableCell colspan="8" class="px-4 py-10 text-center text-slate-500">
-                  A carregar empréstimos...
-                </TableCell>
-              </TableRow>
-
-              <TableRow v-else-if="emprestimos.length === 0">
-                <TableCell colspan="8" class="px-4 py-10 text-center text-slate-500">
-                  Nenhum empréstimo encontrado.
-                </TableCell>
-              </TableRow>
-
-              <TableRow
-                v-for="(emprestimo, index) in emprestimos"
-                :key="emprestimo?.id ?? `emp-${index}`"
-                class="transition hover:bg-slate-50/80"
+        <!-- Desktop: tabela tradicional -->
+        <div class="hidden overflow-x-auto border rounded-lg md:block">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-gray-50 border-b">
+              <tr>
+                <th class="px-4 py-3 font-medium">Nº</th>
+                <th class="px-4 py-3 font-medium">Vencimento</th>
+                <th class="px-4 py-3 font-medium">Valor</th>
+                <th class="px-4 py-3 font-medium">Valor pago</th>
+                <th class="px-4 py-3 font-medium">Saldo restante</th>
+                <th class="px-4 py-3 font-medium">Data pagamento</th>
+                <th class="px-4 py-3 font-medium">Status</th>
+                <th class="px-4 py-3 font-medium text-right">Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-if="parcelas.length === 0"
+                class="border-b last:border-b-0"
               >
-                <TableCell class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-500">
-                  #{{ emprestimo.id }}
-                </TableCell>
+                <td colspan="8" class="px-4 py-8 text-center text-gray-500">
+                  Nenhuma parcela encontrada para este empréstimo.
+                </td>
+              </tr>
 
-                <TableCell class="px-4 py-3">
-                  <div class="flex items-center gap-3">
-                    <img
-                      v-if="getDocumentUrl(emprestimo.cliente?.selfie_cliente)"
-                      :src="getDocumentUrl(emprestimo.cliente?.selfie_cliente)!"
-                      :alt="nomeCliente(emprestimo)"
-                      class="h-9 w-9 shrink-0 rounded-full border border-slate-200 object-cover"
-                      loading="lazy"
-                    />
-                    <div
-                      v-else
-                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
-                    >
-                      {{ nomeCliente(emprestimo).slice(0, 2).toUpperCase() }}
-                    </div>
-                    <div class="min-w-0">
-                      <p class="truncate font-medium text-slate-900">{{ nomeCliente(emprestimo) }}</p>
-                      <p class="truncate text-xs text-slate-500">
-                        Cliente ID #{{ emprestimo.cliente_id }}
-                        <span v-if="emprestimo.cliente?.cpf"> · {{ formatCpf(emprestimo.cliente.cpf) }}</span>
-                      </p>
-                    </div>
-                  </div>
-                </TableCell>
-
-                <TableCell class="whitespace-nowrap px-4 py-3 font-medium text-slate-900">
-                  {{ formatMoney(emprestimo.valor_principal) }}
-                </TableCell>
-
-                <TableCell class="whitespace-nowrap px-4 py-3 text-slate-700">
-                  <span class="font-medium text-slate-900">{{ emprestimo.quantidade_parcelas }}x</span>
-                  <span class="text-slate-500"> de {{ formatMoney(emprestimo.valor_parcela) }}</span>
-                </TableCell>
-
-                <TableCell class="whitespace-nowrap px-4 py-3 font-semibold text-slate-900">
-                  {{ formatMoney(emprestimo.valor_total) }}
-                </TableCell>
-
-                <TableCell class="whitespace-nowrap px-4 py-3 text-slate-700">
-                  {{ formatDate(emprestimo.primeiro_vencimento) }}
-                </TableCell>
-
-                <TableCell class="whitespace-nowrap px-4 py-3">
+              <tr
+                v-for="parcela in parcelas"
+                :key="parcela.id"
+                class="border-b last:border-b-0"
+              >
+                <td class="px-4 py-3 font-medium">{{ parcela.numero }}</td>
+                <td class="px-4 py-3">{{ formatarData(parcela.vencimento) }}</td>
+                <td class="px-4 py-3">{{ formatarMoeda(parcela.valor) }}</td>
+                <td class="px-4 py-3">{{ formatarMoeda(parcela.valor_pago) }}</td>
+                <td class="px-4 py-3">{{ formatarMoeda(calcularSaldoRestante(parcela)) }}</td>
+                <td class="px-4 py-3">{{ formatarData(parcela.data_pagamento) }}</td>
+                <td class="px-4 py-3">
                   <span
-                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize"
-                    :class="statusBadgeClass(emprestimo.status)"
+                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
+                    :class="isPaga(parcela.status)
+                      ? 'bg-green-100 text-green-800'
+                      : 'bg-amber-100 text-amber-800'"
                   >
-                    {{ formatStatus(emprestimo.status) }}
+                    {{ isPaga(parcela.status) ? 'Pago' : (parcela.status || 'Pendente') }}
                   </span>
-                </TableCell>
-
-                <TableCell class="whitespace-nowrap px-4 py-3 text-right">
-                  <div class="grid grid-cols-2 items-center gap-2">
-                    <button
-                      type="button"
-                      title="Detalhes"
-                      aria-label="Detalhes"
-                      class="flex items-center justify-center rounded-lg border border-slate-300 p-2 text-slate-700 transition hover:bg-slate-100"
-                      @click="abrirDetalhes(emprestimo)"
-                    >
-                      <Icon icon="lucide:eye" class="h-4 w-4" />
-                    </button>
-
-                    <button
-                      v-if="podePagarParcela(emprestimo)"
-                      type="button"
-                      title="WhatsApp"
-                      aria-label="WhatsApp"
-                      class="flex items-center justify-center rounded-lg border border-slate-300 p-2 text-emerald-600 transition hover:bg-slate-100"
-                      @click="abrirModalCobranca(emprestimo)"
-                    >
-                      <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
-                    </button>
-
-                    <RouterLink
-                      v-if="podePagarParcela(emprestimo)"
-                      :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
-                      title="Pagar Parcela"
-                      aria-label="Pagar Parcela"
-                      class="flex items-center justify-center rounded-lg bg-slate-900 p-2 text-white transition hover:bg-slate-800"
-                    >
-                      <Icon icon="lucide:banknote" class="h-4 w-4" />
-                    </RouterLink>
-                  </div>
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </div>
-
-        <div class="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            A mostrar
-            <span class="font-semibold text-slate-900">{{ fromItem ?? 0 }}</span>
-            até
-            <span class="font-semibold text-slate-900">{{ toItem ?? 0 }}</span>
-            de
-            <span class="font-semibold text-slate-900">{{ total }}</span>
-            registos
-          </div>
-
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              :disabled="currentPage <= 1 || loading"
-              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
-              @click="goToPage(currentPage - 1)"
-            >
-              Anterior
-            </button>
-
-            <button
-              v-for="page in lastPage"
-              :key="page"
-              type="button"
-              :disabled="loading"
-              class="rounded-lg border px-3 py-1.5 font-medium transition"
-              :class="
-                page === currentPage
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-              "
-              @click="goToPage(page)"
-            >
-              {{ page }}
-            </button>
-
-            <button
-              type="button"
-              :disabled="currentPage >= lastPage || loading"
-              class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
-              @click="goToPage(currentPage + 1)"
-            >
-              Próximo
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div
-        v-if="emprestimoCobranca"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
-        @click.self="fecharModalCobranca"
-      >
-        <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-          <div class="flex items-start justify-between border-b border-slate-200 pb-4">
-            <div>
-              <h2 class="text-lg font-semibold text-slate-900">
-                Cobrança via WhatsApp · #{{ emprestimoCobranca.id }}
-              </h2>
-              <p class="text-sm text-slate-500">
-                {{ nomeCliente(emprestimoCobranca) }} · Cliente #{{ emprestimoCobranca.cliente_id }}
-              </p>
-            </div>
-            <button
-              type="button"
-              class="rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100"
-              @click="fecharModalCobranca"
-            >
-              ✕
-            </button>
-          </div>
-
-          <div class="mt-4 space-y-4 text-sm">
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">
-                Telefone (DDD + número)
-              </label>
-              <input
-                v-model="telefoneCobranca"
-                type="text"
-                placeholder="Ex.: 65999999999"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                <label class="text-xs font-medium text-slate-600">Modelo com variáveis</label>
-                <div class="flex gap-3">
-                  <button
+                </td>
+                <td class="px-4 py-3 text-right">
+                  <Button
+                    v-if="!isPaga(parcela.status)"
                     type="button"
-                    class="text-xs text-slate-500 underline hover:text-slate-800"
-                    @click="restaurarTemplatePadrao"
+                    size="sm"
+                    class="cursor-pointer"
+                    :disabled="isSubmittingId === parcela.id"
+                    @click="abrirModalBaixa(parcela)"
                   >
-                    Restaurar padrão
-                  </button>
-                  <button
-                    type="button"
-                    class="text-xs font-medium text-slate-900 underline"
-                    @click="salvarTemplatePadrao"
-                  >
-                    Guardar modelo
-                  </button>
-                </div>
-              </div>
-
-              <div class="mb-2 flex flex-wrap gap-1.5">
-                <button
-                  v-for="v in VARIAVEIS_DISPONIVEIS"
-                  :key="v.key"
-                  type="button"
-                  :title="v.label"
-                  class="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700 hover:bg-slate-100"
-                  @click="inserirVariavelNoTemplate(v.key)"
-                >
-                  {{ v.token }}
-                </button>
-              </div>
-
-              <textarea
-                ref="templateTextareaRef"
-                v-model="templateCobranca"
-                rows="4"
-                class="w-full rounded-lg border border-slate-300 p-3 font-mono text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">
-                Pré-visualização do modelo
-              </label>
-              <div class="whitespace-pre-line rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
-                {{ previaTemplateCobranca }}
-              </div>
-            </div>
-
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">
-                Mensagem final (editável antes do envio)
-              </label>
-              <textarea
-                v-model="mensagemEditada"
-                rows="4"
-                class="w-full rounded-lg border border-slate-300 p-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <p
-              v-if="feedbackCobranca"
-              class="rounded-lg px-3 py-2 text-xs"
-              :class="
-                feedbackCobranca.tipo === 'ok'
-                  ? 'bg-emerald-50 text-emerald-800'
-                  : 'bg-rose-50 text-rose-700'
-              "
-            >
-              {{ feedbackCobranca.texto }}
-            </p>
-
-            <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                @click="fecharModalCobranca"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                class="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-                @click="dispararWhatsAppModal"
-              >
-                <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
-                Enviar no WhatsApp
-              </button>
-            </div>
-          </div>
+                    {{ isSubmittingId === parcela.id ? 'Baixando...' : 'Baixar parcela' }}
+                  </Button>
+                  <span v-else class="text-xs text-gray-400">Quitada</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-      </div>
+      </template>
 
+      <!-- Modal de confirmação -->
       <div
-        v-if="emprestimoSelecionado"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
-        @click.self="fecharDetalhes"
+        v-if="parcelaSelecionada"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       >
-        <div class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-          <div class="border-b border-slate-200 pb-4">
-            <div class="flex items-center justify-between gap-3">
-              <div class="flex min-w-0 flex-wrap items-center gap-2">
-                <h2 class="text-lg font-semibold text-slate-900">
-                  Empréstimo #{{ emprestimoSelecionado.id }}
-                </h2>
-                <span
-                  class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize"
-                  :class="statusBadgeClass(emprestimoSelecionado.status)"
-                >
-                  {{ formatStatus(emprestimoSelecionado.status) }}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                aria-label="Fechar detalhes"
-                class="shrink-0 rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                @click="fecharDetalhes"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p class="mt-1 text-sm text-slate-500">
-              {{ nomeCliente(emprestimoSelecionado) }} · Cliente #{{ emprestimoSelecionado.cliente_id }}
-            </p>
-          </div>
-
-          <div class="mt-5 grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
-            <div class="space-y-2">
-              <h3 class="font-semibold text-slate-900">Valores e Taxas</h3>
-              <p><span class="text-slate-500">Valor Principal:</span> {{ formatMoney(emprestimoSelecionado.valor_principal) }}</p>
-              <p><span class="text-slate-500">Taxa de Juros Mensal:</span> {{ formatPercent(emprestimoSelecionado.taxa_juros_mensal) }}</p>
-              <p><span class="text-slate-500">Taxa de Abertura:</span> {{ formatMoney(emprestimoSelecionado.taxa_abertura) }}</p>
-              <p><span class="text-slate-500">Valor da Parcela:</span> {{ formatMoney(emprestimoSelecionado.valor_parcela) }}</p>
-              <p><span class="text-slate-500">Valor Total:</span> <strong class="text-slate-900">{{ formatMoney(emprestimoSelecionado.valor_total) }}</strong></p>
-
-              <div class="border-t border-slate-100 pt-2 space-y-1">
-                <p class="text-xs font-semibold text-slate-700">Mora e Multa por Atraso</p>
-                <p><span class="text-slate-500">Multa:</span> {{ formatPercent(emprestimoSelecionado.multa_percentual ?? 0) }}</p>
-                <p><span class="text-slate-500">Mora / dia:</span> {{ formatPercent(emprestimoSelecionado.mora_diaria_percentual ?? 0) }}</p>
-                <p><span class="text-slate-500">Mora Mínima:</span> {{ formatMoney(emprestimoSelecionado.mora_minima ?? 0) }}</p>
-                <p><span class="text-slate-500">Carência:</span> {{ emprestimoSelecionado.carencia_dias ?? 0 }} dias</p>
-                <p><span class="text-slate-500">Teto da Dívida:</span> {{ emprestimoSelecionado.teto_divida ?? 0 }}× emprestado</p>
-              </div>
-            </div>
-
-            <div class="space-y-2">
-              <h3 class="font-semibold text-slate-900">Condições e Datas</h3>
-              <p><span class="text-slate-500">Quantidade de Parcelas:</span> {{ emprestimoSelecionado.quantidade_parcelas }}x</p>
-              <p><span class="text-slate-500">Periodicidade:</span> {{ formatPeriodicidade(emprestimoSelecionado.periodicidade) }}</p>
-              <p v-if="isPeriodicidadeDiaria(emprestimoSelecionado.periodicidade)">
-                <span class="text-slate-500">Dias de Cobrança:</span> {{ formatDiasCobranca(emprestimoSelecionado) }}
-              </p>
-              <p><span class="text-slate-500">Data de Contratação:</span> {{ formatDate(emprestimoSelecionado.data_contratacao) }}</p>
-              <p><span class="text-slate-500">Primeiro Vencimento:</span> {{ formatDate(emprestimoSelecionado.primeiro_vencimento) }}</p>
-            </div>
-          </div>
-
-          <div
-            v-if="emprestimoSelecionado.parcelas && emprestimoSelecionado.parcelas.length > 0"
-            class="mt-6"
-          >
-            <h3 class="mb-3 text-sm font-semibold text-slate-900">Parcelas</h3>
-            <div class="overflow-x-auto rounded-lg border border-slate-200">
-              <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead class="bg-slate-50 font-semibold uppercase text-slate-600">
-                  <tr>
-                    <th class="px-3 py-2">#</th>
-                    <th class="px-3 py-2">Vencimento</th>
-                    <th class="px-3 py-2">Valor</th>
-                    <th class="px-3 py-2">Status</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 bg-white">
-                  <tr v-for="(parcela, idx) in emprestimoSelecionado.parcelas" :key="parcela.id ?? idx">
-                    <td class="px-3 py-2 font-mono">{{ parcela.numero_parcela ?? idx + 1 }}</td>
-                    <td class="px-3 py-2">{{ formatDate(parcela.vencimento) }}</td>
-                    <td class="px-3 py-2 font-medium">{{ formatMoney(parcela.valor) }}</td>
-                    <td class="px-3 py-2">
-                      <span
-                        class="inline-flex rounded-full px-2 py-0.5 font-medium capitalize"
-                        :class="statusBadgeClass(parcela.status || '')"
-                      >
-                        {{ formatStatus(parcela.status) }}
-                      </span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <p
-            v-if="emprestimoSelecionado.observacoes"
-            class="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"
-          >
-            <strong class="text-slate-800">Observações:</strong> {{ emprestimoSelecionado.observacoes }}
+        <div class="w-full max-w-md rounded-lg bg-white p-6 shadow-lg">
+          <h2 class="text-lg font-semibold mb-1">
+            Confirmar baixa da parcela #{{ parcelaSelecionada.numero }}
+          </h2>
+          <p class="text-sm text-gray-500 mb-4">
+            Vencimento em {{ formatarData(parcelaSelecionada.vencimento) }} —
+            Saldo restante: <strong>{{ formatarMoeda(calcularSaldoRestante(parcelaSelecionada)) }}</strong>
           </p>
+
+          <div class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium mb-1">Valor pago (R$)</label>
+              <input
+                v-model="valorPagoInput"
+                type="number"
+                step="0.01"
+                min="0"
+                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium mb-1">Data do pagamento</label>
+              <input
+                v-model="dataPagamentoInput"
+                type="date"
+                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+          </div>
+
+          <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              class="w-full sm:w-auto cursor-pointer"
+              @click="fecharModalBaixa"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              class="w-full sm:w-auto cursor-pointer"
+              :disabled="isSubmittingId !== null"
+              @click="confirmarBaixa"
+            >
+              {{ isSubmittingId !== null ? 'Processando...' : 'Confirmar baixa' }}
+            </Button>
+          </div>
         </div>
       </div>
     </div>
