@@ -18,7 +18,7 @@ const router = createRouter({
     {
       path: '/cadastro/:token',
       name: 'cadastro-cliente-publico',
-      component: () => import('../views/public/CadastroPublico.vue'),
+      component: () => import('../views/Cliente/CadastroPublico.vue'),
       meta: { public: true, title: 'Cadastro de cliente' },
     },
     {
@@ -51,28 +51,6 @@ const router = createRouter({
           name: 'cliente-gerar-link',
           component: () => import('../views/Cliente/GerarLinkCadastro.vue'), // ajuste o caminho conforme sua pasta
         }
-      ],
-    },
-    {
-      path: '/financeiro',
-      meta: { requiresAuth: true },
-      children: [
-        {
-          path: 'pagamento',
-          name: 'pagamentos',
-          component: () => import('../views/Financeiro/Pagamentos.vue'),
-        },
-        {
-          path: 'fluxocaixa',
-          name: 'FluxoCaixar',
-          component: () => import('../views/Financeiro/FluxoCaixa.vue'),
-        },
-        {
-          path: 'financeiro',
-          name: 'Financeiro',
-          component: () => import('../views/Financeiro/Financeiro.vue'),
-          props: true,
-        },
       ],
     },
     {
