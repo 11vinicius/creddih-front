@@ -257,6 +257,11 @@ const toItem = ref<number | null>(null)
 
 const emprestimoSelecionado = ref<Emprestimo | null>(null)
 
+// Estado do modal de exclusão
+const emprestimoExcluir = ref<Emprestimo | null>(null)
+const excluindo = ref(false)
+const erroExclusao = ref<string | null>(null)
+
 const emprestimoCobranca = ref<Emprestimo | null>(null)
 const templateCobranca = ref<string>(
   typeof window !== 'undefined'
@@ -429,6 +434,58 @@ function matchesPeriodicidade(emprestimo: Emprestimo, filtro: string): boolean {
 function podePagarParcela(emprestimo: Emprestimo | null | undefined): boolean {
   if (!emprestimo || !emprestimo.id) return false
   return isAdmin.value && normalizeKey(emprestimo.status) !== 'quitado'
+}
+
+function podeExcluirEmprestimo(emprestimo: Emprestimo | null | undefined): boolean {
+  if (!emprestimo || !emprestimo.id) return false
+  return isAdmin.value
+}
+
+function abrirModalExcluir(emprestimo: Emprestimo) {
+  emprestimoExcluir.value = emprestimo
+  erroExclusao.value = null
+}
+
+function fecharModalExcluir() {
+  if (excluindo.value) return
+  emprestimoExcluir.value = null
+  erroExclusao.value = null
+}
+
+async function confirmarExclusao() {
+  const alvo = emprestimoExcluir.value
+  if (!alvo) return
+
+  excluindo.value = true
+  erroExclusao.value = null
+  feedbackGlobal.value = null
+
+  try {
+    const { data } = await api.delete(`/emprestimos/${alvo.id}`, {
+      headers: { Accept: 'application/json' },
+    })
+
+    if (emprestimoSelecionado.value?.id === alvo.id) {
+      emprestimoSelecionado.value = null
+    }
+
+    feedbackGlobal.value =
+      data?.message || `Empréstimo #${alvo.id} excluído com sucesso.`
+
+    emprestimoExcluir.value = null
+    erroExclusao.value = null
+
+    const pageDestino =
+      emprestimos.value.length === 1 && currentPage.value > 1
+        ? currentPage.value - 1
+        : currentPage.value
+    await fetchEmprestimos(pageDestino)
+  } catch (err: any) {
+    erroExclusao.value =
+      err?.response?.data?.message || 'Não foi possível excluir o empréstimo.'
+  } finally {
+    excluindo.value = false
+  }
 }
 
 function getDocumentUrl(path: string | null | undefined): string | null {
@@ -1269,6 +1326,18 @@ onMounted(() => {
               >
                 <Icon icon="lucide:banknote" class="h-4 w-4" />
               </RouterLink>
+
+              <button
+                v-if="podeExcluirEmprestimo(emprestimo)"
+                type="button"
+                title="Excluir empréstimo"
+                aria-label="Excluir empréstimo"
+                class="col-span-2 flex items-center justify-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 p-2 text-xs font-medium text-rose-700 transition hover:bg-rose-100"
+                @click="abrirModalExcluir(emprestimo)"
+              >
+                <Icon icon="lucide:trash-2" class="h-4 w-4" />
+                Excluir
+              </button>
             </div>
           </div>
         </div>
@@ -1404,6 +1473,17 @@ onMounted(() => {
                     >
                       <Icon icon="lucide:banknote" class="h-4 w-4" />
                     </RouterLink>
+
+                    <button
+                      v-if="podeExcluirEmprestimo(emprestimo)"
+                      type="button"
+                      title="Excluir empréstimo"
+                      aria-label="Excluir empréstimo"
+                      class="flex items-center justify-center rounded-lg border border-rose-300 bg-rose-50 p-2 text-rose-700 transition hover:bg-rose-100"
+                      @click="abrirModalExcluir(emprestimo)"
+                    >
+                      <Icon icon="lucide:trash-2" class="h-4 w-4" />
+                    </button>
                   </div>
                 </TableCell>
               </TableRow>
@@ -1460,6 +1540,76 @@ onMounted(() => {
             >
               <Icon icon="lucide:chevron-right" class="h-4 w-4" />
             </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Confirmar Exclusão -->
+      <div
+        v-if="emprestimoExcluir"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        @click.self="fecharModalExcluir"
+      >
+        <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+          <div class="flex items-start justify-between border-b border-slate-200 pb-4">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900">
+                Excluir Empréstimo · #{{ emprestimoExcluir.id }}
+              </h2>
+              <p class="text-sm text-slate-500">
+                Esta ação não pode ser desfeita.
+              </p>
+            </div>
+            <button
+              type="button"
+              :disabled="excluindo"
+              title="Fechar"
+              aria-label="Fechar"
+              class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+              @click="fecharModalExcluir"
+            >
+              <Icon icon="lucide:x" class="h-4 w-4" />
+            </button>
+          </div>
+
+          <div class="mt-4 space-y-3 text-sm text-slate-700">
+            <p>
+              Tem a certeza de que pretende excluir o empréstimo de
+              <strong class="text-slate-900">{{ nomeCliente(emprestimoExcluir) }}</strong>
+              no valor total de
+              <strong class="text-slate-900">{{ formatMoney(emprestimoExcluir.valor_total) }}</strong>?
+            </p>
+
+            <p
+              v-if="erroExclusao"
+              class="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700"
+            >
+              {{ erroExclusao }}
+            </p>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                :disabled="excluindo"
+                class="rounded-lg border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                @click="fecharModalExcluir"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                :disabled="excluindo"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-50"
+                @click="confirmarExclusao"
+              >
+                <Icon
+                  :icon="excluindo ? 'lucide:loader-2' : 'lucide:trash-2'"
+                  class="h-4 w-4"
+                  :class="{ 'animate-spin': excluindo }"
+                />
+                {{ excluindo ? 'A excluir...' : 'Confirmar exclusão' }}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1889,7 +2039,7 @@ onMounted(() => {
               <p><span class="text-slate-500">Valor da Parcela:</span> {{ formatMoney(emprestimoSelecionado.valor_parcela) }}</p>
               <p><span class="text-slate-500">Valor Total:</span> <strong class="text-slate-900">{{ formatMoney(emprestimoSelecionado.valor_total) }}</strong></p>
 
-              <div class="border-t border-slate-100 pt-2 space-y-1">
+              <div class="space-y-1 border-t border-slate-100 pt-2">
                 <p class="text-xs font-semibold text-slate-700">Mora e Multa por Atraso</p>
                 <p><span class="text-slate-500">Multa:</span> {{ formatPercent(emprestimoSelecionado.multa_percentual ?? 0) }}</p>
                 <p><span class="text-slate-500">Mora / dia:</span> {{ formatPercent(emprestimoSelecionado.mora_diaria_percentual ?? 0) }}</p>

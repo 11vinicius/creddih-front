@@ -298,7 +298,7 @@ onBeforeUnmount(() => {
           aria-label="Cadastrar"
           class="inline-flex items-center justify-center rounded-lg bg-slate-900 p-2.5 text-white shadow-sm transition hover:bg-slate-800"
         >
-          <Icon icon="lucide:user-plus" class="h-4 w-4" />
+          Novo Cliente
         </RouterLink>
       </div>
 
