@@ -1284,59 +1284,53 @@ onMounted(() => {
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
+            <div class="flex flex-col gap-2">
               <button
                 type="button"
-                title="Detalhes"
-                aria-label="Detalhes"
-                class="flex items-center justify-center rounded-lg border border-slate-300 p-2 text-slate-700 transition hover:bg-slate-100"
+                class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
                 @click="abrirDetalhes(emprestimo)"
               >
                 <Icon icon="lucide:eye" class="h-4 w-4" />
+                <span>Detalhes</span>
               </button>
 
               <button
                 v-if="podePagarParcela(emprestimo)"
                 type="button"
-                title="Reparcelar"
-                aria-label="Reparcelar"
-                class="flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-800 transition hover:bg-amber-100"
+                class="flex w-full items-center justify-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-800 transition hover:bg-amber-100"
                 @click="abrirModalReparcelar(emprestimo)"
               >
                 <Icon icon="lucide:repeat" class="h-4 w-4" />
+                <span>Reparcelar</span>
               </button>
 
               <button
                 v-if="podePagarParcela(emprestimo)"
                 type="button"
-                title="Cobrar no WhatsApp"
-                aria-label="Cobrar no WhatsApp"
-                class="flex items-center justify-center rounded-lg border border-slate-300 p-2 text-emerald-700 transition hover:bg-slate-100"
+                class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-medium text-emerald-700 transition hover:bg-slate-100"
                 @click="abrirModalCobranca(emprestimo)"
               >
                 <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
+                <span>Cobrar no WhatsApp</span>
               </button>
 
               <RouterLink
                 v-if="podePagarParcela(emprestimo)"
                 :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
-                title="Pagar Parcela"
-                aria-label="Pagar Parcela"
-                class="flex items-center justify-center rounded-lg bg-slate-900 p-2 text-white transition hover:bg-slate-800"
+                class="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-3 py-2.5 text-xs font-medium text-white transition hover:bg-slate-800"
               >
                 <Icon icon="lucide:banknote" class="h-4 w-4" />
+                <span>Pagar Parcela</span>
               </RouterLink>
 
               <button
                 v-if="podeExcluirEmprestimo(emprestimo)"
                 type="button"
-                title="Excluir empréstimo"
-                aria-label="Excluir empréstimo"
-                class="col-span-2 flex items-center justify-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 p-2 text-xs font-medium text-rose-700 transition hover:bg-rose-100"
+                class="flex w-full items-center justify-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100"
                 @click="abrirModalExcluir(emprestimo)"
               >
                 <Icon icon="lucide:trash-2" class="h-4 w-4" />
-                Excluir
+                <span>Excluir</span>
               </button>
             </div>
           </div>
@@ -1547,69 +1541,71 @@ onMounted(() => {
       <!-- Modal Confirmar Exclusão -->
       <div
         v-if="emprestimoExcluir"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharModalExcluir"
       >
-        <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-          <div class="flex items-start justify-between border-b border-slate-200 pb-4">
-            <div>
-              <h2 class="text-lg font-semibold text-slate-900">
-                Excluir Empréstimo · #{{ emprestimoExcluir.id }}
-              </h2>
-              <p class="text-sm text-slate-500">
-                Esta ação não pode ser desfeita.
+        <div class="flex h-dvh w-screen max-w-none flex-col justify-between overflow-y-auto rounded-none bg-white p-5 shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-md sm:justify-start sm:rounded-2xl sm:p-6">
+          <div>
+            <div class="flex items-start justify-between border-b border-slate-200 pb-4">
+              <div>
+                <h2 class="text-lg font-semibold text-slate-900">
+                  Excluir Empréstimo · #{{ emprestimoExcluir.id }}
+                </h2>
+                <p class="text-sm text-slate-500">
+                  Esta ação não pode ser desfeita.
+                </p>
+              </div>
+              <button
+                type="button"
+                :disabled="excluindo"
+                title="Fechar"
+                aria-label="Fechar"
+                class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+                @click="fecharModalExcluir"
+              >
+                <Icon icon="lucide:x" class="h-4 w-4" />
+              </button>
+            </div>
+
+            <div class="mt-4 space-y-3 text-sm text-slate-700">
+              <p>
+                Tem a certeza de que pretende excluir o empréstimo de
+                <strong class="text-slate-900">{{ nomeCliente(emprestimoExcluir) }}</strong>
+                no valor total de
+                <strong class="text-slate-900">{{ formatMoney(emprestimoExcluir.valor_total) }}</strong>?
+              </p>
+
+              <p
+                v-if="erroExclusao"
+                class="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700"
+              >
+                {{ erroExclusao }}
               </p>
             </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-4 sm:mt-4 sm:border-t-0 sm:pt-2">
             <button
               type="button"
               :disabled="excluindo"
-              title="Fechar"
-              aria-label="Fechar"
-              class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+              class="flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:flex-initial sm:py-2"
               @click="fecharModalExcluir"
             >
-              <Icon icon="lucide:x" class="h-4 w-4" />
+              Cancelar
             </button>
-          </div>
-
-          <div class="mt-4 space-y-3 text-sm text-slate-700">
-            <p>
-              Tem a certeza de que pretende excluir o empréstimo de
-              <strong class="text-slate-900">{{ nomeCliente(emprestimoExcluir) }}</strong>
-              no valor total de
-              <strong class="text-slate-900">{{ formatMoney(emprestimoExcluir.valor_total) }}</strong>?
-            </p>
-
-            <p
-              v-if="erroExclusao"
-              class="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700"
+            <button
+              type="button"
+              :disabled="excluindo"
+              class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2.5 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-50 sm:flex-initial sm:py-2"
+              @click="confirmarExclusao"
             >
-              {{ erroExclusao }}
-            </p>
-
-            <div class="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                :disabled="excluindo"
-                class="rounded-lg border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                @click="fecharModalExcluir"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                :disabled="excluindo"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-50"
-                @click="confirmarExclusao"
-              >
-                <Icon
-                  :icon="excluindo ? 'lucide:loader-2' : 'lucide:trash-2'"
-                  class="h-4 w-4"
-                  :class="{ 'animate-spin': excluindo }"
-                />
-                {{ excluindo ? 'A excluir...' : 'Confirmar exclusão' }}
-              </button>
-            </div>
+              <Icon
+                :icon="excluindo ? 'lucide:loader-2' : 'lucide:trash-2'"
+                class="h-4 w-4"
+                :class="{ 'animate-spin': excluindo }"
+              />
+              {{ excluindo ? 'A excluir...' : 'Confirmar exclusão' }}
+            </button>
           </div>
         </div>
       </div>
@@ -1617,11 +1613,11 @@ onMounted(() => {
       <!-- Modal Reparcelamento -->
       <div
         v-if="emprestimoReparcelar"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharModalReparcelar"
       >
-        <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-          <div class="flex items-start justify-between border-b border-slate-200 pb-4">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-white shadow-xl sm:h-auto sm:max-h-[92vh] sm:max-w-2xl sm:rounded-2xl">
+          <div class="flex shrink-0 items-start justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
             <div>
               <h2 class="text-lg font-semibold text-slate-900">
                 Reparcelar Empréstimo · #{{ emprestimoReparcelar.id }}
@@ -1642,7 +1638,7 @@ onMounted(() => {
             </button>
           </div>
 
-          <div class="mt-4 space-y-4 text-sm">
+          <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-sm sm:px-6">
             <div class="grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 text-xs sm:grid-cols-3">
               <div>
                 <span class="text-slate-500">Saldo em aberto</span>
@@ -1799,44 +1795,45 @@ onMounted(() => {
             >
               {{ erroReparcelamento }}
             </p>
+          </div>
 
-            <div class="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                :disabled="reparcelando"
-                title="Fechar"
-                aria-label="Fechar"
-                class="inline-flex items-center justify-center rounded-lg border border-slate-300 p-2.5 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                @click="fecharModalReparcelar"
-              >
-                <Icon icon="lucide:x" class="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                :disabled="reparcelando"
-                title="Confirmar Reparcelamento"
-                aria-label="Confirmar Reparcelamento"
-                class="inline-flex items-center justify-center rounded-lg bg-amber-600 p-2.5 text-white hover:bg-amber-700 disabled:opacity-50"
-                @click="confirmarReparcelamento"
-              >
-                <Icon
-                  :icon="reparcelando ? 'lucide:loader-2' : 'lucide:check'"
-                  class="h-4 w-4"
-                  :class="{ 'animate-spin': reparcelando }"
-                />
-              </button>
-            </div>
+          <div class="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-5 py-4 sm:px-6">
+            <button
+              type="button"
+              :disabled="reparcelando"
+              title="Fechar"
+              aria-label="Fechar"
+              class="inline-flex flex-1 items-center justify-center rounded-lg border border-slate-300 p-2.5 text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:flex-initial"
+              @click="fecharModalReparcelar"
+            >
+              <Icon icon="lucide:x" class="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              :disabled="reparcelando"
+              title="Confirmar Reparcelamento"
+              aria-label="Confirmar Reparcelamento"
+              class="inline-flex flex-1 items-center justify-center rounded-lg bg-amber-600 p-2.5 text-white hover:bg-amber-700 disabled:opacity-50 sm:flex-initial"
+              @click="confirmarReparcelamento"
+            >
+              <Icon
+                :icon="reparcelando ? 'lucide:loader-2' : 'lucide:check'"
+                class="h-4 w-4"
+                :class="{ 'animate-spin': reparcelando }"
+              />
+            </button>
           </div>
         </div>
       </div>
 
+      <!-- Modal Cobrança WhatsApp -->
       <div
         v-if="emprestimoCobranca"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharModalCobranca"
       >
-        <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-          <div class="flex items-start justify-between border-b border-slate-200 pb-4">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-2xl">
+          <div class="flex shrink-0 items-start justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
             <div>
               <h2 class="text-lg font-semibold text-slate-900">
                 Cobrança via WhatsApp · #{{ emprestimoCobranca.id }}
@@ -1856,7 +1853,7 @@ onMounted(() => {
             </button>
           </div>
 
-          <div class="mt-4 space-y-4 text-sm">
+          <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-sm sm:px-6">
             <div class="space-y-2">
               <label
                 for="select-numero-whatsapp"
@@ -1969,38 +1966,39 @@ onMounted(() => {
             >
               {{ feedbackCobranca.texto }}
             </p>
+          </div>
 
-            <div class="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                title="Cancelar"
-                aria-label="Cancelar"
-                class="inline-flex items-center justify-center rounded-lg border border-slate-300 p-2.5 text-slate-700 hover:bg-slate-50"
-                @click="fecharModalCobranca"
-              >
-                <Icon icon="lucide:x" class="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                title="Enviar no WhatsApp"
-                aria-label="Enviar no WhatsApp"
-                class="inline-flex items-center justify-center rounded-lg bg-emerald-600 p-2.5 text-white hover:bg-emerald-700"
-                @click="dispararWhatsAppModal"
-              >
-                <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
-              </button>
-            </div>
+          <div class="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-5 py-4 sm:px-6">
+            <button
+              type="button"
+              title="Cancelar"
+              aria-label="Cancelar"
+              class="inline-flex flex-1 items-center justify-center rounded-lg border border-slate-300 p-2.5 text-slate-700 hover:bg-slate-50 sm:flex-initial"
+              @click="fecharModalCobranca"
+            >
+              <Icon icon="lucide:x" class="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              title="Enviar no WhatsApp"
+              aria-label="Enviar no WhatsApp"
+              class="inline-flex flex-1 items-center justify-center rounded-lg bg-emerald-600 p-2.5 text-white hover:bg-emerald-700 sm:flex-initial"
+              @click="dispararWhatsAppModal"
+            >
+              <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
+            </button>
           </div>
         </div>
       </div>
 
+      <!-- Modal Detalhes -->
       <div
         v-if="emprestimoSelecionado"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharDetalhes"
       >
-        <div class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-          <div class="border-b border-slate-200 pb-4">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl">
+          <div class="shrink-0 border-b border-slate-200 px-5 py-4 sm:px-6">
             <div class="flex items-center justify-between gap-3">
               <div class="flex min-w-0 flex-wrap items-center gap-2">
                 <h2 class="text-lg font-semibold text-slate-900">
@@ -2030,77 +2028,79 @@ onMounted(() => {
             </p>
           </div>
 
-          <div class="mt-5 grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
-            <div class="space-y-2">
-              <h3 class="font-semibold text-slate-900">Valores e Taxas</h3>
-              <p><span class="text-slate-500">Valor Principal:</span> {{ formatMoney(emprestimoSelecionado.valor_principal) }}</p>
-              <p><span class="text-slate-500">Taxa de Juros Mensal:</span> {{ formatPercent(emprestimoSelecionado.taxa_juros_mensal) }}</p>
-              <p><span class="text-slate-500">Taxa de Abertura:</span> {{ formatMoney(emprestimoSelecionado.taxa_abertura) }}</p>
-              <p><span class="text-slate-500">Valor da Parcela:</span> {{ formatMoney(emprestimoSelecionado.valor_parcela) }}</p>
-              <p><span class="text-slate-500">Valor Total:</span> <strong class="text-slate-900">{{ formatMoney(emprestimoSelecionado.valor_total) }}</strong></p>
+          <div class="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+            <div class="grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
+              <div class="space-y-2">
+                <h3 class="font-semibold text-slate-900">Valores e Taxas</h3>
+                <p><span class="text-slate-500">Valor Principal:</span> {{ formatMoney(emprestimoSelecionado.valor_principal) }}</p>
+                <p><span class="text-slate-500">Taxa de Juros Mensal:</span> {{ formatPercent(emprestimoSelecionado.taxa_juros_mensal) }}</p>
+                <p><span class="text-slate-500">Taxa de Abertura:</span> {{ formatMoney(emprestimoSelecionado.taxa_abertura) }}</p>
+                <p><span class="text-slate-500">Valor da Parcela:</span> {{ formatMoney(emprestimoSelecionado.valor_parcela) }}</p>
+                <p><span class="text-slate-500">Valor Total:</span> <strong class="text-slate-900">{{ formatMoney(emprestimoSelecionado.valor_total) }}</strong></p>
 
-              <div class="space-y-1 border-t border-slate-100 pt-2">
-                <p class="text-xs font-semibold text-slate-700">Mora e Multa por Atraso</p>
-                <p><span class="text-slate-500">Multa:</span> {{ formatPercent(emprestimoSelecionado.multa_percentual ?? 0) }}</p>
-                <p><span class="text-slate-500">Mora / dia:</span> {{ formatPercent(emprestimoSelecionado.mora_diaria_percentual ?? 0) }}</p>
-                <p><span class="text-slate-500">Mora Mínima:</span> {{ formatMoney(emprestimoSelecionado.mora_minima ?? 0) }}</p>
-                <p><span class="text-slate-500">Carência:</span> {{ emprestimoSelecionado.carencia_dias ?? 0 }} dias</p>
-                <p><span class="text-slate-500">Teto da Dívida:</span> {{ emprestimoSelecionado.teto_divida ?? 0 }}× emprestado</p>
+                <div class="space-y-1 border-t border-slate-100 pt-2">
+                  <p class="text-xs font-semibold text-slate-700">Mora e Multa por Atraso</p>
+                  <p><span class="text-slate-500">Multa:</span> {{ formatPercent(emprestimoSelecionado.multa_percentual ?? 0) }}</p>
+                  <p><span class="text-slate-500">Mora / dia:</span> {{ formatPercent(emprestimoSelecionado.mora_diaria_percentual ?? 0) }}</p>
+                  <p><span class="text-slate-500">Mora Mínima:</span> {{ formatMoney(emprestimoSelecionado.mora_minima ?? 0) }}</p>
+                  <p><span class="text-slate-500">Carência:</span> {{ emprestimoSelecionado.carencia_dias ?? 0 }} dias</p>
+                  <p><span class="text-slate-500">Teto da Dívida:</span> {{ emprestimoSelecionado.teto_divida ?? 0 }}× emprestado</p>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <h3 class="font-semibold text-slate-900">Condições e Datas</h3>
+                <p><span class="text-slate-500">Quantidade de Parcelas:</span> {{ emprestimoSelecionado.quantidade_parcelas }}x</p>
+                <p><span class="text-slate-500">Periodicidade:</span> {{ formatPeriodicidade(emprestimoSelecionado.periodicidade) }}</p>
+                <p v-if="isPeriodicidadeDiaria(emprestimoSelecionado.periodicidade)">
+                  <span class="text-slate-500">Dias de Cobrança:</span> {{ formatDiasCobranca(emprestimoSelecionado) }}
+                </p>
+                <p><span class="text-slate-500">Data de Contratação:</span> {{ formatDate(emprestimoSelecionado.data_contratacao) }}</p>
+                <p><span class="text-slate-500">Primeiro Vencimento:</span> {{ formatDate(emprestimoSelecionado.primeiro_vencimento) }}</p>
               </div>
             </div>
 
-            <div class="space-y-2">
-              <h3 class="font-semibold text-slate-900">Condições e Datas</h3>
-              <p><span class="text-slate-500">Quantidade de Parcelas:</span> {{ emprestimoSelecionado.quantidade_parcelas }}x</p>
-              <p><span class="text-slate-500">Periodicidade:</span> {{ formatPeriodicidade(emprestimoSelecionado.periodicidade) }}</p>
-              <p v-if="isPeriodicidadeDiaria(emprestimoSelecionado.periodicidade)">
-                <span class="text-slate-500">Dias de Cobrança:</span> {{ formatDiasCobranca(emprestimoSelecionado) }}
-              </p>
-              <p><span class="text-slate-500">Data de Contratação:</span> {{ formatDate(emprestimoSelecionado.data_contratacao) }}</p>
-              <p><span class="text-slate-500">Primeiro Vencimento:</span> {{ formatDate(emprestimoSelecionado.primeiro_vencimento) }}</p>
+            <div
+              v-if="emprestimoSelecionado.parcelas && emprestimoSelecionado.parcelas.length > 0"
+              class="mt-6"
+            >
+              <h3 class="mb-3 text-sm font-semibold text-slate-900">Parcelas</h3>
+              <div class="overflow-x-auto rounded-lg border border-slate-200">
+                <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+                  <thead class="bg-slate-50 font-semibold uppercase text-slate-600">
+                    <tr>
+                      <th class="px-3 py-2">#</th>
+                      <th class="px-3 py-2">Vencimento</th>
+                      <th class="px-3 py-2">Valor</th>
+                      <th class="px-3 py-2">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 bg-white">
+                    <tr v-for="(parcela, idx) in emprestimoSelecionado.parcelas" :key="parcela.id ?? idx">
+                      <td class="px-3 py-2 font-mono">{{ parcela.numero ?? parcela.numero_parcela ?? idx + 1 }}</td>
+                      <td class="px-3 py-2">{{ formatDate(parcela.vencimento) }}</td>
+                      <td class="px-3 py-2 font-medium">{{ formatMoney(parcela.valor) }}</td>
+                      <td class="px-3 py-2">
+                        <span
+                          class="inline-flex rounded-full px-2 py-0.5 font-medium capitalize"
+                          :class="statusBadgeClass(parcela.status || '')"
+                        >
+                          {{ formatStatus(parcela.status) }}
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
 
-          <div
-            v-if="emprestimoSelecionado.parcelas && emprestimoSelecionado.parcelas.length > 0"
-            class="mt-6"
-          >
-            <h3 class="mb-3 text-sm font-semibold text-slate-900">Parcelas</h3>
-            <div class="overflow-x-auto rounded-lg border border-slate-200">
-              <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead class="bg-slate-50 font-semibold uppercase text-slate-600">
-                  <tr>
-                    <th class="px-3 py-2">#</th>
-                    <th class="px-3 py-2">Vencimento</th>
-                    <th class="px-3 py-2">Valor</th>
-                    <th class="px-3 py-2">Status</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 bg-white">
-                  <tr v-for="(parcela, idx) in emprestimoSelecionado.parcelas" :key="parcela.id ?? idx">
-                    <td class="px-3 py-2 font-mono">{{ parcela.numero ?? parcela.numero_parcela ?? idx + 1 }}</td>
-                    <td class="px-3 py-2">{{ formatDate(parcela.vencimento) }}</td>
-                    <td class="px-3 py-2 font-medium">{{ formatMoney(parcela.valor) }}</td>
-                    <td class="px-3 py-2">
-                      <span
-                        class="inline-flex rounded-full px-2 py-0.5 font-medium capitalize"
-                        :class="statusBadgeClass(parcela.status || '')"
-                      >
-                        {{ formatStatus(parcela.status) }}
-                      </span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <p
+              v-if="emprestimoSelecionado.observacoes"
+              class="mt-5 whitespace-pre-line rounded-lg bg-slate-50 p-3 text-xs text-slate-600"
+            >
+              <strong class="text-slate-800">Observações:</strong> {{ emprestimoSelecionado.observacoes }}
+            </p>
           </div>
-
-          <p
-            v-if="emprestimoSelecionado.observacoes"
-            class="mt-5 whitespace-pre-line rounded-lg bg-slate-50 p-3 text-xs text-slate-600"
-          >
-            <strong class="text-slate-800">Observações:</strong> {{ emprestimoSelecionado.observacoes }}
-          </p>
         </div>
       </div>
     </div>
