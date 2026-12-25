@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { api } from '@/services/api' // ajusta o caminho se o teu api.ts estiver noutro diretório
 
 interface PagamentoDetalhe {
@@ -33,6 +42,8 @@ interface PagamentosDoDiaResponse {
   total_recebido: number
   pagamentos: PagamentoItem[]
 }
+
+const SENTINEL_TODOS = '__all__'
 
 const hojeISO = () => new Date().toISOString().slice(0, 10)
 
@@ -137,6 +148,13 @@ const opcoesClientes = computed(() => {
     if (nome) nomes.add(nome)
   }
   return Array.from(nomes).sort((a, b) => a.localeCompare(b))
+})
+
+const filtroClienteModel = computed({
+  get: () => (filtroCliente.value === 'todos' ? SENTINEL_TODOS : filtroCliente.value),
+  set: (val: string) => {
+    filtroCliente.value = val === SENTINEL_TODOS ? 'todos' : val
+  },
 })
 
 const pagamentosFiltrados = computed(() => {
@@ -251,28 +269,28 @@ onMounted(() => {
       <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
           <p class="text-lg font-bold text-slate-900">{{ formatarMoeda(totalRecebidoApi) }}</p>
-          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide ">
             Total recebido (API)
           </p>
         </div>
 
         <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
           <p class="text-lg font-bold text-blue-600">{{ formatarMoeda(totalFiltrado) }}</p>
-          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide ">
             Total filtrado
           </p>
         </div>
 
         <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
           <p class="text-lg font-bold text-slate-900">{{ contagemPorStatus.pagos }}</p>
-          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide ">
             Parcelas pagas
           </p>
         </div>
 
         <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
           <p class="text-lg font-bold text-amber-600">{{ contagemPorStatus.pendentes }}</p>
-          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide ">
             Parciais / pendentes
           </p>
         </div>
@@ -282,40 +300,42 @@ onMounted(() => {
       <section class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
         <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
           <div>
-            <label class="mb-1 block text-[11px] font-semibold uppercase text-slate-400">
+            <label class="mb-1 block text-[11px] font-semibold uppercase ">
               Data início
             </label>
-            <input
+            <Input
               v-model="dataInicio"
               type="date"
-              class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700 outline-none focus:border-blue-500"
             />
           </div>
 
           <div>
-            <label class="mb-1 block text-[11px] font-semibold uppercase text-slate-400">
+            <label class="mb-1 block text-[11px] font-semibold uppercase ">
               Data fim
             </label>
-            <input
+            <Input
               v-model="dataFim"
               type="date"
-              class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700 outline-none focus:border-blue-500"
             />
           </div>
 
           <div>
-            <label class="mb-1 block text-[11px] font-semibold uppercase text-slate-400">
+            <label class="mb-1 block text-[11px] font-semibold uppercase ">
               Cliente
             </label>
-            <select
-              v-model="filtroCliente"
-              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-blue-500"
-            >
-              <option value="todos">Todos</option>
-              <option v-for="nome in opcoesClientes" :key="nome" :value="nome">
-                {{ nome }}
-              </option>
-            </select>
+            <Select v-model="filtroClienteModel">
+              <SelectTrigger class="w-full cursor-pointer">
+                <SelectValue placeholder="Todos" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem :value="SENTINEL_TODOS">Todos</SelectItem>
+                  <SelectItem v-for="nome in opcoesClientes" :key="nome" :value="nome">
+                    {{ nome }}
+                  </SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </div>
 
           <div class="flex items-end">
@@ -376,11 +396,11 @@ onMounted(() => {
             </button>
           </div>
 
-          <input
+          <Input
             v-model="pesquisa"
             type="text"
             placeholder="Buscar cliente, parcela ou empréstimo..."
-            class="w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-700 outline-none focus:border-blue-500 sm:w-72"
+            class="w-full sm:w-72"
           />
         </div>
       </section>
@@ -390,7 +410,7 @@ onMounted(() => {
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div class="flex items-center gap-2">
             <h2 class="text-base font-bold text-slate-900">Pagamentos Recebidos</h2>
-            <span class="text-xs text-slate-400">
+            <span class="text-xs ">
               {{ pagamentosFiltrados.length }} pagamentos
             </span>
           </div>
@@ -410,7 +430,7 @@ onMounted(() => {
 
         <div
           v-else-if="gruposPorData.length === 0"
-          class="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-400"
+          class="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm "
         >
           Nenhum pagamento encontrado para os filtros selecionados.
         </div>
@@ -433,7 +453,7 @@ onMounted(() => {
                 <p class="text-sm font-bold text-slate-900">
                   {{ item.cliente?.nome || `Cliente não informado` }}
                 </p>
-                <p class="text-xs text-slate-400">
+                <p class="text-xs ">
                   CTR-{{ item.emprestimo_id }} · Parcela #{{ item.numero_parcela ?? item.parcela_id }}
                   · Venc. {{ formatarDataCurta(item.vencimento) }}
                 </p>
@@ -461,7 +481,7 @@ onMounted(() => {
                 <p class="text-lg font-bold text-blue-600">
                   {{ formatarMoeda(item.pagamento.valor_pago) }}
                 </p>
-                <p class="text-xs text-slate-400">
+                <p class="text-xs ">
                   Parcela {{ formatarMoeda(item.pagamento.valor_parcela) }}
                 </p>
               </div>
