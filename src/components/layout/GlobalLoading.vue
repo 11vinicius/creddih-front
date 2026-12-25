@@ -12,36 +12,59 @@
       aria-live="polite"
       aria-label="Carregando"
     >
-      <div
-        class="relative flex min-w-[260px] flex-col items-center justify-center gap-4 rounded-3xl"
-      >
-        <div class="relative flex h-44 w-44 items-center justify-center">
-          <span
-            class="absolute h-36 w-36 animate-ping"
-            style="animation-duration: 2s;"
-          />
-          <span
-            class="absolute h-28 w-28 rounded-full bg-blue-500/15 p-24 pulse-ring"
-          />
+      <div class="relative flex h-64 w-64 items-center justify-center">
+        <!-- Halo suave ao redor -->
+        <span
+          class="pulse-ring absolute h-56 w-56 rounded-full bg-blue-500/15"
+        />
+
+        <!-- Circular indicator com borda circular (rounded-full + SVG) -->
+        <div
+          class="relative flex h-60 w-60 items-center justify-center rounded-full border border-blue-400/25 p-1.5 shadow-[0_0_0_1px_rgba(59,130,246,0.12)]"
+        >
+          <svg
+            class="circular-spinner h-full w-full rounded-full text-blue-500"
+            viewBox="0 0 120 120"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle
+              cx="60"
+              cy="60"
+              r="52"
+              stroke="currentColor"
+              stroke-opacity="0.2"
+              stroke-width="6"
+            />
+            <circle
+              cx="60"
+              cy="60"
+              r="52"
+              stroke="url(#loadingGradient)"
+              stroke-width="6"
+              stroke-linecap="round"
+              stroke-dasharray="190 327"
+            />
+            <defs>
+              <linearGradient id="loadingGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#2563eb" />
+                <stop offset="50%" stop-color="#06b6d4" />
+                <stop offset="100%" stop-color="#3b82f6" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+
+        <!-- Logo centralizada dentro do anel -->
+        <div
+          class="logo-pulse absolute z-10 flex h-40 w-40 items-center justify-center rounded-full bg-white/70 p-3.5 shadow-md"
+        >
           <img
             src="/images/logo/logo-icon.webp"
             alt="Logo"
-            class="relative z-10 h-44 w-44 rounded-2xl object-contain logo-pulse"
+            class="h-full w-full rounded-full object-contain"
           />
         </div>
-
-        <p class="flex items-center gap-1 text-2xl font-bold tracking-wide">
-          <span
-            class="bg-gradient-to-r from-blue-600 via-cyan-500 to-blue-700 bg-clip-text text-transparent"
-          >
-            Carregando
-          </span>
-          <span class="inline-flex text-blue-600">
-            <span class="loading-dot">.</span>
-            <span class="loading-dot" style="animation-delay: 0.2s;">.</span>
-            <span class="loading-dot" style="animation-delay: 0.4s;">.</span>
-          </span>
-        </p>
       </div>
     </div>
   </Transition>
@@ -68,48 +91,44 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+@keyframes circularSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
 @keyframes logoPulse {
   0%, 100% {
-    transform: scale(0.94);
-    opacity: 0.88;
+    transform: scale(0.96);
   }
   50% {
-    transform: scale(1.06);
-    opacity: 1;
+    transform: scale(1.04);
   }
 }
 
 @keyframes ringPulse {
   0%, 100% {
-    transform: scale(0.9);
+    transform: scale(0.92);
     opacity: 0.35;
   }
   50% {
-    transform: scale(1.12);
-    opacity: 0.75;
+    transform: scale(1.08);
+    opacity: 0.7;
   }
 }
 
-@keyframes dotBounce {
-  0%, 80%, 100% {
-    transform: translateY(0);
-    opacity: 0.35;
-  }
-  40% {
-    transform: translateY(-4px);
-    opacity: 1;
-  }
+.circular-spinner {
+  animation: circularSpin 1.1s linear infinite;
 }
 
 .logo-pulse {
-  animation: logoPulse 1.4s ease-in-out infinite;
+  animation: logoPulse 1.6s ease-in-out infinite;
 }
 
 .pulse-ring {
-  animation: ringPulse 1.4s ease-in-out infinite;
-}
-
-.loading-dot {
-  animation: dotBounce 1.2s ease-in-out infinite;
+  animation: ringPulse 1.6s ease-in-out infinite;
 }
 </style>
