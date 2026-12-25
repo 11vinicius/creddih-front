@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
           to="/cliente/criar"
           title="Cadastrar"
           aria-label="Cadastrar"
-          class="inline-flex items-center justify-center rounded-lg bg-slate-900 p-2.5 text-white shadow-sm transition hover:bg-slate-800"
+          class="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800"
         >
           Novo Cliente
         </RouterLink>
@@ -316,7 +316,7 @@ onBeforeUnmount(() => {
             />
           </div>
 
-          <div class="w-full sm:w-48 shrink-0">
+          <div class="w-full shrink-0 sm:w-48">
             <label class="mb-1 block text-xs font-medium text-slate-600">Status</label>
             <select
               v-model="statusFilter"
@@ -334,14 +334,20 @@ onBeforeUnmount(() => {
             :disabled="loading"
             :title="loading ? 'Buscando...' : 'Buscar'"
             :aria-label="loading ? 'Buscando...' : 'Buscar'"
-            class="inline-flex shrink-0 items-center justify-center rounded-lg bg-slate-900 p-2.5 text-white transition hover:bg-slate-800 disabled:opacity-50"
+            class="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50 sm:w-auto"
             @click="dispararBusca"
           >
             <Icon
-              :icon="loading ? 'lucide:loader-2' : 'lucide:search'"
-              class="h-4 w-4"
-              :class="{ 'animate-spin': loading }"
+              v-if="loading"
+              icon="lucide:loader-2"
+              class="hidden h-4 w-4 animate-spin sm:block"
             />
+            <Icon
+              v-else
+              icon="lucide:search"
+              class="hidden h-4 w-4 sm:block"
+            />
+            <span class="sm:hidden">{{ loading ? 'Buscando...' : 'Buscar' }}</span>
           </button>
         </div>
       </div>
@@ -354,106 +360,111 @@ onBeforeUnmount(() => {
         {{ errorMessage }}
       </div>
 
-      <!-- Listagem -->
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <!-- Mobile -->
-        <div class="divide-y divide-slate-200 md:hidden">
-          <div v-if="loading && clientes.length === 0" class="p-8 text-center text-sm text-slate-500">
-            Carregando clientes...
-          </div>
-
-          <div v-else-if="clientes.length === 0" class="p-8 text-center text-sm text-slate-500">
-            Nenhum cliente encontrado.
-          </div>
-
-          <div
-            v-for="cliente in clientes"
-            :key="`m-${cliente.id}`"
-            class="space-y-3 p-4"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex min-w-0 items-center gap-3">
-                <div
-                  class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
-                >
-                  {{ cliente.nome_completo.slice(0, 2).toUpperCase() }}
-                </div>
-                <div class="min-w-0">
-                  <p class="truncate text-sm font-semibold text-slate-900">
-                    {{ cliente.nome_completo }}
-                  </p>
-                  <p class="truncate text-xs text-slate-500">
-                    #{{ cliente.id }} · {{ cliente.empresa_razao_social || cliente.email_empresa || '—' }}
-                  </p>
-                </div>
-              </div>
-
-              <span
-                class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize"
-                :class="statusBadgeClass(cliente.status)"
-              >
-                {{ cliente.status }}
-              </span>
-            </div>
-
-            <div class="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs">
-              <div class="flex justify-between gap-2">
-                <span class="text-slate-500">CPF</span>
-                <span class="font-mono font-medium text-slate-800">{{ formatCpf(cliente.cpf) }}</span>
-              </div>
-              <div class="flex justify-between gap-2">
-                <span class="text-slate-500">Telefone</span>
-                <span class="font-medium text-slate-800">{{ formatPhone(cliente.telefone_1) }}</span>
-              </div>
-              <div class="flex justify-between gap-2">
-                <span class="text-slate-500">Cidade/UF</span>
-                <span class="font-medium text-slate-800">
-                  {{ cliente.cidade || '—' }}<span v-if="cliente.estado">/{{ cliente.estado }}</span>
-                </span>
-              </div>
-              <div class="flex justify-between gap-2">
-                <span class="text-slate-500">Convênio</span>
-                <span class="font-medium text-slate-800">{{ cliente.convenio || '—' }}</span>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <a
-                v-if="primeiraLocalizacao(cliente)"
-                :href="primeiraLocalizacao(cliente)!.link_maps"
-                target="_blank"
-                rel="noopener noreferrer"
-                :title="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
-                :aria-label="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
-                class="flex flex-1 items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 p-2 text-emerald-700 transition hover:bg-emerald-100"
-              >
-                <Icon icon="lucide:map-pin" class="h-4 w-4" />
-              </a>
-
-              <button
-                type="button"
-                title="Detalhes"
-                aria-label="Detalhes"
-                class="flex flex-1 items-center justify-center rounded-lg border border-slate-300 p-2 text-slate-700 transition hover:bg-slate-100"
-                @click="abrirDetalhes(cliente)"
-              >
-                <Icon icon="lucide:eye" class="h-4 w-4" />
-              </button>
-
-              <RouterLink
-                v-if="isAdmin"
-                :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
-                title="Editar"
-                aria-label="Editar"
-                class="flex flex-1 items-center justify-center rounded-lg bg-slate-900 p-2 text-white transition hover:bg-slate-800"
-              >
-                <Icon icon="lucide:pencil" class="h-4 w-4" />
-              </RouterLink>
-            </div>
-          </div>
+      <!-- Mobile: Cards separados -->
+      <div class="space-y-3 md:hidden">
+        <div
+          v-if="loading && clientes.length === 0"
+          class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
+        >
+          Carregando clientes...
         </div>
 
-        <!-- Desktop -->
+        <div
+          v-else-if="clientes.length === 0"
+          class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
+        >
+          Nenhum cliente encontrado.
+        </div>
+
+        <div
+          v-for="cliente in clientes"
+          :key="`m-${cliente.id}`"
+          class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-3">
+              <div
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
+              >
+                {{ cliente.nome_completo.slice(0, 2).toUpperCase() }}
+              </div>
+              <div class="min-w-0">
+                <p class="truncate text-sm font-semibold text-slate-900">
+                  {{ cliente.nome_completo }}
+                </p>
+                <p class="truncate text-xs text-slate-500">
+                  #{{ cliente.id }} · {{ cliente.empresa_razao_social || cliente.email_empresa || '—' }}
+                </p>
+              </div>
+            </div>
+
+            <span
+              class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize"
+              :class="statusBadgeClass(cliente.status)"
+            >
+              {{ cliente.status }}
+            </span>
+          </div>
+
+          <div class="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs">
+            <div class="flex justify-between gap-2">
+              <span class="text-slate-500">CPF</span>
+              <span class="font-mono font-medium text-slate-800">{{ formatCpf(cliente.cpf) }}</span>
+            </div>
+            <div class="flex justify-between gap-2">
+              <span class="text-slate-500">Telefone</span>
+              <span class="font-medium text-slate-800">{{ formatPhone(cliente.telefone_1) }}</span>
+            </div>
+            <div class="flex justify-between gap-2">
+              <span class="text-slate-500">Cidade/UF</span>
+              <span class="font-medium text-slate-800">
+                {{ cliente.cidade || '—' }}<span v-if="cliente.estado">/{{ cliente.estado }}</span>
+              </span>
+            </div>
+            <div class="flex justify-between gap-2">
+              <span class="text-slate-500">Convênio</span>
+              <span class="font-medium text-slate-800">{{ cliente.convenio || '—' }}</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <a
+              v-if="primeiraLocalizacao(cliente)"
+              :href="primeiraLocalizacao(cliente)!.link_maps"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
+              :aria-label="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
+              class="flex w-full items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
+            >
+              Mapa
+            </a>
+
+            <button
+              type="button"
+              title="Detalhes"
+              aria-label="Detalhes"
+              class="flex w-full items-center justify-center rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+              @click="abrirDetalhes(cliente)"
+            >
+              Detalhes
+            </button>
+
+            <RouterLink
+              v-if="isAdmin"
+              :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
+              title="Editar"
+              aria-label="Editar"
+              class="flex w-full items-center justify-center rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+            >
+              Editar
+            </RouterLink>
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop + Paginação -->
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div class="hidden overflow-x-auto md:block">
           <Table class="divide-y divide-slate-200 text-left text-sm">
             <TableHeader class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
@@ -675,7 +686,7 @@ onBeforeUnmount(() => {
 
             <div class="mt-6">
               <h3 class="mb-2 text-sm font-semibold text-slate-900">Contatos</h3>
-              <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-sm">
+              <div class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
                 <div
                   v-for="contato in listarContatos(clienteSelecionado)"
                   :key="`c-${contato.ordem}`"
@@ -694,7 +705,7 @@ onBeforeUnmount(() => {
 
             <div class="mt-6">
               <h3 class="mb-2 text-sm font-semibold text-slate-900">Localizações</h3>
-              <div class="grid grid-cols-1 gap-2 sm:grid-cols-3 text-sm">
+              <div class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
                 <a
                   v-for="(loc, idx) in (clienteSelecionado.localizacoes || []).filter((l) => l && (l.nome || l.link_maps))"
                   :key="`mloc-${idx}`"
