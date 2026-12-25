@@ -3,6 +3,15 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/services/api'
 
@@ -68,6 +77,15 @@ interface PaginatedClientesResponse {
   total: number
 }
 
+const SENTINEL_TODOS = '__all__'
+
+const statusFilterOptions = [
+  { value: SENTINEL_TODOS, label: 'Todos' },
+  { value: 'ativo', label: 'Ativo' },
+  { value: 'inativo', label: 'Inativo' },
+  { value: 'bloqueado', label: 'Bloqueado' },
+]
+
 const isAdmin = computed(() => {
   if (typeof window === 'undefined') return false
 
@@ -94,6 +112,13 @@ const total = ref(0)
 const lastPage = ref(1)
 const fromItem = ref<number | null>(null)
 const toItem = ref<number | null>(null)
+
+const statusFilterModel = computed({
+  get: () => statusFilter.value || SENTINEL_TODOS,
+  set: (val: string) => {
+    statusFilter.value = val === SENTINEL_TODOS ? '' : val
+  },
+})
 
 const clienteSelecionado = ref<Cliente | null>(null)
 let abortController: AbortController | null = null
@@ -307,26 +332,32 @@ onBeforeUnmount(() => {
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div class="min-w-0 flex-1">
             <label class="mb-1 block text-xs font-medium text-slate-600">Buscar</label>
-            <input
+            <Input
               v-model="search"
               type="text"
               placeholder="Nome, empresa, CPF, CNPJ, e-mail ou cidade..."
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
               @keydown.enter.prevent="dispararBusca"
             />
           </div>
 
           <div class="w-full shrink-0 sm:w-48">
             <label class="mb-1 block text-xs font-medium text-slate-600">Status</label>
-            <select
-              v-model="statusFilter"
-              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-            >
-              <option value="">Todos</option>
-              <option value="ativo">Ativo</option>
-              <option value="inativo">Inativo</option>
-              <option value="bloqueado">Bloqueado</option>
-            </select>
+            <Select v-model="statusFilterModel">
+              <SelectTrigger class="w-full h-10 bg-white cursor-pointer">
+                <SelectValue placeholder="Todos" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem
+                    v-for="item in statusFilterOptions"
+                    :key="item.value"
+                    :value="item.value"
+                  >
+                    {{ item.label }}
+                  </SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </div>
 
           <button
