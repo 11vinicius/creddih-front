@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
 import { api } from '@/services/api'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
 
@@ -390,21 +391,19 @@ watch(
           <div class="space-y-4">
             <div>
               <label class="block text-sm font-medium mb-1">Valor pago (R$)</label>
-              <input
+              <Input
                 v-model="valorPagoInput"
                 type="number"
                 step="0.01"
                 min="0"
-                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
             <div>
               <label class="block text-sm font-medium mb-1">Data do pagamento</label>
-              <input
+              <Input
                 v-model="dataPagamentoInput"
                 type="date"
-                class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
           </div>

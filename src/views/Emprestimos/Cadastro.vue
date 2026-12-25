@@ -4,7 +4,16 @@ import { useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
 import { api } from '@/services/api'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
 
 type TabId = 'dados' | 'parcelas' | 'revisao'
@@ -39,6 +48,26 @@ const PRESETS_DIAS: Record<TipoCobrancaDiaria, number[]> = {
   seg_sab: [1, 2, 3, 4, 5, 6],
   todos_os_dias: [1, 2, 3, 4, 5, 6, 7],
 }
+
+const periodicidadeOptions: Array<{ value: Periodicidade; label: string }> = [
+  { value: 'diario', label: 'Diária' },
+  { value: 'semanal', label: 'Semanal' },
+  { value: 'quinzenal', label: 'Quinzenal' },
+  { value: 'mensal', label: 'Mensal' },
+]
+
+const tipoCobrancaDiariaOptions: Array<{ value: TipoCobrancaDiaria; label: string }> = [
+  { value: 'seg_sex', label: 'Segunda a sexta' },
+  { value: 'seg_sab', label: 'Segunda a sábado' },
+  { value: 'todos_os_dias', label: 'Todos os dias (seg a dom)' },
+]
+
+const statusOptions: Array<{ value: StatusEmprestimo; label: string }> = [
+  { value: 'ativo', label: 'Ativo' },
+  { value: 'pendente', label: 'Pendente' },
+  { value: 'quitado', label: 'Quitado' },
+  { value: 'cancelado', label: 'Cancelado' },
+]
 
 const router = useRouter()
 
@@ -651,14 +680,14 @@ onBeforeUnmount(() => {
 
                 <template v-if="clientes.length > 0">
                   <div class="relative flex items-center">
-                    <input
+                    <Input
                       v-model="clienteSearch"
                       type="text"
                       autocomplete="off"
                       :placeholder="isLoadingClientes ? 'Carregando clientes...' : 'Buscar por nome ou CPF...'"
+                      class="bg-white pl-3 pr-16 dark:bg-gray-900"
                       @focus="abrirBuscaCliente"
                       @input="onClienteSearchInput"
-                      class="w-full h-10 rounded-md border bg-white pl-3 pr-16 text-sm focus:outline-none focus:ring-2 focus:ring-primary dark:bg-gray-900"
                     />
                     <button
                       v-if="clienteSearch"
@@ -708,14 +737,13 @@ onBeforeUnmount(() => {
                   </div>
                 </template>
 
-                <input
+                <Input
                   v-else
                   v-model="form.cliente_id"
                   type="number"
                   min="1"
                   placeholder="ID do cliente (ex: 4)"
                   @input="stepErrorMessage = ''"
-                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
@@ -723,13 +751,12 @@ onBeforeUnmount(() => {
                 <label class="block text-sm font-medium mb-1">
                   Valor principal (R$) <span class="text-red-500">*</span>
                 </label>
-                <input
+                <Input
                   v-model="form.valor_principal"
                   type="number"
                   step="0.01"
                   min="0"
                   @input="stepErrorMessage = ''"
-                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
@@ -737,12 +764,11 @@ onBeforeUnmount(() => {
                 <label class="block text-sm font-medium mb-1">
                   Taxa de juros (%)
                 </label>
-                <input
+                <Input
                   v-model="form.taxa_juros_mensal"
                   type="number"
                   step="0.01"
                   min="0"
-                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
@@ -750,51 +776,64 @@ onBeforeUnmount(() => {
                 <label class="block text-sm font-medium mb-1">
                   Quantidade de parcelas <span class="text-red-500">*</span>
                 </label>
-                <input
+                <Input
                   v-model="form.quantidade_parcelas"
                   type="number"
                   min="1"
                   max="120"
                   @input="stepErrorMessage = ''"
-                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
               <div>
                 <label class="block text-sm font-medium mb-1">Periodicidade</label>
-                <select
-                  v-model="form.periodicidade"
-                  class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
-                >
-                  <option value="diario">Diária</option>
-                  <option value="semanal">Semanal</option>
-                  <option value="quinzenal">Quinzenal</option>
-                  <option value="mensal">Mensal</option>
-                </select>
+                <Select v-model="form.periodicidade">
+                  <SelectTrigger class="w-full h-10 bg-white cursor-pointer dark:bg-gray-900">
+                    <SelectValue placeholder="Selecione a periodicidade" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem
+                        v-for="item in periodicidadeOptions"
+                        :key="item.value"
+                        :value="item.value"
+                      >
+                        {{ item.label }}
+                      </SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div v-if="form.periodicidade === 'diario'">
                 <label class="block text-sm font-medium mb-1">
                   Dias de cobrança <span class="text-red-500">*</span>
                 </label>
-                <select
-                  v-model="form.tipo_cobranca_diaria"
-                  class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
-                >
-                  <option value="seg_sex">Segunda a sexta</option>
-                  <option value="seg_sab">Segunda a sábado</option>
-                  <option value="todos_os_dias">Todos os dias (seg a dom)</option>
-                </select>
+                <Select v-model="form.tipo_cobranca_diaria">
+                  <SelectTrigger class="w-full h-10 bg-white cursor-pointer dark:bg-gray-900">
+                    <SelectValue placeholder="Selecione os dias" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem
+                        v-for="item in tipoCobrancaDiariaOptions"
+                        :key="item.value"
+                        :value="item.value"
+                      >
+                        {{ item.label }}
+                      </SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div>
                 <label class="block text-sm font-medium mb-1">
                   Data de contratação <span class="text-red-500">*</span>
                 </label>
-                <input
+                <Input
                   v-model="form.data_contratacao"
                   type="date"
-                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
@@ -802,35 +841,40 @@ onBeforeUnmount(() => {
                 <label class="block text-sm font-medium mb-1">
                   Primeiro vencimento <span class="text-red-500">*</span>
                 </label>
-                <input
+                <Input
                   v-model="form.primeiro_vencimento"
                   type="date"
-                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
               <div>
                 <label class="block text-sm font-medium mb-1">Taxa de abertura (R$)</label>
-                <input
+                <Input
                   v-model="form.taxa_abertura"
                   type="number"
                   step="0.01"
                   min="0"
-                  class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
               <div>
                 <label class="block text-sm font-medium mb-1">Status</label>
-                <select
-                  v-model="form.status"
-                  class="w-full h-10 rounded-md border bg-white px-3 text-sm cursor-pointer dark:bg-gray-900"
-                >
-                  <option value="ativo">Ativo</option>
-                  <option value="pendente">Pendente</option>
-                  <option value="quitado">Quitado</option>
-                  <option value="cancelado">Cancelado</option>
-                </select>
+                <Select v-model="form.status">
+                  <SelectTrigger class="w-full h-10 bg-white cursor-pointer dark:bg-gray-900">
+                    <SelectValue placeholder="Selecione o status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem
+                        v-for="item in statusOptions"
+                        :key="item.value"
+                        :value="item.value"
+                      >
+                        {{ item.label }}
+                      </SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -839,59 +883,54 @@ onBeforeUnmount(() => {
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                 <div>
                   <label class="block text-sm font-medium mb-1">Multa (%)</label>
-                  <input
+                  <Input
                     v-model="form.multa_percentual"
                     type="number"
                     step="0.01"
                     min="0"
                     max="100"
-                    class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
 
                 <div>
                   <label class="block text-sm font-medium mb-1">Mora / dia (%)</label>
-                  <input
+                  <Input
                     v-model="form.mora_diaria_percentual"
                     type="number"
                     step="0.001"
                     min="0"
                     max="100"
-                    class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
 
                 <div>
                   <label class="block text-sm font-medium mb-1">Mora mín. (R$)</label>
-                  <input
+                  <Input
                     v-model="form.mora_minima"
                     type="number"
                     step="0.01"
                     min="0"
-                    class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
 
                 <div>
                   <label class="block text-sm font-medium mb-1">Carência (dias)</label>
-                  <input
+                  <Input
                     v-model="form.carencia_dias"
                     type="number"
                     step="1"
                     min="0"
                     max="365"
-                    class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
 
                 <div>
                   <label class="block text-sm font-medium mb-1">Teto (× emprestado)</label>
-                  <input
+                  <Input
                     v-model="form.teto_divida"
                     type="number"
                     step="0.01"
                     min="0"
-                    class="w-full h-10 rounded-md border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
               </div>
@@ -941,22 +980,20 @@ onBeforeUnmount(() => {
               </div>
               <div class="space-y-1">
                 <label class="block text-xs text-gray-500 dark:text-gray-400">Vencimento</label>
-                <input
+                <Input
                   v-model="parcela.vencimento"
                   type="date"
                   @change="parcelasEditadasManualmente = true"
-                  class="h-10 w-full rounded-md border px-3 text-sm"
                 />
               </div>
               <div class="space-y-1">
                 <label class="block text-xs text-gray-500 dark:text-gray-400">Valor (R$)</label>
-                <input
+                <Input
                   v-model.number="parcela.valor"
                   type="number"
                   step="0.01"
                   min="0"
                   @input="parcelasEditadasManualmente = true"
-                  class="h-10 w-full rounded-md border px-3 text-sm"
                 />
               </div>
             </div>
@@ -982,21 +1019,21 @@ onBeforeUnmount(() => {
                 >
                   <td class="px-4 py-2.5 font-medium">{{ index + 1 }}</td>
                   <td class="px-4 py-2.5">
-                    <input
+                    <Input
                       v-model="parcela.vencimento"
                       type="date"
+                      class="h-9"
                       @change="parcelasEditadasManualmente = true"
-                      class="h-9 rounded-md border px-2.5 text-sm"
                     />
                   </td>
                   <td class="px-4 py-2.5">
-                    <input
+                    <Input
                       v-model.number="parcela.valor"
                       type="number"
                       step="0.01"
                       min="0"
+                      class="h-9 w-36"
                       @input="parcelasEditadasManualmente = true"
-                      class="h-9 w-36 rounded-md border px-2.5 text-sm"
                     />
                   </td>
                 </tr>

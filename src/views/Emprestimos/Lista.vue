@@ -2,6 +2,15 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/services/api'
 import { Icon } from '@iconify/vue'
@@ -119,6 +128,7 @@ interface ResumoReparcelamento {
 const MAX_PAGES_FALLBACK = 20
 const STORAGE_TEMPLATE_KEY = 'creddih_whatsapp_template_cobranca_v1'
 const STORAGE_PIX_COBRADOR_KEY = 'creddih_whatsapp_pix_cobrador_v1'
+const SENTINEL_TODAS = '__all__'
 
 const LABELS_DIA_SEMANA: Record<number, string> = {
   1: 'Seg',
@@ -136,6 +146,35 @@ const PRESETS_DIAS_COBRANCA: Record<string, number[]> = {
   todos_os_dias: [1, 2, 3, 4, 5, 6, 7],
   todos: [1, 2, 3, 4, 5, 6, 7],
 }
+
+const periodicidadeFilterOptions = [
+  { value: SENTINEL_TODAS, label: 'Todas' },
+  { value: 'diaria', label: 'Diária' },
+  { value: 'semanal', label: 'Semanal' },
+  { value: 'quinzenal', label: 'Quinzenal' },
+  { value: 'mensal', label: 'Mensal' },
+]
+
+const statusFilterOptions = [
+  { value: SENTINEL_TODAS, label: 'Todos' },
+  { value: 'ativo', label: 'Ativo' },
+  { value: 'atrasado', label: 'Atrasado' },
+  { value: 'quitado', label: 'Quitado' },
+]
+
+const reparcelarPeriodicidadeOptions = [
+  { value: 'mensal', label: 'Mensal' },
+  { value: 'quinzenal', label: 'Quinzenal' },
+  { value: 'semanal', label: 'Semanal' },
+  { value: 'diario', label: 'Diária' },
+]
+
+const reparcelarCobrancaDiariaOptions = [
+  { value: 'seg_sex', label: 'Segunda a sexta' },
+  { value: 'seg_sab', label: 'Segunda a sábado' },
+  { value: 'todos_os_dias', label: 'Todos os dias' },
+  { value: 'personalizado', label: 'Personalizado' },
+]
 
 const TEMPLATE_COBRANCA_PADRAO = [
   'Olá {{cliente}}, tudo bem?',
@@ -254,6 +293,20 @@ const total = ref(0)
 const lastPage = ref(1)
 const fromItem = ref<number | null>(null)
 const toItem = ref<number | null>(null)
+
+const periodicidadeFilterModel = computed({
+  get: () => periodicidadeFilter.value || SENTINEL_TODAS,
+  set: (val: string) => {
+    periodicidadeFilter.value = val === SENTINEL_TODAS ? '' : val
+  },
+})
+
+const statusFilterModel = computed({
+  get: () => statusFilter.value || SENTINEL_TODAS,
+  set: (val: string) => {
+    statusFilter.value = val === SENTINEL_TODAS ? '' : val
+  },
+})
 
 const emprestimoSelecionado = ref<Emprestimo | null>(null)
 
@@ -1129,40 +1182,52 @@ onMounted(() => {
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div class="min-w-0 flex-1">
             <label class="mb-1 block text-xs font-medium text-slate-600">Buscar</label>
-            <input
+            <Input
               v-model="search"
               type="text"
               placeholder="ID, cliente, CPF ou valor..."
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
               @keydown.enter.prevent="dispararBusca"
             />
           </div>
 
           <div class="w-full shrink-0 sm:w-44">
             <label class="mb-1 block text-xs font-medium text-slate-600">Periodicidade</label>
-            <select
-              v-model="periodicidadeFilter"
-              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-            >
-              <option value="">Todas</option>
-              <option value="diaria">Diária</option>
-              <option value="semanal">Semanal</option>
-              <option value="quinzenal">Quinzenal</option>
-              <option value="mensal">Mensal</option>
-            </select>
+            <Select v-model="periodicidadeFilterModel">
+              <SelectTrigger class="w-full h-10 bg-white cursor-pointer">
+                <SelectValue placeholder="Todas" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem
+                    v-for="item in periodicidadeFilterOptions"
+                    :key="item.value"
+                    :value="item.value"
+                  >
+                    {{ item.label }}
+                  </SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </div>
 
           <div class="w-full shrink-0 sm:w-44">
             <label class="mb-1 block text-xs font-medium text-slate-600">Status</label>
-            <select
-              v-model="statusFilter"
-              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-            >
-              <option value="">Todos</option>
-              <option value="ativo">Ativo</option>
-              <option value="atrasado">Atrasado</option>
-              <option value="quitado">Quitado</option>
-            </select>
+            <Select v-model="statusFilterModel">
+              <SelectTrigger class="w-full h-10 bg-white cursor-pointer">
+                <SelectValue placeholder="Todos" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem
+                    v-for="item in statusFilterOptions"
+                    :key="item.value"
+                    :value="item.value"
+                  >
+                    {{ item.label }}
+                  </SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </div>
 
           <button
@@ -1665,35 +1730,40 @@ onMounted(() => {
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">Novas parcelas</label>
-                <input
+                <Input
                   v-model.number="formReparcelar.quantidade_parcelas"
                   type="number"
                   min="1"
                   max="120"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                 />
               </div>
 
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">1º vencimento</label>
-                <input
+                <Input
                   v-model="formReparcelar.primeiro_vencimento"
                   type="date"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                 />
               </div>
 
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">Periodicidade</label>
-                <select
-                  v-model="formReparcelar.periodicidade"
-                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-                >
-                  <option value="mensal">Mensal</option>
-                  <option value="quinzenal">Quinzenal</option>
-                  <option value="semanal">Semanal</option>
-                  <option value="diario">Diária</option>
-                </select>
+                <Select v-model="formReparcelar.periodicidade">
+                  <SelectTrigger class="w-full h-10 bg-white cursor-pointer">
+                    <SelectValue placeholder="Selecione" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem
+                        v-for="item in reparcelarPeriodicidadeOptions"
+                        :key="item.value"
+                        :value="item.value"
+                      >
+                        {{ item.label }}
+                      </SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
@@ -1703,15 +1773,22 @@ onMounted(() => {
             >
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">Cobrança diária</label>
-                <select
-                  v-model="formReparcelar.tipo_cobranca_diaria"
-                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-                >
-                  <option value="seg_sex">Segunda a sexta</option>
-                  <option value="seg_sab">Segunda a sábado</option>
-                  <option value="todos_os_dias">Todos os dias</option>
-                  <option value="personalizado">Personalizado</option>
-                </select>
+                <Select v-model="formReparcelar.tipo_cobranca_diaria">
+                  <SelectTrigger class="w-full h-10 bg-white cursor-pointer">
+                    <SelectValue placeholder="Selecione" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem
+                        v-for="item in reparcelarCobrancaDiariaOptions"
+                        :key="item.value"
+                        :value="item.value"
+                      >
+                        {{ item.label }}
+                      </SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div v-if="formReparcelar.tipo_cobranca_diaria === 'personalizado'" class="flex flex-wrap gap-1.5">
@@ -1735,12 +1812,11 @@ onMounted(() => {
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">Taxa juros mensal (%)</label>
-                <input
+                <Input
                   v-model.number="formReparcelar.taxa_juros_mensal"
                   type="number"
                   step="0.01"
                   min="0"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                 />
               </div>
             </div>
@@ -1748,43 +1824,39 @@ onMounted(() => {
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">Acréscimo (R$)</label>
-                <input
+                <Input
                   v-model.number="formReparcelar.valor_acrescimo"
                   type="number"
                   step="0.01"
                   min="0"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                 />
               </div>
 
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">Desconto (R$)</label>
-                <input
+                <Input
                   v-model.number="formReparcelar.valor_desconto"
                   type="number"
                   step="0.01"
                   min="0"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                 />
               </div>
 
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">Entrada (R$)</label>
-                <input
+                <Input
                   v-model.number="formReparcelar.valor_entrada"
                   type="number"
                   step="0.01"
                   min="0"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                 />
               </div>
 
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">Data da entrada</label>
-                <input
+                <Input
                   v-model="formReparcelar.data_entrada"
                   type="date"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                 />
               </div>
             </div>
@@ -1871,30 +1943,32 @@ onMounted(() => {
               >
                 Selecionar número para envio
               </label>
-              <select
-                id="select-numero-whatsapp"
-                v-model="telefoneSelecionadoChave"
-                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              >
-                <option
-                  v-for="op in opcoesTelefoneCobranca"
-                  :key="op.chave"
-                  :value="op.chave"
-                >
-                  {{ op.label }}
-                </option>
-                <option value="custom">Outro número (digitar manualmente)</option>
-              </select>
+              <Select v-model="telefoneSelecionadoChave">
+                <SelectTrigger id="select-numero-whatsapp" class="w-full h-10 bg-white cursor-pointer">
+                  <SelectValue placeholder="Selecione um número" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem
+                      v-for="op in opcoesTelefoneCobranca"
+                      :key="op.chave"
+                      :value="op.chave"
+                    >
+                      {{ op.label }}
+                    </SelectItem>
+                    <SelectItem value="custom">Outro número (digitar manualmente)</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
 
               <div v-if="usandoTelefonePersonalizado || opcoesTelefoneCobranca.length === 0">
                 <label class="mb-1 block text-xs font-medium text-slate-600">
                   Telefone (DDD + número)
                 </label>
-                <input
+                <Input
                   v-model="telefoneCobranca"
                   type="text"
                   placeholder="Ex.: 65999999999"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                 />
               </div>
             </div>
