@@ -709,14 +709,7 @@ function resolverPixCobrador(emprestimo: Emprestimo): string {
 }
 
 async function buscarPixConfiguracao(): Promise<string> {
-  const endpoints = [
-    '/auth/me/completo',
-    '/configuracoes',
-    '/configuracao',
-    '/perfil',
-    '/auth/me',
-    '/user',
-  ]
+  const endpoints = ['/auth/me/completo', '/auth/me']
   for (const endpoint of endpoints) {
     try {
       const { data } = await api.get(endpoint)
