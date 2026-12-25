@@ -1118,9 +1118,10 @@ onMounted(() => {
           to="/emprestimos/criar"
           title="Novo Empréstimo"
           aria-label="Novo Empréstimo"
-          class="inline-flex items-center justify-center rounded-lg bg-slate-900 p-2.5 text-white shadow-sm transition hover:bg-slate-800"
+          class="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800"
         >
           <Icon icon="lucide:plus" class="h-4 w-4" />
+          <span>Novo Empréstimo</span>
         </RouterLink>
       </div>
 
@@ -1167,16 +1168,22 @@ onMounted(() => {
           <button
             type="button"
             :disabled="loading"
-            title="Buscar"
-            aria-label="Buscar"
-            class="inline-flex shrink-0 items-center justify-center rounded-lg bg-slate-900 p-2.5 text-white transition hover:bg-slate-800 disabled:opacity-50"
+            :title="loading ? 'A buscar...' : 'Buscar'"
+            :aria-label="loading ? 'A buscar...' : 'Buscar'"
+            class="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50 sm:w-auto"
             @click="dispararBusca"
           >
             <Icon
-              :icon="loading ? 'lucide:loader-2' : 'lucide:search'"
-              class="h-4 w-4"
-              :class="{ 'animate-spin': loading }"
+              v-if="loading"
+              icon="lucide:loader-2"
+              class="hidden h-4 w-4 animate-spin sm:block"
             />
+            <Icon
+              v-else
+              icon="lucide:search"
+              class="hidden h-4 w-4 sm:block"
+            />
+            <span class="sm:hidden">{{ loading ? 'A buscar...' : 'Buscar' }}</span>
           </button>
         </div>
       </div>
@@ -1211,131 +1218,134 @@ onMounted(() => {
         {{ errorMessage }}
       </div>
 
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="divide-y divide-slate-200 md:hidden">
-          <div v-if="loading && emprestimos.length === 0" class="p-8 text-center text-sm text-slate-500">
-            A carregar empréstimos...
-          </div>
-
-          <div v-else-if="emprestimos.length === 0" class="p-8 text-center text-sm text-slate-500">
-            Nenhum empréstimo encontrado.
-          </div>
-
-          <div
-            v-for="(emprestimo, index) in emprestimos"
-            :key="emprestimo?.id ?? `emp-m-${index}`"
-            class="space-y-3 p-4"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex min-w-0 items-center gap-3">
-                <img
-                  v-if="getDocumentUrl(emprestimo.cliente?.selfie_cliente)"
-                  :src="getDocumentUrl(emprestimo.cliente?.selfie_cliente)!"
-                  :alt="nomeCliente(emprestimo)"
-                  class="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
-                  loading="lazy"
-                />
-                <div
-                  v-else
-                  class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
-                >
-                  {{ nomeCliente(emprestimo).slice(0, 2).toUpperCase() }}
-                </div>
-                <div class="min-w-0">
-                  <p class="truncate text-sm font-semibold text-slate-900">
-                    {{ nomeCliente(emprestimo) }}
-                  </p>
-                  <p class="text-xs text-slate-500">
-                    #{{ emprestimo.id }} · Cliente #{{ emprestimo.cliente_id }}
-                  </p>
-                </div>
-              </div>
-
-              <span
-                class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize"
-                :class="statusBadgeClass(emprestimo.status)"
-              >
-                {{ formatStatus(emprestimo.status) }}
-              </span>
-            </div>
-
-            <div class="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs">
-              <div class="flex justify-between gap-2">
-                <span class="text-slate-500">CPF</span>
-                <span class="font-medium text-slate-800">{{ formatCpf(emprestimo.cliente?.cpf) }}</span>
-              </div>
-              <div class="flex justify-between gap-2">
-                <span class="text-slate-500">Principal</span>
-                <span class="font-medium text-slate-900">{{ formatMoney(emprestimo.valor_principal) }}</span>
-              </div>
-              <div class="flex justify-between gap-2">
-                <span class="text-slate-500">Parcelas</span>
-                <span class="font-medium text-slate-900">
-                  {{ emprestimo.quantidade_parcelas }}x de {{ formatMoney(emprestimo.valor_parcela) }}
-                </span>
-              </div>
-              <div class="flex justify-between gap-2">
-                <span class="text-slate-500">Valor Total</span>
-                <span class="font-semibold text-slate-900">{{ formatMoney(emprestimo.valor_total) }}</span>
-              </div>
-              <div class="flex justify-between gap-2">
-                <span class="text-slate-500">1º Vencimento</span>
-                <span class="font-medium text-slate-800">{{ formatDate(emprestimo.primeiro_vencimento) }}</span>
-              </div>
-            </div>
-
-            <div class="flex flex-col gap-2">
-              <button
-                type="button"
-                class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
-                @click="abrirDetalhes(emprestimo)"
-              >
-                <Icon icon="lucide:eye" class="h-4 w-4" />
-                <span>Detalhes</span>
-              </button>
-
-              <button
-                v-if="podePagarParcela(emprestimo)"
-                type="button"
-                class="flex w-full items-center justify-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-800 transition hover:bg-amber-100"
-                @click="abrirModalReparcelar(emprestimo)"
-              >
-                <Icon icon="lucide:repeat" class="h-4 w-4" />
-                <span>Reparcelar</span>
-              </button>
-
-              <button
-                v-if="podePagarParcela(emprestimo)"
-                type="button"
-                class="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-medium text-emerald-700 transition hover:bg-slate-100"
-                @click="abrirModalCobranca(emprestimo)"
-              >
-                <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
-                <span>Cobrar no WhatsApp</span>
-              </button>
-
-              <RouterLink
-                v-if="podePagarParcela(emprestimo)"
-                :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
-                class="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-3 py-2.5 text-xs font-medium text-white transition hover:bg-slate-800"
-              >
-                <Icon icon="lucide:banknote" class="h-4 w-4" />
-                <span>Pagar Parcela</span>
-              </RouterLink>
-
-              <button
-                v-if="podeExcluirEmprestimo(emprestimo)"
-                type="button"
-                class="flex w-full items-center justify-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100"
-                @click="abrirModalExcluir(emprestimo)"
-              >
-                <Icon icon="lucide:trash-2" class="h-4 w-4" />
-                <span>Excluir</span>
-              </button>
-            </div>
-          </div>
+      <!-- Mobile: Cards separados -->
+      <div class="space-y-3 md:hidden">
+        <div
+          v-if="loading && emprestimos.length === 0"
+          class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
+        >
+          A carregar empréstimos...
         </div>
 
+        <div
+          v-else-if="emprestimos.length === 0"
+          class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
+        >
+          Nenhum empréstimo encontrado.
+        </div>
+
+        <div
+          v-for="(emprestimo, index) in emprestimos"
+          :key="emprestimo?.id ?? `emp-m-${index}`"
+          class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-3">
+              <img
+                v-if="getDocumentUrl(emprestimo.cliente?.selfie_cliente)"
+                :src="getDocumentUrl(emprestimo.cliente?.selfie_cliente)!"
+                :alt="nomeCliente(emprestimo)"
+                class="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
+                loading="lazy"
+              />
+              <div
+                v-else
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
+              >
+                {{ nomeCliente(emprestimo).slice(0, 2).toUpperCase() }}
+              </div>
+              <div class="min-w-0">
+                <p class="truncate text-sm font-semibold text-slate-900">
+                  {{ nomeCliente(emprestimo) }}
+                </p>
+                <p class="text-xs text-slate-500">
+                  #{{ emprestimo.id }} · Cliente #{{ emprestimo.cliente_id }}
+                </p>
+              </div>
+            </div>
+
+            <span
+              class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize"
+              :class="statusBadgeClass(emprestimo.status)"
+            >
+              {{ formatStatus(emprestimo.status) }}
+            </span>
+          </div>
+
+          <div class="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs">
+            <div class="flex justify-between gap-2">
+              <span class="text-slate-500">CPF</span>
+              <span class="font-medium text-slate-800">{{ formatCpf(emprestimo.cliente?.cpf) }}</span>
+            </div>
+            <div class="flex justify-between gap-2">
+              <span class="text-slate-500">Principal</span>
+              <span class="font-medium text-slate-900">{{ formatMoney(emprestimo.valor_principal) }}</span>
+            </div>
+            <div class="flex justify-between gap-2">
+              <span class="text-slate-500">Parcelas</span>
+              <span class="font-medium text-slate-900">
+                {{ emprestimo.quantidade_parcelas }}x de {{ formatMoney(emprestimo.valor_parcela) }}
+              </span>
+            </div>
+            <div class="flex justify-between gap-2">
+              <span class="text-slate-500">Valor Total</span>
+              <span class="font-semibold text-slate-900">{{ formatMoney(emprestimo.valor_total) }}</span>
+            </div>
+            <div class="flex justify-between gap-2">
+              <span class="text-slate-500">1º Vencimento</span>
+              <span class="font-medium text-slate-800">{{ formatDate(emprestimo.primeiro_vencimento) }}</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <button
+              type="button"
+              class="flex w-full items-center justify-center rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+              @click="abrirDetalhes(emprestimo)"
+            >
+              Detalhes
+            </button>
+
+            <button
+              v-if="podePagarParcela(emprestimo)"
+              type="button"
+              class="flex w-full items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-800 transition hover:bg-amber-100"
+              @click="abrirModalReparcelar(emprestimo)"
+            >
+              Reparcelar
+            </button>
+
+            <button
+              v-if="podePagarParcela(emprestimo)"
+              type="button"
+              class="flex w-full items-center justify-center rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-medium text-emerald-700 transition hover:bg-slate-100"
+              @click="abrirModalCobranca(emprestimo)"
+            >
+              Cobrar no WhatsApp
+            </button>
+
+            <RouterLink
+              v-if="podePagarParcela(emprestimo)"
+              :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
+              class="flex w-full items-center justify-center rounded-lg bg-slate-900 px-3 py-2.5 text-xs font-medium text-white transition hover:bg-slate-800"
+            >
+              Pagar Parcela
+            </RouterLink>
+
+            <button
+              v-if="podeExcluirEmprestimo(emprestimo)"
+              type="button"
+              class="flex w-full items-center justify-center rounded-lg border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100"
+              @click="abrirModalExcluir(emprestimo)"
+            >
+              Excluir
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop + Paginação -->
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div class="hidden overflow-x-auto md:block">
           <Table class="divide-y divide-slate-200 text-left text-sm">
             <TableHeader class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
