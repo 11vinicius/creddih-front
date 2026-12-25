@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -1167,15 +1168,15 @@ onMounted(() => {
             {{ total }} {{ total === 1 ? 'empréstimo encontrado' : 'empréstimos encontrados' }}
           </p>
         </div>
-        <RouterLink
+        <Button
+          :as="RouterLink"
           to="/emprestimos/criar"
           title="Novo Empréstimo"
           aria-label="Novo Empréstimo"
-          class="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800"
+          class="bg-slate-900 text-white hover:bg-slate-800"
         >
-          <Icon icon="lucide:plus" class="h-4 w-4" />
           <span>Novo Empréstimo</span>
-        </RouterLink>
+        </Button>
       </div>
 
       <div class="rounded-xl border border-slate-200 bg-white p-4">
@@ -1193,7 +1194,7 @@ onMounted(() => {
           <div class="w-full shrink-0 sm:w-44">
             <label class="mb-1 block text-xs font-medium text-slate-600">Periodicidade</label>
             <Select v-model="periodicidadeFilterModel">
-              <SelectTrigger class="w-full h-10 bg-white cursor-pointer">
+              <SelectTrigger class="h-10 w-full cursor-pointer bg-white">
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
               <SelectContent>
@@ -1213,7 +1214,7 @@ onMounted(() => {
           <div class="w-full shrink-0 sm:w-44">
             <label class="mb-1 block text-xs font-medium text-slate-600">Status</label>
             <Select v-model="statusFilterModel">
-              <SelectTrigger class="w-full h-10 bg-white cursor-pointer">
+              <SelectTrigger class="h-10 w-full cursor-pointer bg-white">
                 <SelectValue placeholder="Todos" />
               </SelectTrigger>
               <SelectContent>
@@ -1230,12 +1231,12 @@ onMounted(() => {
             </Select>
           </div>
 
-          <button
+          <Button
             type="button"
             :disabled="loading"
             :title="loading ? 'A buscar...' : 'Buscar'"
             :aria-label="loading ? 'A buscar...' : 'Buscar'"
-            class="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50 sm:w-auto"
+            class="w-full shrink-0 bg-slate-900 text-white hover:bg-slate-800 sm:w-auto"
             @click="dispararBusca"
           >
             <Icon
@@ -1249,7 +1250,7 @@ onMounted(() => {
               class="hidden h-4 w-4 sm:block"
             />
             <span class="sm:hidden">{{ loading ? 'A buscar...' : 'Buscar' }}</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -1258,15 +1259,17 @@ onMounted(() => {
         class="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
       >
         <span>{{ feedbackGlobal }}</span>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           title="Fechar"
           aria-label="Fechar"
-          class="rounded-md p-1 text-emerald-800 hover:bg-emerald-100"
+          class="text-emerald-800 hover:bg-emerald-100"
           @click="feedbackGlobal = null"
         >
           <Icon icon="lucide:x" class="h-4 w-4" />
-        </button>
+        </Button>
       </div>
 
       <div
@@ -1363,48 +1366,58 @@ onMounted(() => {
           </div>
 
           <div class="flex flex-col gap-2">
-            <button
+            <Button
               type="button"
-              class="flex w-full items-center justify-center rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+              variant="outline"
+              size="sm"
+              class="w-full text-xs"
               @click="abrirDetalhes(emprestimo)"
             >
               Detalhes
-            </button>
+            </Button>
 
-            <button
+            <Button
               v-if="podePagarParcela(emprestimo)"
               type="button"
-              class="flex w-full items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-800 transition hover:bg-amber-100"
+              variant="outline"
+              size="sm"
+              class="w-full border-amber-300 bg-amber-50 text-xs text-amber-800 hover:bg-amber-100"
               @click="abrirModalReparcelar(emprestimo)"
             >
               Reparcelar
-            </button>
+            </Button>
 
-            <button
+            <Button
               v-if="podePagarParcela(emprestimo)"
               type="button"
-              class="flex w-full items-center justify-center rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-medium text-emerald-700 transition hover:bg-slate-100"
+              variant="outline"
+              size="sm"
+              class="w-full text-xs text-emerald-700"
               @click="abrirModalCobranca(emprestimo)"
             >
               Cobrar no WhatsApp
-            </button>
+            </Button>
 
-            <RouterLink
+            <Button
               v-if="podePagarParcela(emprestimo)"
+              :as="RouterLink"
               :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
-              class="flex w-full items-center justify-center rounded-lg bg-slate-900 px-3 py-2.5 text-xs font-medium text-white transition hover:bg-slate-800"
+              size="sm"
+              class="w-full bg-slate-900 text-xs text-white hover:bg-slate-800"
             >
               Pagar Parcela
-            </RouterLink>
+            </Button>
 
-            <button
+            <Button
               v-if="podeExcluirEmprestimo(emprestimo)"
               type="button"
-              class="flex w-full items-center justify-center rounded-lg border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100"
+              variant="outline"
+              size="sm"
+              class="w-full border-rose-300 bg-rose-50 text-xs text-rose-700 hover:bg-rose-100"
               @click="abrirModalExcluir(emprestimo)"
             >
               Excluir
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -1501,58 +1514,68 @@ onMounted(() => {
 
                 <TableCell class="whitespace-nowrap px-4 py-3 text-right">
                   <div class="grid grid-cols-2 items-center gap-2">
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="icon-sm"
                       title="Detalhes"
                       aria-label="Detalhes"
-                      class="flex items-center justify-center rounded-lg border border-slate-300 p-2 text-slate-700 transition hover:bg-slate-100"
+                      class="w-full"
                       @click="abrirDetalhes(emprestimo)"
                     >
                       <Icon icon="lucide:eye" class="h-4 w-4" />
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                       v-if="podePagarParcela(emprestimo)"
                       type="button"
+                      variant="outline"
+                      size="icon-sm"
                       title="Reparcelar"
                       aria-label="Reparcelar"
-                      class="flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-700 transition hover:bg-amber-100"
+                      class="w-full border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100"
                       @click="abrirModalReparcelar(emprestimo)"
                     >
                       <Icon icon="lucide:repeat" class="h-4 w-4" />
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button
                       v-if="podePagarParcela(emprestimo)"
                       type="button"
+                      variant="outline"
+                      size="icon-sm"
                       title="WhatsApp"
                       aria-label="WhatsApp"
-                      class="flex items-center justify-center rounded-lg border border-slate-300 p-2 text-emerald-600 transition hover:bg-slate-100"
+                      class="w-full text-emerald-600"
                       @click="abrirModalCobranca(emprestimo)"
                     >
                       <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
-                    </button>
+                    </Button>
 
-                    <RouterLink
+                    <Button
                       v-if="podePagarParcela(emprestimo)"
+                      :as="RouterLink"
                       :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
+                      size="icon-sm"
                       title="Pagar Parcela"
                       aria-label="Pagar Parcela"
-                      class="flex items-center justify-center rounded-lg bg-slate-900 p-2 text-white transition hover:bg-slate-800"
+                      class="w-full bg-slate-900 text-white hover:bg-slate-800"
                     >
                       <Icon icon="lucide:banknote" class="h-4 w-4" />
-                    </RouterLink>
+                    </Button>
 
-                    <button
+                    <Button
                       v-if="podeExcluirEmprestimo(emprestimo)"
                       type="button"
+                      variant="outline"
+                      size="icon-sm"
                       title="Excluir empréstimo"
                       aria-label="Excluir empréstimo"
-                      class="flex items-center justify-center rounded-lg border border-rose-300 bg-rose-50 p-2 text-rose-700 transition hover:bg-rose-100"
+                      class="w-full border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100"
                       @click="abrirModalExcluir(emprestimo)"
                     >
                       <Icon icon="lucide:trash-2" class="h-4 w-4" />
-                    </button>
+                    </Button>
                   </div>
                 </TableCell>
               </TableRow>
@@ -1572,43 +1595,44 @@ onMounted(() => {
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon-xs"
               :disabled="currentPage <= 1 || loading"
               title="Anterior"
               aria-label="Anterior"
-              class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              class="bg-white"
               @click="goToPage(currentPage - 1)"
             >
               <Icon icon="lucide:chevron-left" class="h-4 w-4" />
-            </button>
+            </Button>
 
-            <button
+            <Button
               v-for="page in lastPage"
               :key="page"
               type="button"
+              size="xs"
+              :variant="page === currentPage ? 'default' : 'outline'"
               :disabled="loading"
-              class="rounded-lg border px-3 py-1.5 font-medium transition"
-              :class="
-                page === currentPage
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-              "
+              :class="page === currentPage ? 'bg-slate-900 text-white' : 'bg-white'"
               @click="goToPage(page)"
             >
               {{ page }}
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon-xs"
               :disabled="currentPage >= lastPage || loading"
               title="Próximo"
               aria-label="Próximo"
-              class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              class="bg-white"
               @click="goToPage(currentPage + 1)"
             >
               <Icon icon="lucide:chevron-right" class="h-4 w-4" />
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -1630,16 +1654,17 @@ onMounted(() => {
                   Esta ação não pode ser desfeita.
                 </p>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 :disabled="excluindo"
                 title="Fechar"
                 aria-label="Fechar"
-                class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
                 @click="fecharModalExcluir"
               >
                 <Icon icon="lucide:x" class="h-4 w-4" />
-              </button>
+              </Button>
             </div>
 
             <div class="mt-4 space-y-3 text-sm text-slate-700">
@@ -1660,18 +1685,22 @@ onMounted(() => {
           </div>
 
           <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-4 sm:mt-4 sm:border-t-0 sm:pt-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               :disabled="excluindo"
-              class="flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:flex-initial sm:py-2"
+              class="flex-1 sm:flex-initial"
               @click="fecharModalExcluir"
             >
               Cancelar
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="destructive"
+              size="sm"
               :disabled="excluindo"
-              class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2.5 text-xs font-medium text-white hover:bg-rose-700 disabled:opacity-50 sm:flex-initial sm:py-2"
+              class="flex-1 sm:flex-initial"
               @click="confirmarExclusao"
             >
               <Icon
@@ -1680,7 +1709,7 @@ onMounted(() => {
                 :class="{ 'animate-spin': excluindo }"
               />
               {{ excluindo ? 'A excluir...' : 'Confirmar exclusão' }}
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -1702,15 +1731,16 @@ onMounted(() => {
                 <strong class="text-slate-800">{{ formatMoney(calcularSaldoEstimadoEmAberto(emprestimoReparcelar)) }}</strong>
               </p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               title="Fechar"
               aria-label="Fechar"
-              class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
               @click="fecharModalReparcelar"
             >
               <Icon icon="lucide:x" class="h-4 w-4" />
-            </button>
+            </Button>
           </div>
 
           <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-sm sm:px-6">
@@ -1749,7 +1779,7 @@ onMounted(() => {
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">Periodicidade</label>
                 <Select v-model="formReparcelar.periodicidade">
-                  <SelectTrigger class="w-full h-10 bg-white cursor-pointer">
+                  <SelectTrigger class="h-10 w-full cursor-pointer bg-white">
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1774,7 +1804,7 @@ onMounted(() => {
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">Cobrança diária</label>
                 <Select v-model="formReparcelar.tipo_cobranca_diaria">
-                  <SelectTrigger class="w-full h-10 bg-white cursor-pointer">
+                  <SelectTrigger class="h-10 w-full cursor-pointer bg-white">
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1792,20 +1822,21 @@ onMounted(() => {
               </div>
 
               <div v-if="formReparcelar.tipo_cobranca_diaria === 'personalizado'" class="flex flex-wrap gap-1.5">
-                <button
+                <Button
                   v-for="dia in [1, 2, 3, 4, 5, 6, 7]"
                   :key="dia"
                   type="button"
-                  class="rounded-md border px-2.5 py-1 text-xs font-medium"
+                  size="xs"
+                  :variant="formReparcelar.dias_cobranca.includes(dia) ? 'default' : 'outline'"
                   :class="
                     formReparcelar.dias_cobranca.includes(dia)
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-300 bg-white text-slate-700'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-white text-slate-700'
                   "
                   @click="toggleDiaReparcelar(dia)"
                 >
                   {{ LABELS_DIA_SEMANA[dia] }}
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -1880,22 +1911,25 @@ onMounted(() => {
           </div>
 
           <div class="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-5 py-4 sm:px-6">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon"
               :disabled="reparcelando"
               title="Fechar"
               aria-label="Fechar"
-              class="inline-flex flex-1 items-center justify-center rounded-lg border border-slate-300 p-2.5 text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:flex-initial"
+              class="flex-1 sm:flex-initial"
               @click="fecharModalReparcelar"
             >
               <Icon icon="lucide:x" class="h-4 w-4" />
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              size="icon"
               :disabled="reparcelando"
               title="Confirmar Reparcelamento"
               aria-label="Confirmar Reparcelamento"
-              class="inline-flex flex-1 items-center justify-center rounded-lg bg-amber-600 p-2.5 text-white hover:bg-amber-700 disabled:opacity-50 sm:flex-initial"
+              class="flex-1 bg-amber-600 text-white hover:bg-amber-700 sm:flex-initial"
               @click="confirmarReparcelamento"
             >
               <Icon
@@ -1903,7 +1937,7 @@ onMounted(() => {
                 class="h-4 w-4"
                 :class="{ 'animate-spin': reparcelando }"
               />
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -1924,15 +1958,16 @@ onMounted(() => {
                 {{ nomeCliente(emprestimoCobranca) }} · Cliente #{{ emprestimoCobranca.cliente_id }}
               </p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-xs"
               title="Fechar"
               aria-label="Fechar"
-              class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
               @click="fecharModalCobranca"
             >
               <Icon icon="lucide:x" class="h-4 w-4" />
-            </button>
+            </Button>
           </div>
 
           <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-sm sm:px-6">
@@ -1944,7 +1979,7 @@ onMounted(() => {
                 Selecionar número para envio
               </label>
               <Select v-model="telefoneSelecionadoChave">
-                <SelectTrigger id="select-numero-whatsapp" class="w-full h-10 bg-white cursor-pointer">
+                <SelectTrigger id="select-numero-whatsapp" class="h-10 w-full cursor-pointer bg-white">
                   <SelectValue placeholder="Selecione um número" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1977,38 +2012,44 @@ onMounted(() => {
               <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <label class="text-xs font-medium text-slate-600">Modelo com variáveis</label>
                 <div class="flex gap-2">
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="icon-xs"
                     title="Restaurar padrão"
                     aria-label="Restaurar padrão"
-                    class="rounded-md border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
+                    class="text-slate-600"
                     @click="restaurarTemplatePadrao"
                   >
                     <Icon icon="lucide:rotate-ccw" class="h-3.5 w-3.5" />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="icon-xs"
                     title="Guardar modelo"
                     aria-label="Guardar modelo"
-                    class="rounded-md border border-slate-200 p-1.5 text-slate-900 hover:bg-slate-100"
+                    class="text-slate-900"
                     @click="salvarTemplatePadrao"
                   >
                     <Icon icon="lucide:save" class="h-3.5 w-3.5" />
-                  </button>
+                  </Button>
                 </div>
               </div>
 
               <div class="mb-2 flex flex-wrap gap-1.5">
-                <button
+                <Button
                   v-for="v in VARIAVEIS_DISPONIVEIS"
                   :key="v.key"
                   type="button"
+                  variant="outline"
+                  size="xs"
                   :title="v.label"
-                  class="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700 hover:bg-slate-100"
+                  class="h-auto bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700"
                   @click="inserirVariavelNoTemplate(v.key)"
                 >
                   {{ v.token }}
-                </button>
+                </Button>
               </div>
 
               <textarea
@@ -2053,24 +2094,27 @@ onMounted(() => {
           </div>
 
           <div class="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-5 py-4 sm:px-6">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon"
               title="Cancelar"
               aria-label="Cancelar"
-              class="inline-flex flex-1 items-center justify-center rounded-lg border border-slate-300 p-2.5 text-slate-700 hover:bg-slate-50 sm:flex-initial"
+              class="flex-1 sm:flex-initial"
               @click="fecharModalCobranca"
             >
               <Icon icon="lucide:x" class="h-4 w-4" />
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              size="icon"
               title="Enviar no WhatsApp"
               aria-label="Enviar no WhatsApp"
-              class="inline-flex flex-1 items-center justify-center rounded-lg bg-emerald-600 p-2.5 text-white hover:bg-emerald-700 sm:flex-initial"
+              class="flex-1 bg-emerald-600 text-white hover:bg-emerald-700 sm:flex-initial"
               @click="dispararWhatsAppModal"
             >
               <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -2096,15 +2140,17 @@ onMounted(() => {
                 </span>
               </div>
 
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 title="Fechar detalhes"
                 aria-label="Fechar detalhes"
-                class="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                class="shrink-0 text-slate-500 hover:text-slate-900"
                 @click="fecharDetalhes"
               >
                 <Icon icon="lucide:x" class="h-4 w-4" />
-              </button>
+              </Button>
             </div>
 
             <p class="mt-1 text-sm text-slate-500">

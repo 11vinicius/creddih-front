@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -317,14 +318,15 @@ onBeforeUnmount(() => {
             {{ total }} {{ total === 1 ? 'cliente encontrado' : 'clientes encontrados' }}
           </p>
         </div>
-        <RouterLink
+        <Button
+          :as="RouterLink"
           to="/cliente/criar"
           title="Cadastrar"
           aria-label="Cadastrar"
-          class="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800"
+          class="bg-slate-900 text-white hover:bg-slate-800"
         >
           Novo Cliente
-        </RouterLink>
+        </Button>
       </div>
 
       <!-- Filtros -->
@@ -343,7 +345,7 @@ onBeforeUnmount(() => {
           <div class="w-full shrink-0 sm:w-48">
             <label class="mb-1 block text-xs font-medium text-slate-600">Status</label>
             <Select v-model="statusFilterModel">
-              <SelectTrigger class="w-full h-10 bg-white cursor-pointer">
+              <SelectTrigger class="h-10 w-full cursor-pointer bg-white">
                 <SelectValue placeholder="Todos" />
               </SelectTrigger>
               <SelectContent>
@@ -360,12 +362,12 @@ onBeforeUnmount(() => {
             </Select>
           </div>
 
-          <button
+          <Button
             type="button"
             :disabled="loading"
             :title="loading ? 'Buscando...' : 'Buscar'"
             :aria-label="loading ? 'Buscando...' : 'Buscar'"
-            class="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-50 sm:w-auto"
+            class="w-full shrink-0 bg-slate-900 text-white hover:bg-slate-800 sm:w-auto"
             @click="dispararBusca"
           >
             <Icon
@@ -379,7 +381,7 @@ onBeforeUnmount(() => {
               class="hidden h-4 w-4 sm:block"
             />
             <span class="sm:hidden">{{ loading ? 'Buscando...' : 'Buscar' }}</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -459,37 +461,44 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="flex flex-col gap-2">
-            <a
+            <Button
               v-if="primeiraLocalizacao(cliente)"
+              :as="'a'"
               :href="primeiraLocalizacao(cliente)!.link_maps"
               target="_blank"
               rel="noopener noreferrer"
+              variant="outline"
+              size="sm"
               :title="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
               :aria-label="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
-              class="flex w-full items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
+              class="w-full border-emerald-300 bg-emerald-50 text-xs text-emerald-700 hover:bg-emerald-100"
             >
               Mapa
-            </a>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               title="Detalhes"
               aria-label="Detalhes"
-              class="flex w-full items-center justify-center rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+              class="w-full text-xs"
               @click="abrirDetalhes(cliente)"
             >
               Detalhes
-            </button>
+            </Button>
 
-            <RouterLink
+            <Button
               v-if="isAdmin"
+              :as="RouterLink"
               :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
+              size="sm"
               title="Editar"
               aria-label="Editar"
-              class="flex w-full items-center justify-center rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-800"
+              class="w-full bg-slate-900 text-xs text-white hover:bg-slate-800"
             >
               Editar
-            </RouterLink>
+            </Button>
           </div>
         </div>
       </div>
@@ -575,39 +584,47 @@ onBeforeUnmount(() => {
                 </TableCell>
 
                 <TableCell class="whitespace-nowrap px-4 py-3 text-right">
-                  <div class="inline-flex items-center gap-1.5">
-                    <a
-                      v-if="primeiraLocalizacao(cliente)"
-                      :href="primeiraLocalizacao(cliente)!.link_maps"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      :title="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
-                      :aria-label="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
-                      class="inline-flex items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 p-2 text-emerald-700 transition hover:bg-emerald-100"
-                    >
-                      <Icon icon="lucide:map-pin" class="h-4 w-4" />
-                    </a>
+                 <div class="grid grid-cols-2 items-center gap-2">
+  <Button
+    v-if="primeiraLocalizacao(cliente)"
+    :as="'a'"
+    :href="primeiraLocalizacao(cliente)!.link_maps"
+    target="_blank"
+    rel="noopener noreferrer"
+    variant="outline"
+    size="icon-sm"
+    :title="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
+    :aria-label="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
+    class="w-full border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+  >
+    <Icon icon="lucide:map-pin" class="h-4 w-4" />
+  </Button>
 
-                    <button
-                      type="button"
-                      title="Detalhes"
-                      aria-label="Detalhes"
-                      class="inline-flex items-center justify-center rounded-lg border border-slate-300 p-2 text-slate-700 transition hover:bg-slate-100"
-                      @click="abrirDetalhes(cliente)"
-                    >
-                      <Icon icon="lucide:eye" class="h-4 w-4" />
-                    </button>
+  <Button
+    type="button"
+    variant="outline"
+    size="icon-sm"
+    title="Detalhes"
+    aria-label="Detalhes"
+    class="w-full border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
+    @click="abrirDetalhes(cliente)"
+  >
+    <Icon icon="lucide:eye" class="h-4 w-4" />
+  </Button>
 
-                    <RouterLink
-                      v-if="isAdmin"
-                      :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
-                      title="Editar"
-                      aria-label="Editar"
-                      class="inline-flex items-center justify-center rounded-lg bg-slate-900 p-2 text-white transition hover:bg-slate-800"
-                    >
-                      <Icon icon="lucide:pencil" class="h-4 w-4" />
-                    </RouterLink>
-                  </div>
+  <Button
+    v-if="isAdmin"
+    :as="RouterLink"
+    :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
+    size="icon-sm"
+    title="Editar"
+    aria-label="Editar"
+    class="w-full bg-slate-900 text-white hover:bg-slate-800"
+  >
+    <Icon icon="lucide:pencil" class="h-4 w-4" />
+  </Button>
+</div>
+  
                 </TableCell>
               </TableRow>
             </TableBody>
@@ -627,43 +644,44 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon-sm"
               :disabled="currentPage <= 1 || loading"
               title="Anterior"
               aria-label="Anterior"
-              class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              class="bg-white"
               @click="goToPage(currentPage - 1)"
             >
               <Icon icon="lucide:chevron-left" class="h-4 w-4" />
-            </button>
+            </Button>
 
-            <button
+            <Button
               v-for="page in lastPage"
               :key="page"
               type="button"
+              size="xs"
+              :variant="page === currentPage ? 'default' : 'outline'"
               :disabled="loading"
-              class="rounded-lg border px-3 py-1.5 font-medium transition"
-              :class="
-                page === currentPage
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-              "
+              :class="page === currentPage ? 'bg-slate-900 text-white' : 'bg-white'"
               @click="goToPage(page)"
             >
               {{ page }}
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon-sm"
               :disabled="currentPage >= lastPage || loading"
               title="Próximo"
               aria-label="Próximo"
-              class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              class="bg-white"
               @click="goToPage(currentPage + 1)"
             >
               <Icon icon="lucide:chevron-right" class="h-4 w-4" />
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -685,15 +703,17 @@ onBeforeUnmount(() => {
                 <span v-if="clienteSelecionado.convenio"> · {{ clienteSelecionado.convenio }}</span>
               </p>
             </div>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon-sm"
               title="Fechar detalhes"
               aria-label="Fechar detalhes"
-              class="inline-flex shrink-0 items-center justify-center rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              class="shrink-0 text-slate-500 hover:text-slate-900"
               @click="fecharDetalhes"
             >
               <Icon icon="lucide:x" class="h-4 w-4" />
-            </button>
+            </Button>
           </div>
 
           <div class="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
