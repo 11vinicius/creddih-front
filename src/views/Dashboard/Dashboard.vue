@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import { Icon } from '@iconify/vue'
 import type { ApexOptions } from 'apexcharts'
 import VueApexCharts from 'vue3-apexcharts'
 import { api } from '@/services/api'
 import { useTheme } from '@/composables/useTheme'
+import { Button } from '@/components/ui/button'
 import MetricCardRaw from '@/components/main/dashboard/ecommerce/metrics/MetricCard.vue'
 import CardHeaderRaw from '@/components/main/dashboard/ecommerce/statistics-chart/CardHeader.vue'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
@@ -305,46 +308,27 @@ const chartOptions = computed<ApexOptions>(() => ({
       </div>
 
       <!-- Botões de ação rápida -->
-      <div class="flex flex-wrap gap-3">
-        <router-link
+      <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        <Button
+          :as="RouterLink"
           :to="{ name: 'CadastrosUsuarios' }"
-          class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          size="lg"
+          class="w-full rounded-xl bg-black text-white shadow-sm hover:bg-black-700 focus-visible:ring-blue-500/40 sm:w-auto"
         >
-          <svg
-            class="h-4 w-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-            <circle cx="9" cy="7" r="4" />
-            <line x1="19" y1="8" x2="19" y2="14" />
-            <line x1="22" y1="11" x2="16" y2="11" />
-          </svg>
+          <Icon icon="lucide:user-plus" class="h-4 w-4" />
           Cadastrar Cliente
-        </router-link>
+        </Button>
 
-        <router-link
+        <Button
+          :as="RouterLink"
           :to="{ name: 'CadastrosEmprestimos' }"
-          class="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500/40 dark:border-gray-700 dark:bg-gray-900/60 dark:text-gray-200 dark:hover:bg-gray-800"
+          variant="outline"
+          size="lg"
+          class="w-full rounded-xl border-gray-200 bg-white text-gray-700 shadow-sm hover:bg-gray-50 focus-visible:ring-blue-500/40 sm:w-auto dark:border-gray-700 dark:bg-gray-900/60 dark:text-gray-200 dark:hover:bg-gray-800"
         >
-          <svg
-            class="h-4 w-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <line x1="12" y1="1" x2="12" y2="23" />
-            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-          </svg>
+          <Icon icon="lucide:circle-dollar-sign" class="h-4 w-4" />
           Cadastrar Empréstimo
-        </router-link>
+        </Button>
       </div>
 
       <div
@@ -355,7 +339,7 @@ const chartOptions = computed<ApexOptions>(() => ({
       </div>
 
       <!-- Linha superior: Baixas, Clientes e Resumo Financeiro na mesma linha -->
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12 xl:gap-6 items-stretch">
+      <div class="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-12 xl:gap-6">
         <div class="xl:col-span-3">
           <MetricCard
             class="h-full"
@@ -365,19 +349,7 @@ const chartOptions = computed<ApexOptions>(() => ({
             :direction="dashboard?.cards.baixas_pendentes.tendencia ?? 'up'"
           >
             <template #icon>
-              <svg
-                class="h-5 w-5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="6" x2="12" y2="12" />
-                <line x1="12" y1="16" x2="12.01" y2="16" />
-              </svg>
+              <Icon icon="lucide:clock-alert" class="h-5 w-5" />
             </template>
           </MetricCard>
         </div>
@@ -391,20 +363,7 @@ const chartOptions = computed<ApexOptions>(() => ({
             :direction="dashboard?.cards.clientes_cadastrados.tendencia ?? 'up'"
           >
             <template #icon>
-              <svg
-                class="h-5 w-5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
+              <Icon icon="lucide:users" class="h-5 w-5" />
             </template>
           </MetricCard>
         </div>
