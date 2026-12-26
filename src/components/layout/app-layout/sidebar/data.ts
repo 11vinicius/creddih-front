@@ -11,45 +11,44 @@ import {
 } from '@/icons/layout'
 import type { NavItem } from './types'
 
-// export const navItems: NavItem[] = [
-//   {
-//     icon: LayoutGridIcon,
-//     name: 'Dashboard',
-//     subItems: [{ name: 'Ecommerce', path: '/' }],
-//   },
-//   {
-//     icon: CalendarIcon,
-//     name: 'Calendar',
-//     path: '/calendar',
-//   },
-//   {
-//     icon: UserCircleIcon,
-//     name: 'User Profile',
-//     path: '/profile',
-//   },
-//   {
-//     icon: ListIcon,
-//     name: 'Forms',
-//     subItems: [{ name: 'Form Elements', path: '/form-elements' }],
-//   },
-//   {
-//     icon: TableIcon,
-//     name: 'Tables',
-//     subItems: [{ name: 'Basic Tables', path: '/basic-tables' }],
-//   },
-//   {
-//     icon: PageIcon,
-//     name: 'Pages',
-//     subItems: [
-//       { name: 'Blank Page', path: '/blank' },
-//       { name: '404 Error', path: '/error-404' },
-//     ],
-//   },
-// ]
+export const MANAGER_BLOCKED_PATHS = ['/', '/financeiro/pagamento']
 
+interface StoredUser {
+  roles?: unknown
+}
 
+export function normalizePath(path: string): string {
+  if (path === '/') return '/'
+  return path.replace(/\/+$/, '')
+}
 
-export const navItems: NavItem[] = [
+export function hasManagerRole(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    const raw =
+      window.sessionStorage.getItem('user') ?? window.localStorage.getItem('user')
+    if (!raw) return false
+    const parsed = JSON.parse(raw) as StoredUser
+    return Array.isArray(parsed?.roles) && parsed.roles.includes('manager')
+  } catch {
+    return false
+  }
+}
+
+export function isBlockedForManager(path?: string): boolean {
+  if (!path || !hasManagerRole()) return false
+  const normalized = normalizePath(path)
+
+  return MANAGER_BLOCKED_PATHS.some((blocked) => {
+    const normalizedBlocked = normalizePath(blocked)
+    return (
+      normalized === normalizedBlocked ||
+      (normalizedBlocked !== '/' && normalized.startsWith(`${normalizedBlocked}/`))
+    )
+  })
+}
+
+const rawNavItems: NavItem[] = [
   {
     icon: 'lucide:layout-grid',
     name: 'Dashboard',
@@ -66,45 +65,32 @@ export const navItems: NavItem[] = [
     path: '/emprestimos/',
   },
   {
-    icon: "lucide:wallet",
-    name: "Pagamentos", 
-    path: "/financeiro/pagamento" 
+    icon: 'lucide:wallet',
+    name: 'Pagamentos',
+    path: '/financeiro/pagamento',
   },
   {
-    icon: "lucide:link-2", 
-    name: "Gerar link",
-    path: "/cliente/gerar-link"
-  }
+    icon: 'lucide:link-2',
+    name: 'Gerar link',
+    path: '/cliente/gerar-link',
+  },
 ]
 
+function filterSubItems(
+  items: NonNullable<NavItem['subItems']>,
+): NonNullable<NavItem['subItems']> {
+  return items.filter((sub) => !isBlockedForManager(sub.path))
+}
 
-export const othersItems: NavItem[] = [
-  // {
-  //   icon: PieChartIcon,
-  //   name: 'Charts',
-  //   subItems: [
-  //     { name: 'Line Chart', path: '/line-chart' },
-  //     { name: 'Bar Chart', path: '/bar-chart' },
-  //   ],
-  // },
-  // {
-  //   icon: BoxIcon,
-  //   name: 'UI Elements',
-  //   subItems: [
-  //     { name: 'Alerts', path: '/alerts' },
-  //     { name: 'Avatar', path: '/avatars' },
-  //     { name: 'Badge', path: '/badge' },
-  //     { name: 'Buttons', path: '/buttons' },
-  //     { name: 'Images', path: '/images' },
-  //     { name: 'Videos', path: '/videos' },
-  //   ],
-  // },
-  // {
-  //   icon: PluginIcon,
-  //   name: 'Authentication',
-  //   subItems: [
-  //     { name: 'Sign In', path: '/signin' },
-  //     { name: 'Sign Up', path: '/signup' },
-  //   ],
-  // },
-]
+export function getNavItems(): NavItem[] {
+  return rawNavItems
+    .filter((item) => !isBlockedForManager(item.path))
+    .map((item) => ({
+      ...item,
+      subItems: item.subItems ? filterSubItems(item.subItems) : undefined,
+    }))
+}
+
+export const navItems: NavItem[] = getNavItems()
+
+export const othersItems: NavItem[] = []

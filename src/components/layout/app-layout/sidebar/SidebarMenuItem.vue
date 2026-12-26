@@ -6,6 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { SidebarMenuItem as UiSidebarMenuItem } from '@/components/ui/sidebar'
 import { ChevronDownIcon } from '@/icons/layout'
 import { cn } from '@/utils/cn'
+import { isBlockedForManager } from './data'
 import SidebarSubmenuItem from './SidebarSubmenuItem.vue'
 import type { NavItem } from './types'
 
@@ -22,9 +23,24 @@ const emit = defineEmits<{ (e: 'toggle'): void }>()
 
 const isSubItemActive = (path: string) => path === props.pathname
 
-const hasSubItems = computed(() => Boolean(props.nav.subItems?.length))
+const isItemBlocked = computed(() => {
+  // Depende de props.pathname para reavaliar em navegações SPA
+  void props.pathname
+  if (props.nav.path && isBlockedForManager(props.nav.path)) return true
+  if (props.nav.subItems?.length) {
+    return props.nav.subItems.every((subItem) => isBlockedForManager(subItem.path))
+  }
+  return false
+})
+
+const visibleSubItems = computed(() => {
+  void props.pathname
+  return props.nav.subItems?.filter((subItem) => !isBlockedForManager(subItem.path)) ?? []
+})
+
+const hasSubItems = computed(() => Boolean(visibleSubItems.value.length))
 const hasActiveChild = computed(() =>
-  Boolean(props.nav.subItems?.some((subItem) => isSubItemActive(subItem.path))),
+  Boolean(visibleSubItems.value.some((subItem) => isSubItemActive(subItem.path))),
 )
 const isDirectActive = computed(() => Boolean(props.nav.path && props.nav.path === props.pathname))
 const isItemActive = computed(() =>
@@ -46,7 +62,7 @@ const iconStateClasses = computed(() =>
 </script>
 
 <template>
-  <UiSidebarMenuItem>
+  <UiSidebarMenuItem v-if="!isItemBlocked">
     <Collapsible v-if="hasSubItems" :open="isPanelOpen" @update:open="emit('toggle')">
       <CollapsibleTrigger
         :class="
@@ -88,7 +104,7 @@ const iconStateClasses = computed(() =>
       <CollapsibleContent>
         <ul class="ms-9 mt-2 space-y-1 border-s border-[#3b82f6]/25 ps-3 dark:border-[#06b6d4]/25">
           <SidebarSubmenuItem
-            v-for="subItem in nav.subItems"
+            v-for="subItem in visibleSubItems"
             :key="subItem.name"
             :sub-item="subItem"
             :is-active="isSubItemActive(subItem.path)"
