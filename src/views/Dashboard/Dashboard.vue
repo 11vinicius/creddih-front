@@ -294,8 +294,9 @@ const chartOptions = computed<ApexOptions>(() => ({
 <template>
   <AdminLayout>
     <div class="space-y-6">
+      <!-- Boas-vindas com sombra em vez de borda -->
       <div
-        class="flex flex-col gap-1 rounded-2xl border border-gray-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-gray-800 dark:bg-white/3"
+        class="flex flex-col gap-1 rounded-2xl bg-white px-5 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:bg-white/3 dark:shadow-black/20"
       >
         <div>
           <h1 class="text-lg font-semibold text-gray-900 dark:text-white">
@@ -313,7 +314,7 @@ const chartOptions = computed<ApexOptions>(() => ({
           :as="RouterLink"
           :to="{ name: 'CadastrosUsuarios' }"
           size="lg"
-          class="w-full rounded-xl bg-black text-white shadow-sm hover:bg-black-700 focus-visible:ring-blue-500/40 sm:w-auto"
+          class="w-full rounded-xl bg-black text-white shadow-md hover:bg-black-700 focus-visible:ring-blue-500/40 sm:w-auto"
         >
           <Icon icon="lucide:user-plus" class="h-4 w-4" />
           Cadastrar Cliente
@@ -324,7 +325,7 @@ const chartOptions = computed<ApexOptions>(() => ({
           :to="{ name: 'CadastrosEmprestimos' }"
           variant="outline"
           size="lg"
-          class="w-full rounded-xl border-gray-200 bg-white text-gray-700 shadow-sm hover:bg-gray-50 focus-visible:ring-blue-500/40 sm:w-auto dark:border-gray-700 dark:bg-gray-900/60 dark:text-gray-200 dark:hover:bg-gray-800"
+          class="w-full rounded-xl border-none bg-white text-gray-700 shadow-md hover:bg-gray-50 focus-visible:ring-blue-500/40 sm:w-auto dark:bg-gray-900/60 dark:text-gray-200 dark:hover:bg-gray-800 dark:shadow-black/30"
         >
           <Icon icon="lucide:circle-dollar-sign" class="h-4 w-4" />
           Cadastrar Empréstimo
@@ -333,16 +334,16 @@ const chartOptions = computed<ApexOptions>(() => ({
 
       <div
         v-if="error"
-        class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+        class="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 shadow-sm dark:bg-red-950/40 dark:text-red-300 dark:shadow-black/20"
       >
         {{ error }}
       </div>
 
-      <!-- Linha superior: Baixas, Clientes e Resumo Financeiro na mesma linha -->
+      <!-- Linha superior: Baixas, Clientes e Resumo Financeiro com sombra -->
       <div class="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 xl:grid-cols-12 xl:gap-6">
         <div class="xl:col-span-3">
           <MetricCard
-            class="h-full"
+            class="h-full border-none shadow-sm dark:shadow-black/20"
             title="Baixas Pendentes"
             :value="formatCount(dashboard?.cards.baixas_pendentes.valor)"
             :change="formatPercent(dashboard?.cards.baixas_pendentes.variacao_percentual)"
@@ -356,7 +357,7 @@ const chartOptions = computed<ApexOptions>(() => ({
 
         <div class="xl:col-span-3">
           <MetricCard
-            class="h-full"
+            class="h-full border-none shadow-sm dark:shadow-black/20"
             title="Clientes Cadastrados"
             :value="formatCount(dashboard?.cards.clientes_cadastrados.valor)"
             :change="formatPercent(dashboard?.cards.clientes_cadastrados.variacao_percentual)"
@@ -370,7 +371,7 @@ const chartOptions = computed<ApexOptions>(() => ({
 
         <div class="md:col-span-2 xl:col-span-6">
           <div
-            class="flex h-full flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 dark:border-gray-800 dark:bg-white/3"
+            class="flex h-full flex-col justify-between rounded-2xl bg-white p-5 shadow-sm sm:p-6 dark:bg-white/3 dark:shadow-black/20"
           >
             <div class="mb-3 flex items-center justify-between">
               <h2 class="text-sm font-semibold text-gray-800 dark:text-white/90">
@@ -380,21 +381,21 @@ const chartOptions = computed<ApexOptions>(() => ({
             </div>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div class="rounded-xl border border-gray-100 bg-gray-50 p-3.5 dark:border-gray-800 dark:bg-gray-900/60">
+              <div class="rounded-xl bg-gray-50 p-3.5 shadow-sm dark:bg-gray-900/40 dark:shadow-black/10">
                 <p class="text-xs text-gray-500 dark:text-gray-400">Total Investido</p>
                 <p class="mt-1 text-base font-semibold text-gray-900 dark:text-white">
                   {{ formatCurrencyExactBRL(resumoFinanceiro.total_investido) }}
                 </p>
               </div>
 
-              <div class="rounded-xl border border-gray-100 bg-gray-50 p-3.5 dark:border-gray-800 dark:bg-gray-900/60">
+              <div class="rounded-xl bg-gray-50 p-3.5 shadow-sm dark:bg-gray-900/40 dark:shadow-black/10">
                 <p class="text-xs text-gray-500 dark:text-gray-400">Total Recebido</p>
                 <p class="mt-1 text-base font-semibold text-gray-900 dark:text-white">
                   {{ formatCurrencyExactBRL(resumoFinanceiro.total_recebido) }}
                 </p>
               </div>
 
-              <div class="rounded-xl border border-gray-100 bg-gray-50 p-3.5 dark:border-gray-800 dark:bg-gray-900/60">
+              <div class="rounded-xl bg-gray-50 p-3.5 shadow-sm dark:bg-gray-900/40 dark:shadow-black/10">
                 <p class="text-xs text-gray-500 dark:text-gray-400">Lucro</p>
                 <p
                   class="mt-1 text-base font-semibold"
@@ -412,9 +413,9 @@ const chartOptions = computed<ApexOptions>(() => ({
         </div>
       </div>
 
-      <!-- Gráfico -->
+      <!-- Gráfico com sombra em vez de borda -->
       <div
-        class="rounded-2xl border border-gray-200 bg-white px-5 pt-5 pb-5 sm:px-6 sm:pt-6 dark:border-gray-800 dark:bg-white/3"
+        class="rounded-2xl bg-white px-5 pt-5 pb-5 shadow-sm sm:px-6 sm:pt-6 dark:bg-white/3 dark:shadow-black/20"
       >
         <CardHeader
           :selected-tab="selectedTab"

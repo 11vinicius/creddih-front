@@ -243,7 +243,7 @@ onMounted(() => {
   <AdminLayout>
     <div class="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
       <!-- Cabeçalho -->
-      <section class="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm">
+      <section class="rounded-2xl bg-white p-5 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 class="text-2xl font-bold tracking-tight text-slate-900">
@@ -257,7 +257,7 @@ onMounted(() => {
           <button
             type="button"
             :disabled="loading"
-            class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+            class="inline-flex items-center gap-2 rounded-xl bg-slate-50 px-4 py-2 text-sm font-medium text-slate-700 shadow-xs transition hover:bg-slate-100 hover:shadow-sm disabled:opacity-50"
             @click="buscarPagamentos"
           >
             <span>{{ loading ? 'A atualizar...' : 'Atualizar' }}</span>
@@ -267,67 +267,69 @@ onMounted(() => {
 
       <!-- Cards de resumo -->
       <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div class="rounded-2xl bg-white p-4 shadow-sm">
           <p class="text-lg font-bold text-slate-900">{{ formatarMoeda(totalRecebidoApi) }}</p>
-          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide ">
+          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             Total recebido (API)
           </p>
         </div>
 
-        <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div class="rounded-2xl bg-white p-4 shadow-sm">
           <p class="text-lg font-bold text-blue-600">{{ formatarMoeda(totalFiltrado) }}</p>
-          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide ">
+          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             Total filtrado
           </p>
         </div>
 
-        <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div class="rounded-2xl bg-white p-4 shadow-sm">
           <p class="text-lg font-bold text-slate-900">{{ contagemPorStatus.pagos }}</p>
-          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide ">
+          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             Parcelas pagas
           </p>
         </div>
 
-        <div class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+        <div class="rounded-2xl bg-white p-4 shadow-sm">
           <p class="text-lg font-bold text-amber-600">{{ contagemPorStatus.pendentes }}</p>
-          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide ">
+          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
             Parciais / pendentes
           </p>
         </div>
       </section>
 
       <!-- Filtros -->
-      <section class="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+      <section class="rounded-2xl bg-white p-4 shadow-sm">
         <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
           <div>
-            <label class="mb-1 block text-[11px] font-semibold uppercase ">
+            <label class="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
               Data início
             </label>
             <Input
               v-model="dataInicio"
               type="date"
+              class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
             />
           </div>
 
           <div>
-            <label class="mb-1 block text-[11px] font-semibold uppercase ">
+            <label class="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
               Data fim
             </label>
             <Input
               v-model="dataFim"
               type="date"
+              class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
             />
           </div>
 
           <div>
-            <label class="mb-1 block text-[11px] font-semibold uppercase ">
+            <label class="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
               Cliente
             </label>
             <Select v-model="filtroClienteModel">
-              <SelectTrigger class="w-full cursor-pointer">
+              <SelectTrigger class="w-full cursor-pointer border-none bg-slate-50 shadow-xs">
                 <SelectValue placeholder="Todos" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent class="border-none shadow-lg">
                 <SelectGroup>
                   <SelectItem :value="SENTINEL_TODOS">Todos</SelectItem>
                   <SelectItem v-for="nome in opcoesClientes" :key="nome" :value="nome">
@@ -341,7 +343,7 @@ onMounted(() => {
           <div class="flex items-end">
             <button
               type="button"
-              class="w-full rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-600 transition hover:bg-rose-100"
+              class="w-full rounded-xl bg-rose-50 px-3 py-2 text-sm font-medium text-rose-600 shadow-xs transition hover:bg-rose-100 hover:shadow-sm"
               @click="limparFiltros"
             >
               × Limpar Filtros
@@ -356,8 +358,8 @@ onMounted(() => {
               class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition"
               :class="
                 filtroStatus === 'todos'
-                  ? 'bg-slate-800 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  ? 'bg-slate-800 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 shadow-xs hover:bg-slate-200'
               "
               @click="filtroStatus = 'todos'"
             >
@@ -370,8 +372,8 @@ onMounted(() => {
               class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition"
               :class="
                 filtroStatus === 'pago'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-blue-50 text-blue-700 shadow-xs hover:bg-blue-100'
               "
               @click="filtroStatus = 'pago'"
             >
@@ -384,8 +386,8 @@ onMounted(() => {
               class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition"
               :class="
                 filtroStatus === 'pendente'
-                  ? 'bg-amber-500 text-white'
-                  : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                  ? 'bg-amber-500 text-white shadow-xs'
+                  : 'bg-amber-50 text-amber-700 shadow-xs hover:bg-amber-100'
               "
               @click="filtroStatus = 'pendente'"
             >
@@ -400,44 +402,44 @@ onMounted(() => {
             v-model="pesquisa"
             type="text"
             placeholder="Buscar cliente, parcela ou empréstimo..."
-            class="w-full sm:w-72"
+            class="w-full border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm sm:w-72"
           />
         </div>
       </section>
 
       <!-- Lista de pagamentos -->
-      <section class="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+      <section class="rounded-2xl bg-white p-5 shadow-sm">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 pb-3 shadow-[inset_0_-1px_0_0_rgba(15,23,42,0.06)]">
           <div class="flex items-center gap-2">
             <h2 class="text-base font-bold text-slate-900">Pagamentos Recebidos</h2>
-            <span class="text-xs ">
+            <span class="text-xs text-slate-500">
               {{ pagamentosFiltrados.length }} pagamentos
             </span>
           </div>
 
-          <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+          <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 shadow-xs">
             Total recebido: {{ formatarMoeda(totalFiltrado) }}
           </span>
         </div>
 
-        <div v-if="erro" class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+        <div v-if="erro" class="rounded-xl bg-rose-50 p-4 text-sm text-rose-700 shadow-xs">
           {{ erro }}
         </div>
 
         <div v-else-if="loading" class="space-y-3">
-          <div v-for="n in 3" :key="n" class="h-20 animate-pulse rounded-xl bg-slate-100" />
+          <div v-for="n in 3" :key="n" class="h-20 animate-pulse rounded-xl bg-slate-100 shadow-xs" />
         </div>
 
         <div
           v-else-if="gruposPorData.length === 0"
-          class="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm "
+          class="rounded-xl bg-slate-50 py-10 text-center text-sm text-slate-500 shadow-inner"
         >
           Nenhum pagamento encontrado para os filtros selecionados.
         </div>
 
         <div v-else class="space-y-5">
           <div v-for="grupo in gruposPorData" :key="grupo.data" class="space-y-2.5">
-            <div class="flex items-center justify-between rounded-lg bg-blue-50/70 px-3.5 py-2 text-xs font-semibold text-blue-800">
+            <div class="flex items-center justify-between rounded-lg bg-blue-50/70 px-3.5 py-2 text-xs font-semibold text-blue-800 shadow-xs">
               <span>{{ formatarDataCurta(grupo.data) }}</span>
               <span>
                 {{ formatarMoeda(grupo.total) }} ({{ grupo.itens.length }} pgtos)
@@ -447,19 +449,19 @@ onMounted(() => {
             <div
               v-for="item in grupo.itens"
               :key="item.parcela_id"
-              class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-100 p-4 transition hover:border-blue-200 hover:bg-slate-50/60"
+              class="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white p-4 shadow-xs transition hover:bg-slate-50/80 hover:shadow-md"
             >
               <div class="space-y-1">
                 <p class="text-sm font-bold text-slate-900">
                   {{ item.cliente?.nome || `Cliente não informado` }}
                 </p>
-                <p class="text-xs ">
+                <p class="text-xs text-slate-500">
                   CTR-{{ item.emprestimo_id }} · Parcela #{{ item.numero_parcela ?? item.parcela_id }}
                   · Venc. {{ formatarDataCurta(item.vencimento) }}
                 </p>
                 <div class="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
                   <span
-                    class="rounded-md px-2 py-0.5 font-semibold"
+                    class="rounded-md px-2 py-0.5 font-semibold shadow-xs"
                     :class="
                       item.pagamento.status === 'pago'
                         ? 'bg-blue-100 text-blue-700'
@@ -481,7 +483,7 @@ onMounted(() => {
                 <p class="text-lg font-bold text-blue-600">
                   {{ formatarMoeda(item.pagamento.valor_pago) }}
                 </p>
-                <p class="text-xs ">
+                <p class="text-xs text-slate-500">
                   Parcela {{ formatarMoeda(item.pagamento.valor_parcela) }}
                 </p>
               </div>

@@ -4,8 +4,23 @@ import { useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
 import { api } from '@/services/api'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
+
+const expiracaoOptions = [
+  { value: '24', label: 'Expira em 24h' },
+  { value: '72', label: 'Expira em 3 dias' },
+  { value: '168', label: 'Expira em 7 dias' },
+]
 
 const router = useRouter()
 
@@ -14,8 +29,7 @@ const generatedLink = ref('')
 const expiresAtText = ref('')
 const linkError = ref('')
 const copied = ref(false)
-const expiresInHours = ref(72)
-const linkInputRef = ref<HTMLInputElement | null>(null)
+const expiresInHours = ref('72')
 
 async function gerarLinkCadastro() {
   isGeneratingLink.value = true
@@ -24,7 +38,7 @@ async function gerarLinkCadastro() {
 
   try {
     const { data } = await api.post('/clientes/link-cadastro', {
-      expires_in_hours: expiresInHours.value,
+      expires_in_hours: Number(expiresInHours.value),
     })
     generatedLink.value = data.url
     expiresAtText.value = data.expires_at
@@ -54,17 +68,6 @@ async function copiarLink() {
   }
 
   try {
-    const input = linkInputRef.value
-    if (input) {
-      input.focus()
-      input.select()
-      input.setSelectionRange(0, input.value.length)
-      if (document.execCommand('copy')) {
-        copied.value = true
-        return
-      }
-    }
-
     const textarea = document.createElement('textarea')
     textarea.value = generatedLink.value
     textarea.setAttribute('readonly', '')
@@ -109,21 +112,28 @@ async function copiarLink() {
         </Button>
       </div>
 
-      <div class="rounded-lg border bg-white p-6 space-y-6">
+      <div class="rounded-2xl bg-white p-6 space-y-6 shadow-sm">
         <div class="flex flex-wrap items-end gap-4">
-          <div class="space-y-1.5">
-            <label for="expires-in" class="text-sm font-medium text-gray-700">
+          <div class="w-full sm:w-52 space-y-1.5">
+            <label for="expires-in" class="block text-sm font-medium">
               Tempo de expiração
             </label>
-            <select
-              id="expires-in"
-              v-model.number="expiresInHours"
-              class="block h-10 rounded-md border px-3 text-sm cursor-pointer"
-            >
-              <option :value="24">Expira em 24h</option>
-              <option :value="72">Expira em 3 dias</option>
-              <option :value="168">Expira em 7 dias</option>
-            </select>
+            <Select v-model="expiresInHours">
+              <SelectTrigger id="expires-in" class="w-full h-10 bg-white cursor-pointer dark:bg-gray-900">
+                <SelectValue placeholder="Selecione o tempo" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem
+                    v-for="item in expiracaoOptions"
+                    :key="item.value"
+                    :value="item.value"
+                  >
+                    {{ item.label }}
+                  </SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </div>
 
           <Button
@@ -136,15 +146,19 @@ async function copiarLink() {
           </Button>
         </div>
 
-        <div v-if="generatedLink" class="rounded-lg border bg-gray-50 p-4 space-y-2">
+        <div v-if="generatedLink" class="rounded-xl bg-gray-50 p-4 space-y-2 shadow-inner">
           <div class="flex flex-wrap items-center gap-3">
-            <input
-              ref="linkInputRef"
-              :value="generatedLink"
+            <Input
+              :model-value="generatedLink"
               readonly
-              class="flex-1 min-w-[260px] h-10 rounded-md border bg-white px-3 text-sm"
+              class="flex-1 min-w-[260px] h-10 bg-white dark:bg-gray-900"
             />
-            <Button type="button" variant="outline" class="cursor-pointer" @click="copiarLink">
+            <Button
+              type="button"
+              variant="outline"
+              class="cursor-pointer"
+              @click="copiarLink"
+            >
               {{ copied ? 'Copiado!' : 'Copiar link' }}
             </Button>
           </div>

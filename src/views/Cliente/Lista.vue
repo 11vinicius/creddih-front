@@ -185,12 +185,12 @@ function primeiraLocalizacao(cliente: Cliente): Localizacao | null {
 function statusBadgeClass(status: string): string {
   switch (status?.toLowerCase()) {
     case 'ativo':
-      return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20'
+      return 'bg-emerald-50 text-emerald-700 shadow-xs'
     case 'inativo':
     case 'bloqueado':
-      return 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/20'
+      return 'bg-rose-50 text-rose-700 shadow-xs'
     default:
-      return 'bg-slate-100 text-slate-700 ring-1 ring-slate-600/20'
+      return 'bg-slate-100 text-slate-700 shadow-xs'
   }
 }
 
@@ -323,14 +323,14 @@ onBeforeUnmount(() => {
           to="/cliente/criar"
           title="Cadastrar"
           aria-label="Cadastrar"
-          class="bg-slate-900 text-white hover:bg-slate-800"
+          class="bg-slate-900 text-white shadow-sm hover:bg-slate-800"
         >
           Novo Cliente
         </Button>
       </div>
 
       <!-- Filtros -->
-      <div class="rounded-xl border border-slate-200 bg-white p-4">
+      <div class="rounded-xl bg-white p-4 shadow-sm">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div class="min-w-0 flex-1">
             <label class="mb-1 block text-xs font-medium text-slate-600">Buscar</label>
@@ -338,6 +338,7 @@ onBeforeUnmount(() => {
               v-model="search"
               type="text"
               placeholder="Nome, empresa, CPF, CNPJ, e-mail ou cidade..."
+              class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
               @keydown.enter.prevent="dispararBusca"
             />
           </div>
@@ -345,10 +346,10 @@ onBeforeUnmount(() => {
           <div class="w-full shrink-0 sm:w-48">
             <label class="mb-1 block text-xs font-medium text-slate-600">Status</label>
             <Select v-model="statusFilterModel">
-              <SelectTrigger class="h-10 w-full cursor-pointer bg-white">
+              <SelectTrigger class="h-10 w-full cursor-pointer border-none bg-slate-50 shadow-xs">
                 <SelectValue placeholder="Todos" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent class="border-none shadow-lg">
                 <SelectGroup>
                   <SelectItem
                     v-for="item in statusFilterOptions"
@@ -367,7 +368,7 @@ onBeforeUnmount(() => {
             :disabled="loading"
             :title="loading ? 'Buscando...' : 'Buscar'"
             :aria-label="loading ? 'Buscando...' : 'Buscar'"
-            class="w-full shrink-0 bg-slate-900 text-white hover:bg-slate-800 sm:w-auto"
+            class="w-full shrink-0 bg-slate-900 text-white shadow-sm hover:bg-slate-800 sm:w-auto"
             @click="dispararBusca"
           >
             <Icon
@@ -388,7 +389,7 @@ onBeforeUnmount(() => {
       <!-- Erro -->
       <div
         v-if="errorMessage"
-        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        class="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 shadow-sm"
       >
         {{ errorMessage }}
       </div>
@@ -397,14 +398,14 @@ onBeforeUnmount(() => {
       <div class="space-y-3 md:hidden">
         <div
           v-if="loading && clientes.length === 0"
-          class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
+          class="rounded-xl bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
         >
           Carregando clientes...
         </div>
 
         <div
           v-else-if="clientes.length === 0"
-          class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
+          class="rounded-xl bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
         >
           Nenhum cliente encontrado.
         </div>
@@ -412,12 +413,12 @@ onBeforeUnmount(() => {
         <div
           v-for="cliente in clientes"
           :key="`m-${cliente.id}`"
-          class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+          class="space-y-3 rounded-xl bg-white p-4 shadow-sm"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
               <div
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700 shadow-xs"
               >
                 {{ cliente.nome_completo.slice(0, 2).toUpperCase() }}
               </div>
@@ -439,7 +440,7 @@ onBeforeUnmount(() => {
             </span>
           </div>
 
-          <div class="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs">
+          <div class="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs shadow-inner">
             <div class="flex justify-between gap-2">
               <span class="text-slate-500">CPF</span>
               <span class="font-mono font-medium text-slate-800">{{ formatCpf(cliente.cpf) }}</span>
@@ -471,7 +472,7 @@ onBeforeUnmount(() => {
               size="sm"
               :title="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
               :aria-label="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
-              class="w-full border-emerald-300 bg-emerald-50 text-xs text-emerald-700 hover:bg-emerald-100"
+              class="w-full border-none bg-emerald-50 text-xs text-emerald-700 shadow-xs hover:bg-emerald-100"
             >
               Mapa
             </Button>
@@ -482,7 +483,7 @@ onBeforeUnmount(() => {
               size="sm"
               title="Detalhes"
               aria-label="Detalhes"
-              class="w-full text-xs"
+              class="w-full border-none bg-slate-100 text-xs text-slate-700 shadow-xs hover:bg-slate-200"
               @click="abrirDetalhes(cliente)"
             >
               Detalhes
@@ -495,7 +496,7 @@ onBeforeUnmount(() => {
               size="sm"
               title="Editar"
               aria-label="Editar"
-              class="w-full bg-slate-900 text-xs text-white hover:bg-slate-800"
+              class="w-full bg-slate-900 text-xs text-white shadow-sm hover:bg-slate-800"
             >
               Editar
             </Button>
@@ -504,11 +505,11 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Desktop + Paginação -->
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div class="overflow-hidden rounded-xl bg-white shadow-sm">
         <div class="hidden overflow-x-auto md:block">
-          <Table class="divide-y divide-slate-200 text-left text-sm">
-            <TableHeader class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
-              <TableRow>
+          <Table class="text-left text-sm">
+            <TableHeader class="bg-slate-50/90 text-xs font-semibold uppercase tracking-wider text-slate-600 shadow-xs">
+              <TableRow class="border-none">
                 <TableCell :is-header="true" class="px-4 py-3">ID</TableCell>
                 <TableCell :is-header="true" class="px-4 py-3">Cliente</TableCell>
                 <TableCell :is-header="true" class="px-4 py-3">CPF</TableCell>
@@ -520,14 +521,14 @@ onBeforeUnmount(() => {
               </TableRow>
             </TableHeader>
 
-            <TableBody class="divide-y divide-slate-100 bg-white">
-              <TableRow v-if="loading && clientes.length === 0">
+            <TableBody class="bg-white">
+              <TableRow v-if="loading && clientes.length === 0" class="border-none">
                 <TableCell colspan="8" class="px-4 py-10 text-center text-slate-500">
                   Carregando clientes...
                 </TableCell>
               </TableRow>
 
-              <TableRow v-else-if="clientes.length === 0">
+              <TableRow v-else-if="clientes.length === 0" class="border-none">
                 <TableCell colspan="8" class="px-4 py-10 text-center text-slate-500">
                   Nenhum cliente encontrado.
                 </TableCell>
@@ -536,7 +537,7 @@ onBeforeUnmount(() => {
               <TableRow
                 v-for="cliente in clientes"
                 :key="cliente.id"
-                class="transition hover:bg-slate-50/80"
+                class="border-none shadow-[inset_0_-1px_0_0_rgba(15,23,42,0.04)] transition hover:bg-slate-50/90 hover:shadow-xs"
               >
                 <TableCell class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-500">
                   #{{ cliente.id }}
@@ -545,7 +546,7 @@ onBeforeUnmount(() => {
                 <TableCell class="px-4 py-3">
                   <div class="flex items-center gap-3">
                     <div
-                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700 shadow-xs"
                     >
                       {{ cliente.nome_completo.slice(0, 2).toUpperCase() }}
                     </div>
@@ -584,47 +585,46 @@ onBeforeUnmount(() => {
                 </TableCell>
 
                 <TableCell class="whitespace-nowrap px-4 py-3 text-right">
-                 <div class="grid grid-cols-2 items-center gap-2">
-  <Button
-    v-if="primeiraLocalizacao(cliente)"
-    :as="'a'"
-    :href="primeiraLocalizacao(cliente)!.link_maps"
-    target="_blank"
-    rel="noopener noreferrer"
-    variant="outline"
-    size="icon-sm"
-    :title="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
-    :aria-label="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
-    class="w-full border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-  >
-    <Icon icon="lucide:map-pin" class="h-4 w-4" />
-  </Button>
+                  <div class="grid grid-cols-2 items-center gap-2">
+                    <Button
+                      v-if="primeiraLocalizacao(cliente)"
+                      :as="'a'"
+                      :href="primeiraLocalizacao(cliente)!.link_maps"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      variant="outline"
+                      size="icon-sm"
+                      :title="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
+                      :aria-label="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
+                      class="w-full border-none bg-emerald-50 text-emerald-700 shadow-xs hover:bg-emerald-100"
+                    >
+                      <Icon icon="lucide:map-pin" class="h-4 w-4" />
+                    </Button>
 
-  <Button
-    type="button"
-    variant="outline"
-    size="icon-sm"
-    title="Detalhes"
-    aria-label="Detalhes"
-    class="w-full border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-    @click="abrirDetalhes(cliente)"
-  >
-    <Icon icon="lucide:eye" class="h-4 w-4" />
-  </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      title="Detalhes"
+                      aria-label="Detalhes"
+                      class="w-full border-none bg-slate-100 text-slate-700 shadow-xs hover:bg-slate-200"
+                      @click="abrirDetalhes(cliente)"
+                    >
+                      <Icon icon="lucide:eye" class="h-4 w-4" />
+                    </Button>
 
-  <Button
-    v-if="isAdmin"
-    :as="RouterLink"
-    :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
-    size="icon-sm"
-    title="Editar"
-    aria-label="Editar"
-    class="w-full bg-slate-900 text-white hover:bg-slate-800"
-  >
-    <Icon icon="lucide:pencil" class="h-4 w-4" />
-  </Button>
-</div>
-  
+                    <Button
+                      v-if="isAdmin"
+                      :as="RouterLink"
+                      :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
+                      size="icon-sm"
+                      title="Editar"
+                      aria-label="Editar"
+                      class="w-full bg-slate-900 text-white shadow-xs hover:bg-slate-800"
+                    >
+                      <Icon icon="lucide:pencil" class="h-4 w-4" />
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             </TableBody>
@@ -632,7 +632,7 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- Paginação -->
-        <div class="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-col gap-3 bg-slate-50/90 px-4 py-3 text-xs text-slate-600 shadow-[0_-1px_4px_0_rgba(15,23,42,0.05)] sm:flex-row sm:items-center sm:justify-between">
           <div>
             Mostrando
             <span class="font-semibold text-slate-900">{{ fromItem ?? 0 }}</span>
@@ -651,7 +651,7 @@ onBeforeUnmount(() => {
               :disabled="currentPage <= 1 || loading"
               title="Anterior"
               aria-label="Anterior"
-              class="bg-white"
+              class="border-none bg-white shadow-xs"
               @click="goToPage(currentPage - 1)"
             >
               <Icon icon="lucide:chevron-left" class="h-4 w-4" />
@@ -664,7 +664,7 @@ onBeforeUnmount(() => {
               size="xs"
               :variant="page === currentPage ? 'default' : 'outline'"
               :disabled="loading"
-              :class="page === currentPage ? 'bg-slate-900 text-white' : 'bg-white'"
+              :class="page === currentPage ? 'bg-slate-900 text-white shadow-xs' : 'border-none bg-white shadow-xs'"
               @click="goToPage(page)"
             >
               {{ page }}
@@ -677,7 +677,7 @@ onBeforeUnmount(() => {
               :disabled="currentPage >= lastPage || loading"
               title="Próximo"
               aria-label="Próximo"
-              class="bg-white"
+              class="border-none bg-white shadow-xs"
               @click="goToPage(currentPage + 1)"
             >
               <Icon icon="lucide:chevron-right" class="h-4 w-4" />
@@ -692,8 +692,8 @@ onBeforeUnmount(() => {
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharDetalhes"
       >
-        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl">
-          <div class="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 sm:px-6">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl">
+          <div class="flex shrink-0 items-start justify-between gap-3 px-5 py-4 shadow-xs sm:px-6">
             <div class="min-w-0 flex-1">
               <h2 class="truncate text-lg font-semibold text-slate-900">
                 {{ clienteSelecionado.nome_completo }}
@@ -709,7 +709,7 @@ onBeforeUnmount(() => {
               size="icon-sm"
               title="Fechar detalhes"
               aria-label="Fechar detalhes"
-              class="shrink-0 text-slate-500 hover:text-slate-900"
+              class="shrink-0 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               @click="fecharDetalhes"
             >
               <Icon icon="lucide:x" class="h-4 w-4" />
@@ -741,7 +741,7 @@ onBeforeUnmount(() => {
                 <div
                   v-for="contato in listarContatos(clienteSelecionado)"
                   :key="`c-${contato.ordem}`"
-                  class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+                  class="rounded-lg bg-slate-50 px-3 py-2 shadow-xs"
                 >
                   <p class="font-medium text-slate-900">
                     Telefone {{ contato.ordem }}: {{ contato.ddi }} {{ contato.numero }}
@@ -763,7 +763,7 @@ onBeforeUnmount(() => {
                   :href="loc.link_maps"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="rounded-lg border border-slate-200 bg-slate-50 p-3 hover:border-slate-400"
+                  class="rounded-lg bg-slate-50 p-3 shadow-xs transition hover:bg-slate-100 hover:shadow-sm"
                 >
                   <p class="font-medium text-slate-900">{{ loc.nome || `Localização ${idx + 1}` }}</p>
                   <p class="mt-1 inline-flex items-center gap-1 truncate text-xs text-blue-600 underline">

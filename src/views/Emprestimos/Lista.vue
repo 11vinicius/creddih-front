@@ -648,16 +648,16 @@ function statusBadgeClass(status: string | null | undefined): string {
     case 'ativo':
     case 'em_andamento':
     case 'pago':
-      return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20'
+      return 'bg-emerald-50 text-emerald-700 shadow-xs'
     case 'quitado':
     case 'atrasado':
     case 'inadimplente':
     case 'cancelado':
-      return 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/20'
+      return 'bg-rose-50 text-rose-700 shadow-xs'
     case 'pendente':
-      return 'bg-amber-50 text-amber-700 ring-1 ring-amber-600/20'
+      return 'bg-amber-50 text-amber-700 shadow-xs'
     default:
-      return 'bg-slate-100 text-slate-700 ring-1 ring-slate-600/20'
+      return 'bg-slate-100 text-slate-700 shadow-xs'
   }
 }
 
@@ -1166,13 +1166,13 @@ onMounted(() => {
           to="/emprestimos/criar"
           title="Novo Empréstimo"
           aria-label="Novo Empréstimo"
-          class="bg-slate-900 text-white hover:bg-slate-800"
+          class="bg-slate-900 text-white shadow-sm hover:bg-slate-800"
         >
           <span>Novo Empréstimo</span>
         </Button>
       </div>
 
-      <div class="rounded-xl border border-slate-200 bg-white p-4">
+      <div class="rounded-xl bg-white p-4 shadow-sm">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div class="min-w-0 flex-1">
             <label class="mb-1 block text-xs font-medium text-slate-600">Buscar</label>
@@ -1180,6 +1180,7 @@ onMounted(() => {
               v-model="search"
               type="text"
               placeholder="ID, cliente, CPF ou valor..."
+              class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
               @keydown.enter.prevent="dispararBusca"
             />
           </div>
@@ -1187,10 +1188,10 @@ onMounted(() => {
           <div class="w-full shrink-0 sm:w-44">
             <label class="mb-1 block text-xs font-medium text-slate-600">Periodicidade</label>
             <Select v-model="periodicidadeFilterModel">
-              <SelectTrigger class="h-10 w-full cursor-pointer bg-white">
+              <SelectTrigger class="h-10 w-full cursor-pointer border-none bg-slate-50 shadow-xs">
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent class="border-none shadow-lg">
                 <SelectGroup>
                   <SelectItem
                     v-for="item in periodicidadeFilterOptions"
@@ -1207,10 +1208,10 @@ onMounted(() => {
           <div class="w-full shrink-0 sm:w-44">
             <label class="mb-1 block text-xs font-medium text-slate-600">Status</label>
             <Select v-model="statusFilterModel">
-              <SelectTrigger class="h-10 w-full cursor-pointer bg-white">
+              <SelectTrigger class="h-10 w-full cursor-pointer border-none bg-slate-50 shadow-xs">
                 <SelectValue placeholder="Todos" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent class="border-none shadow-lg">
                 <SelectGroup>
                   <SelectItem
                     v-for="item in statusFilterOptions"
@@ -1229,7 +1230,7 @@ onMounted(() => {
             :disabled="loading"
             :title="loading ? 'A buscar...' : 'Buscar'"
             :aria-label="loading ? 'A buscar...' : 'Buscar'"
-            class="w-full shrink-0 bg-slate-900 text-white hover:bg-slate-800 sm:w-auto"
+            class="w-full shrink-0 bg-slate-900 text-white shadow-sm hover:bg-slate-800 sm:w-auto"
             @click="dispararBusca"
           >
             <Icon
@@ -1249,7 +1250,7 @@ onMounted(() => {
 
       <div
         v-if="feedbackGlobal"
-        class="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+        class="flex items-center justify-between rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 shadow-sm"
       >
         <span>{{ feedbackGlobal }}</span>
         <Button
@@ -1267,14 +1268,14 @@ onMounted(() => {
 
       <div
         v-if="avisoBuscaLocal"
-        class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 shadow-sm"
       >
         {{ avisoBuscaLocal }}
       </div>
 
       <div
         v-if="errorMessage"
-        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        class="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 shadow-sm"
       >
         {{ errorMessage }}
       </div>
@@ -1283,14 +1284,14 @@ onMounted(() => {
       <div class="space-y-3 md:hidden">
         <div
           v-if="loading && emprestimos.length === 0"
-          class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
+          class="rounded-xl bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
         >
           A carregar empréstimos...
         </div>
 
         <div
           v-else-if="emprestimos.length === 0"
-          class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
+          class="rounded-xl bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
         >
           Nenhum empréstimo encontrado.
         </div>
@@ -1298,7 +1299,7 @@ onMounted(() => {
         <div
           v-for="(emprestimo, index) in emprestimos"
           :key="emprestimo?.id ?? `emp-m-${index}`"
-          class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+          class="space-y-3 rounded-xl bg-white p-4 shadow-sm"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
@@ -1306,12 +1307,12 @@ onMounted(() => {
                 v-if="getDocumentUrl(emprestimo.cliente?.selfie_cliente)"
                 :src="getDocumentUrl(emprestimo.cliente?.selfie_cliente)!"
                 :alt="nomeCliente(emprestimo)"
-                class="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover"
+                class="h-10 w-10 shrink-0 rounded-full object-cover shadow-xs"
                 loading="lazy"
               />
               <div
                 v-else
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700 shadow-xs"
               >
                 {{ nomeCliente(emprestimo).slice(0, 2).toUpperCase() }}
               </div>
@@ -1333,7 +1334,7 @@ onMounted(() => {
             </span>
           </div>
 
-          <div class="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs">
+          <div class="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs shadow-inner">
             <div class="flex justify-between gap-2">
               <span class="text-slate-500">CPF</span>
               <span class="font-medium text-slate-800">{{ formatCpf(emprestimo.cliente?.cpf) }}</span>
@@ -1363,7 +1364,7 @@ onMounted(() => {
               type="button"
               variant="outline"
               size="sm"
-              class="w-full text-xs"
+              class="w-full border-none bg-slate-100 text-xs text-slate-700 shadow-xs hover:bg-slate-200"
               @click="abrirDetalhes(emprestimo)"
             >
               Detalhes
@@ -1374,7 +1375,7 @@ onMounted(() => {
               type="button"
               variant="outline"
               size="sm"
-              class="w-full border-amber-300 bg-amber-50 text-xs text-amber-800 hover:bg-amber-100"
+              class="w-full border-none bg-amber-50 text-xs text-amber-800 shadow-xs hover:bg-amber-100"
               @click="abrirModalReparcelar(emprestimo)"
             >
               Reparcelar
@@ -1385,7 +1386,7 @@ onMounted(() => {
               type="button"
               variant="outline"
               size="sm"
-              class="w-full text-xs text-emerald-700"
+              class="w-full border-none bg-emerald-50 text-xs text-emerald-700 shadow-xs hover:bg-emerald-100"
               @click="abrirModalCobranca(emprestimo)"
             >
               Cobrar no WhatsApp
@@ -1396,7 +1397,7 @@ onMounted(() => {
               :as="RouterLink"
               :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
               size="sm"
-              class="w-full bg-slate-900 text-xs text-white hover:bg-slate-800"
+              class="w-full bg-slate-900 text-xs text-white shadow-sm hover:bg-slate-800"
             >
               Pagar Parcela
             </Button>
@@ -1406,7 +1407,7 @@ onMounted(() => {
               type="button"
               variant="outline"
               size="sm"
-              class="w-full border-rose-300 bg-rose-50 text-xs text-rose-700 hover:bg-rose-100"
+              class="w-full border-none bg-rose-50 text-xs text-rose-700 shadow-xs hover:bg-rose-100"
               @click="abrirModalExcluir(emprestimo)"
             >
               Excluir
@@ -1416,11 +1417,11 @@ onMounted(() => {
       </div>
 
       <!-- Desktop + Paginação -->
-      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div class="overflow-hidden rounded-xl bg-white shadow-sm">
         <div class="hidden overflow-x-auto md:block">
-          <Table class="divide-y divide-slate-200 text-left text-sm">
-            <TableHeader class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
-              <TableRow>
+          <Table class="text-left text-sm">
+            <TableHeader class="bg-slate-50/90 text-xs font-semibold uppercase tracking-wider text-slate-600 shadow-xs">
+              <TableRow class="border-none">
                 <TableCell :is-header="true" class="px-4 py-3">ID</TableCell>
                 <TableCell :is-header="true" class="px-4 py-3">Cliente</TableCell>
                 <TableCell :is-header="true" class="px-4 py-3">Principal</TableCell>
@@ -1432,14 +1433,14 @@ onMounted(() => {
               </TableRow>
             </TableHeader>
 
-            <TableBody class="divide-y divide-slate-100 bg-white">
-              <TableRow v-if="loading && emprestimos.length === 0">
+            <TableBody class="bg-white">
+              <TableRow v-if="loading && emprestimos.length === 0" class="border-none">
                 <TableCell colspan="8" class="px-4 py-10 text-center text-slate-500">
                   A carregar empréstimos...
                 </TableCell>
               </TableRow>
 
-              <TableRow v-else-if="emprestimos.length === 0">
+              <TableRow v-else-if="emprestimos.length === 0" class="border-none">
                 <TableCell colspan="8" class="px-4 py-10 text-center text-slate-500">
                   Nenhum empréstimo encontrado.
                 </TableCell>
@@ -1448,7 +1449,7 @@ onMounted(() => {
               <TableRow
                 v-for="(emprestimo, index) in emprestimos"
                 :key="emprestimo?.id ?? `emp-${index}`"
-                class="transition hover:bg-slate-50/80"
+                class="border-none shadow-[inset_0_-1px_0_0_rgba(15,23,42,0.04)] transition hover:bg-slate-50/90 hover:shadow-xs"
               >
                 <TableCell class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-500">
                   #{{ emprestimo.id }}
@@ -1460,12 +1461,12 @@ onMounted(() => {
                       v-if="getDocumentUrl(emprestimo.cliente?.selfie_cliente)"
                       :src="getDocumentUrl(emprestimo.cliente?.selfie_cliente)!"
                       :alt="nomeCliente(emprestimo)"
-                      class="h-9 w-9 shrink-0 rounded-full border border-slate-200 object-cover"
+                      class="h-9 w-9 shrink-0 rounded-full object-cover shadow-xs"
                       loading="lazy"
                     />
                     <div
                       v-else
-                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700"
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700 shadow-xs"
                     >
                       {{ nomeCliente(emprestimo).slice(0, 2).toUpperCase() }}
                     </div>
@@ -1513,7 +1514,7 @@ onMounted(() => {
                       size="icon-sm"
                       title="Detalhes"
                       aria-label="Detalhes"
-                      class="w-full"
+                      class="w-full border-none bg-slate-100 text-slate-700 shadow-xs hover:bg-slate-200"
                       @click="abrirDetalhes(emprestimo)"
                     >
                       <Icon icon="lucide:eye" class="h-4 w-4" />
@@ -1526,7 +1527,7 @@ onMounted(() => {
                       size="icon-sm"
                       title="Reparcelar"
                       aria-label="Reparcelar"
-                      class="w-full border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100"
+                      class="w-full border-none bg-amber-50 text-amber-700 shadow-xs hover:bg-amber-100"
                       @click="abrirModalReparcelar(emprestimo)"
                     >
                       <Icon icon="lucide:repeat" class="h-4 w-4" />
@@ -1539,7 +1540,7 @@ onMounted(() => {
                       size="icon-sm"
                       title="WhatsApp"
                       aria-label="WhatsApp"
-                      class="w-full text-emerald-600"
+                      class="w-full border-none bg-emerald-50 text-emerald-600 shadow-xs hover:bg-emerald-100"
                       @click="abrirModalCobranca(emprestimo)"
                     >
                       <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
@@ -1552,7 +1553,7 @@ onMounted(() => {
                       size="icon-sm"
                       title="Pagar Parcela"
                       aria-label="Pagar Parcela"
-                      class="w-full bg-slate-900 text-white hover:bg-slate-800"
+                      class="w-full bg-slate-900 text-white shadow-xs hover:bg-slate-800"
                     >
                       <Icon icon="lucide:banknote" class="h-4 w-4" />
                     </Button>
@@ -1564,7 +1565,7 @@ onMounted(() => {
                       size="icon-sm"
                       title="Excluir empréstimo"
                       aria-label="Excluir empréstimo"
-                      class="w-full border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                      class="w-full border-none bg-rose-50 text-rose-700 shadow-xs hover:bg-rose-100"
                       @click="abrirModalExcluir(emprestimo)"
                     >
                       <Icon icon="lucide:trash-2" class="h-4 w-4" />
@@ -1576,7 +1577,7 @@ onMounted(() => {
           </Table>
         </div>
 
-        <div class="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-col gap-3 bg-slate-50/90 px-4 py-3 text-xs text-slate-600 shadow-[0_-1px_4px_0_rgba(15,23,42,0.05)] sm:flex-row sm:items-center sm:justify-between">
           <div>
             A mostrar
             <span class="font-semibold text-slate-900">{{ fromItem ?? 0 }}</span>
@@ -1595,7 +1596,7 @@ onMounted(() => {
               :disabled="currentPage <= 1 || loading"
               title="Anterior"
               aria-label="Anterior"
-              class="bg-white"
+              class="border-none bg-white shadow-xs"
               @click="goToPage(currentPage - 1)"
             >
               <Icon icon="lucide:chevron-left" class="h-4 w-4" />
@@ -1608,7 +1609,7 @@ onMounted(() => {
               size="xs"
               :variant="page === currentPage ? 'default' : 'outline'"
               :disabled="loading"
-              :class="page === currentPage ? 'bg-slate-900 text-white' : 'bg-white'"
+              :class="page === currentPage ? 'bg-slate-900 text-white shadow-xs' : 'border-none bg-white shadow-xs'"
               @click="goToPage(page)"
             >
               {{ page }}
@@ -1621,7 +1622,7 @@ onMounted(() => {
               :disabled="currentPage >= lastPage || loading"
               title="Próximo"
               aria-label="Próximo"
-              class="bg-white"
+              class="border-none bg-white shadow-xs"
               @click="goToPage(currentPage + 1)"
             >
               <Icon icon="lucide:chevron-right" class="h-4 w-4" />
@@ -1636,9 +1637,9 @@ onMounted(() => {
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharModalExcluir"
       >
-        <div class="flex h-dvh w-screen max-w-none flex-col justify-between overflow-y-auto rounded-none bg-white p-5 shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-md sm:justify-start sm:rounded-2xl sm:p-6">
+        <div class="flex h-dvh w-screen max-w-none flex-col justify-between overflow-y-auto rounded-none bg-white p-5 shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-md sm:justify-start sm:rounded-2xl sm:p-6">
           <div>
-            <div class="flex items-start justify-between border-b border-slate-200 pb-4">
+            <div class="flex items-start justify-between pb-4 shadow-xs">
               <div>
                 <h2 class="text-lg font-semibold text-slate-900">
                   Excluir Empréstimo · #{{ emprestimoExcluir.id }}
@@ -1654,6 +1655,7 @@ onMounted(() => {
                 :disabled="excluindo"
                 title="Fechar"
                 aria-label="Fechar"
+                class="hover:bg-slate-100"
                 @click="fecharModalExcluir"
               >
                 <Icon icon="lucide:x" class="h-4 w-4" />
@@ -1670,20 +1672,20 @@ onMounted(() => {
 
               <p
                 v-if="erroExclusao"
-                class="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700"
+                class="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 shadow-xs"
               >
                 {{ erroExclusao }}
               </p>
             </div>
           </div>
 
-          <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-4 sm:mt-4 sm:border-t-0 sm:pt-2">
+          <div class="flex items-center justify-end gap-2 pt-4 shadow-[0_-1px_4px_0_rgba(15,23,42,0.04)] sm:mt-4 sm:pt-2 sm:shadow-none">
             <Button
               type="button"
               variant="outline"
               size="sm"
               :disabled="excluindo"
-              class="flex-1 sm:flex-initial"
+              class="flex-1 border-none bg-slate-100 shadow-xs hover:bg-slate-200 sm:flex-initial"
               @click="fecharModalExcluir"
             >
               Cancelar
@@ -1693,7 +1695,7 @@ onMounted(() => {
               variant="destructive"
               size="sm"
               :disabled="excluindo"
-              class="flex-1 sm:flex-initial"
+              class="flex-1 shadow-xs sm:flex-initial"
               @click="confirmarExclusao"
             >
               <Icon
@@ -1713,8 +1715,8 @@ onMounted(() => {
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharModalReparcelar"
       >
-        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-white shadow-xl sm:h-auto sm:max-h-[92vh] sm:max-w-2xl sm:rounded-2xl">
-          <div class="flex shrink-0 items-start justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:max-w-2xl sm:rounded-2xl">
+          <div class="flex shrink-0 items-start justify-between px-5 py-4 shadow-xs sm:px-6">
             <div>
               <h2 class="text-lg font-semibold text-slate-900">
                 Reparcelar Empréstimo · #{{ emprestimoReparcelar.id }}
@@ -1730,6 +1732,7 @@ onMounted(() => {
               size="icon-xs"
               title="Fechar"
               aria-label="Fechar"
+              class="hover:bg-slate-100"
               @click="fecharModalReparcelar"
             >
               <Icon icon="lucide:x" class="h-4 w-4" />
@@ -1737,7 +1740,7 @@ onMounted(() => {
           </div>
 
           <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-sm sm:px-6">
-            <div class="grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 text-xs sm:grid-cols-3">
+            <div class="grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 text-xs shadow-inner sm:grid-cols-3">
               <div>
                 <span class="text-slate-500">Saldo em aberto</span>
                 <p class="font-semibold text-slate-900">
@@ -1758,6 +1761,7 @@ onMounted(() => {
                   type="number"
                   min="1"
                   max="120"
+                  class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
                 />
               </div>
 
@@ -1766,16 +1770,17 @@ onMounted(() => {
                 <Input
                   v-model="formReparcelar.primeiro_vencimento"
                   type="date"
+                  class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
                 />
               </div>
 
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">Periodicidade</label>
                 <Select v-model="formReparcelar.periodicidade">
-                  <SelectTrigger class="h-10 w-full cursor-pointer bg-white">
+                  <SelectTrigger class="h-10 w-full cursor-pointer border-none bg-slate-50 shadow-xs">
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent class="border-none shadow-lg">
                     <SelectGroup>
                       <SelectItem
                         v-for="item in reparcelarPeriodicidadeOptions"
@@ -1792,15 +1797,15 @@ onMounted(() => {
 
             <div
               v-if="formReparcelar.periodicidade === 'diario'"
-              class="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+              class="space-y-3 rounded-xl bg-slate-50/80 p-3 shadow-xs"
             >
               <div>
                 <label class="mb-1 block text-xs font-medium text-slate-600">Cobrança diária</label>
                 <Select v-model="formReparcelar.tipo_cobranca_diaria">
-                  <SelectTrigger class="h-10 w-full cursor-pointer bg-white">
+                  <SelectTrigger class="h-10 w-full cursor-pointer border-none bg-white shadow-xs">
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent class="border-none shadow-lg">
                     <SelectGroup>
                       <SelectItem
                         v-for="item in reparcelarCobrancaDiariaOptions"
@@ -1823,8 +1828,8 @@ onMounted(() => {
                   :variant="formReparcelar.dias_cobranca.includes(dia) ? 'default' : 'outline'"
                   :class="
                     formReparcelar.dias_cobranca.includes(dia)
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-white text-slate-700'
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'border-none bg-white text-slate-700 shadow-xs'
                   "
                   @click="toggleDiaReparcelar(dia)"
                 >
@@ -1841,6 +1846,7 @@ onMounted(() => {
                   type="number"
                   step="0.01"
                   min="0"
+                  class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
                 />
               </div>
             </div>
@@ -1853,6 +1859,7 @@ onMounted(() => {
                   type="number"
                   step="0.01"
                   min="0"
+                  class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
                 />
               </div>
 
@@ -1863,6 +1870,7 @@ onMounted(() => {
                   type="number"
                   step="0.01"
                   min="0"
+                  class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
                 />
               </div>
 
@@ -1873,6 +1881,7 @@ onMounted(() => {
                   type="number"
                   step="0.01"
                   min="0"
+                  class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
                 />
               </div>
 
@@ -1881,6 +1890,7 @@ onMounted(() => {
                 <Input
                   v-model="formReparcelar.data_entrada"
                   type="date"
+                  class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
                 />
               </div>
             </div>
@@ -1891,19 +1901,19 @@ onMounted(() => {
                 v-model="formReparcelar.observacoes"
                 rows="2"
                 placeholder="Ex.: Acordo fechado com entrada no PIX..."
-                class="w-full rounded-lg border border-slate-300 p-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                class="w-full rounded-lg bg-slate-50 p-3 text-sm text-slate-900 shadow-xs focus:bg-white focus:shadow-sm focus:outline-none"
               />
             </div>
 
             <p
               v-if="erroReparcelamento"
-              class="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700"
+              class="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 shadow-xs"
             >
               {{ erroReparcelamento }}
             </p>
           </div>
 
-          <div class="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-5 py-4 sm:px-6">
+          <div class="flex shrink-0 items-center justify-end gap-2 px-5 py-4 shadow-[0_-1px_4px_0_rgba(15,23,42,0.05)] sm:px-6">
             <Button
               type="button"
               variant="outline"
@@ -1911,7 +1921,7 @@ onMounted(() => {
               :disabled="reparcelando"
               title="Fechar"
               aria-label="Fechar"
-              class="flex-1 sm:flex-initial"
+              class="flex-1 border-none bg-slate-100 shadow-xs hover:bg-slate-200 sm:flex-initial"
               @click="fecharModalReparcelar"
             >
               <Icon icon="lucide:x" class="h-4 w-4" />
@@ -1922,7 +1932,7 @@ onMounted(() => {
               :disabled="reparcelando"
               title="Confirmar Reparcelamento"
               aria-label="Confirmar Reparcelamento"
-              class="flex-1 bg-amber-600 text-white hover:bg-amber-700 sm:flex-initial"
+              class="flex-1 bg-amber-600 text-white shadow-sm hover:bg-amber-700 sm:flex-initial"
               @click="confirmarReparcelamento"
             >
               <Icon
@@ -1941,8 +1951,8 @@ onMounted(() => {
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharModalCobranca"
       >
-        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-2xl">
-          <div class="flex shrink-0 items-start justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-2xl">
+          <div class="flex shrink-0 items-start justify-between px-5 py-4 shadow-xs sm:px-6">
             <div>
               <h2 class="text-lg font-semibold text-slate-900">
                 Cobrança via WhatsApp · #{{ emprestimoCobranca.id }}
@@ -1957,6 +1967,7 @@ onMounted(() => {
               size="icon-xs"
               title="Fechar"
               aria-label="Fechar"
+              class="hover:bg-slate-100"
               @click="fecharModalCobranca"
             >
               <Icon icon="lucide:x" class="h-4 w-4" />
@@ -1972,10 +1983,10 @@ onMounted(() => {
                 Selecionar número para envio
               </label>
               <Select v-model="telefoneSelecionadoChave">
-                <SelectTrigger id="select-numero-whatsapp" class="h-10 w-full cursor-pointer bg-white">
+                <SelectTrigger id="select-numero-whatsapp" class="h-10 w-full cursor-pointer border-none bg-slate-50 shadow-xs">
                   <SelectValue placeholder="Selecione um número" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent class="border-none shadow-lg">
                   <SelectGroup>
                     <SelectItem
                       v-for="op in opcoesTelefoneCobranca"
@@ -1997,6 +2008,7 @@ onMounted(() => {
                   v-model="telefoneCobranca"
                   type="text"
                   placeholder="Ex.: 65999999999"
+                  class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
                 />
               </div>
             </div>
@@ -2011,7 +2023,7 @@ onMounted(() => {
                     size="icon-xs"
                     title="Restaurar padrão"
                     aria-label="Restaurar padrão"
-                    class="text-slate-600"
+                    class="border-none bg-slate-100 text-slate-600 shadow-xs hover:bg-slate-200"
                     @click="restaurarTemplatePadrao"
                   >
                     <Icon icon="lucide:rotate-ccw" class="h-3.5 w-3.5" />
@@ -2022,7 +2034,7 @@ onMounted(() => {
                     size="icon-xs"
                     title="Guardar modelo"
                     aria-label="Guardar modelo"
-                    class="text-slate-900"
+                    class="border-none bg-slate-100 text-slate-900 shadow-xs hover:bg-slate-200"
                     @click="salvarTemplatePadrao"
                   >
                     <Icon icon="lucide:save" class="h-3.5 w-3.5" />
@@ -2038,7 +2050,7 @@ onMounted(() => {
                   variant="outline"
                   size="xs"
                   :title="v.label"
-                  class="h-auto bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700"
+                  class="h-auto border-none bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700 shadow-xs hover:bg-slate-100"
                   @click="inserirVariavelNoTemplate(v.key)"
                 >
                   {{ v.token }}
@@ -2049,7 +2061,7 @@ onMounted(() => {
                 ref="templateTextareaRef"
                 v-model="templateCobranca"
                 rows="4"
-                class="w-full rounded-lg border border-slate-300 p-3 font-mono text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                class="w-full rounded-lg bg-slate-50 p-3 font-mono text-xs text-slate-900 shadow-xs focus:bg-white focus:shadow-sm focus:outline-none"
               />
             </div>
 
@@ -2057,7 +2069,7 @@ onMounted(() => {
               <label class="mb-1 block text-xs font-medium text-slate-600">
                 Pré-visualização do modelo
               </label>
-              <div class="whitespace-pre-line rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+              <div class="whitespace-pre-line rounded-lg bg-slate-50 p-3 text-xs text-slate-700 shadow-inner">
                 {{ previaTemplateCobranca }}
               </div>
             </div>
@@ -2069,13 +2081,13 @@ onMounted(() => {
               <textarea
                 v-model="mensagemEditada"
                 rows="4"
-                class="w-full rounded-lg border border-slate-300 p-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                class="w-full rounded-lg bg-slate-50 p-3 text-sm text-slate-900 shadow-xs focus:bg-white focus:shadow-sm focus:outline-none"
               />
             </div>
 
             <p
               v-if="feedbackCobranca"
-              class="rounded-lg px-3 py-2 text-xs"
+              class="rounded-lg px-3 py-2 text-xs shadow-xs"
               :class="
                 feedbackCobranca.tipo === 'ok'
                   ? 'bg-emerald-50 text-emerald-800'
@@ -2086,14 +2098,14 @@ onMounted(() => {
             </p>
           </div>
 
-          <div class="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-5 py-4 sm:px-6">
+          <div class="flex shrink-0 items-center justify-end gap-2 px-5 py-4 shadow-[0_-1px_4px_0_rgba(15,23,42,0.05)] sm:px-6">
             <Button
               type="button"
               variant="outline"
               size="icon"
               title="Cancelar"
               aria-label="Cancelar"
-              class="flex-1 sm:flex-initial"
+              class="flex-1 border-none bg-slate-100 shadow-xs hover:bg-slate-200 sm:flex-initial"
               @click="fecharModalCobranca"
             >
               <Icon icon="lucide:x" class="h-4 w-4" />
@@ -2103,7 +2115,7 @@ onMounted(() => {
               size="icon"
               title="Enviar no WhatsApp"
               aria-label="Enviar no WhatsApp"
-              class="flex-1 bg-emerald-600 text-white hover:bg-emerald-700 sm:flex-initial"
+              class="flex-1 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 sm:flex-initial"
               @click="dispararWhatsAppModal"
             >
               <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
@@ -2118,8 +2130,8 @@ onMounted(() => {
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharDetalhes"
       >
-        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-white shadow-xl sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl">
-          <div class="shrink-0 border-b border-slate-200 px-5 py-4 sm:px-6">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl">
+          <div class="shrink-0 px-5 py-4 shadow-xs sm:px-6">
             <div class="flex items-center justify-between gap-3">
               <div class="flex min-w-0 flex-wrap items-center gap-2">
                 <h2 class="text-lg font-semibold text-slate-900">
@@ -2139,7 +2151,7 @@ onMounted(() => {
                 size="icon-xs"
                 title="Fechar detalhes"
                 aria-label="Fechar detalhes"
-                class="shrink-0 text-slate-500 hover:text-slate-900"
+                class="shrink-0 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                 @click="fecharDetalhes"
               >
                 <Icon icon="lucide:x" class="h-4 w-4" />
@@ -2161,7 +2173,7 @@ onMounted(() => {
                 <p><span class="text-slate-500">Valor da Parcela:</span> {{ formatMoney(emprestimoSelecionado.valor_parcela) }}</p>
                 <p><span class="text-slate-500">Valor Total:</span> <strong class="text-slate-900">{{ formatMoney(emprestimoSelecionado.valor_total) }}</strong></p>
 
-                <div class="space-y-1 border-t border-slate-100 pt-2">
+                <div class="space-y-1 pt-2 shadow-[inset_0_1px_0_0_rgba(15,23,42,0.06)]">
                   <p class="text-xs font-semibold text-slate-700">Mora e Multa por Atraso</p>
                   <p><span class="text-slate-500">Multa:</span> {{ formatPercent(emprestimoSelecionado.multa_percentual ?? 0) }}</p>
                   <p><span class="text-slate-500">Mora / dia:</span> {{ formatPercent(emprestimoSelecionado.mora_diaria_percentual ?? 0) }}</p>
@@ -2188,9 +2200,9 @@ onMounted(() => {
               class="mt-6"
             >
               <h3 class="mb-3 text-sm font-semibold text-slate-900">Parcelas</h3>
-              <div class="overflow-x-auto rounded-lg border border-slate-200">
-                <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
-                  <thead class="bg-slate-50 font-semibold uppercase text-slate-600">
+              <div class="overflow-x-auto rounded-lg bg-white shadow-xs">
+                <table class="min-w-full text-left text-xs">
+                  <thead class="bg-slate-50 font-semibold uppercase text-slate-600 shadow-xs">
                     <tr>
                       <th class="px-3 py-2">#</th>
                       <th class="px-3 py-2">Vencimento</th>
@@ -2198,8 +2210,12 @@ onMounted(() => {
                       <th class="px-3 py-2">Status</th>
                     </tr>
                   </thead>
-                  <tbody class="divide-y divide-slate-100 bg-white">
-                    <tr v-for="(parcela, idx) in emprestimoSelecionado.parcelas" :key="parcela.id ?? idx">
+                  <tbody class="bg-white">
+                    <tr
+                      v-for="(parcela, idx) in emprestimoSelecionado.parcelas"
+                      :key="parcela.id ?? idx"
+                      class="shadow-[inset_0_-1px_0_0_rgba(15,23,42,0.04)]"
+                    >
                       <td class="px-3 py-2 font-mono">{{ parcela.numero ?? parcela.numero_parcela ?? idx + 1 }}</td>
                       <td class="px-3 py-2">{{ formatDate(parcela.vencimento) }}</td>
                       <td class="px-3 py-2 font-medium">{{ formatMoney(parcela.valor) }}</td>
@@ -2219,7 +2235,7 @@ onMounted(() => {
 
             <p
               v-if="emprestimoSelecionado.observacoes"
-              class="mt-5 whitespace-pre-line rounded-lg bg-slate-50 p-3 text-xs text-slate-600"
+              class="mt-5 whitespace-pre-line rounded-lg bg-slate-50 p-3 text-xs text-slate-600 shadow-inner"
             >
               <strong class="text-slate-800">Observações:</strong> {{ emprestimoSelecionado.observacoes }}
             </p>
