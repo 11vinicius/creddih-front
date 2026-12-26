@@ -117,7 +117,7 @@ const handleSubmenuToggle = (index: number, menuType: MenuType) => {
       <!-- <SidebarWidget v-if="showContent" /> -->
     </SidebarContent>
 
-    <SidebarFooter class="space-y-3 border-t px-5 py-4">
+    <div data-slot="sidebar-footer" class="mt-auto space-y-3 border-t px-5 py-4">
       <div
         v-if="user"
         class="flex items-center gap-3 overflow-hidden"
@@ -146,6 +146,6 @@ const handleSubmenuToggle = (index: number, menuType: MenuType) => {
         <Icon icon="lucide:log-out" class="h-5 w-5 shrink-0" />
         <span v-if="showContent">Sair</span>
       </Button>
-    </SidebarFooter>
+    </div>
   </Sidebar>
 </template>
