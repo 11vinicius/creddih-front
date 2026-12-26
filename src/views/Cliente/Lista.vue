@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/services/api'
+import { cn } from '@/utils/cn'
 
 interface SessionUser {
   id?: number
@@ -178,19 +179,21 @@ function listarContatos(cliente: Cliente) {
 function primeiraLocalizacao(cliente: Cliente): Localizacao | null {
   const lista = cliente.localizacoes
   if (!Array.isArray(lista)) return null
-  const encontrada = lista.find((loc) => loc && typeof loc.link_maps === 'string' && loc.link_maps.trim().length > 0)
+  const encontrada = lista.find(
+    (loc) => loc && typeof loc.link_maps === 'string' && loc.link_maps.trim().length > 0,
+  )
   return encontrada ?? null
 }
 
 function statusBadgeClass(status: string): string {
   switch (status?.toLowerCase()) {
     case 'ativo':
-      return 'bg-emerald-50 text-emerald-700 shadow-xs'
+      return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
     case 'inativo':
     case 'bloqueado':
-      return 'bg-rose-50 text-rose-700 shadow-xs'
+      return 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
     default:
-      return 'bg-slate-100 text-slate-700 shadow-xs'
+      return 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-gray-300'
   }
 }
 
@@ -310,46 +313,53 @@ onBeforeUnmount(() => {
 <template>
   <AdminLayout>
     <div class="space-y-6 p-4 sm:p-6">
-      <!-- Cabeçalho -->
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 class="text-2xl font-semibold text-slate-900">Clientes</h1>
-          <p class="text-sm text-slate-500">
-            {{ total }} {{ total === 1 ? 'cliente encontrado' : 'clientes encontrados' }}
-          </p>
-        </div>
-        <Button
-          :as="RouterLink"
-          to="/cliente/criar"
-          title="Cadastrar"
-          aria-label="Cadastrar"
-          class="bg-slate-900 text-white shadow-sm hover:bg-slate-800"
-        >
-          Novo Cliente
-        </Button>
+      <!-- Erro -->
+      <div
+        v-if="errorMessage"
+        class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+      >
+        {{ errorMessage }}
       </div>
 
-      <!-- Filtros -->
-      <div class="rounded-xl bg-white p-4 shadow-sm">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div class="min-w-0 flex-1">
-            <label class="mb-1 block text-xs font-medium text-slate-600">Buscar</label>
+      <!-- Mobile: Cards separados -->
+      <div class="space-y-3 md:hidden">
+        <div
+          class="flex items-center justify-between rounded-2xl border border-gray-200 bg-white px-4 py-3.5 dark:border-gray-800 dark:bg-white/3"
+        >
+          <div>
+            <h1 class="text-lg font-semibold text-gray-800 dark:text-white/90">Clientes</h1>
+            <p class="text-xs text-gray-500 dark:text-gray-400">
+              {{ total }} {{ total === 1 ? 'cliente encontrado' : 'clientes encontrados' }}
+            </p>
+          </div>
+          <Button :as="RouterLink" to="/cliente/criar" size="sm">Novo Cliente</Button>
+        </div>
+
+        <!-- Card de Busca / Filtros (Mobile) -->
+        <div
+          class="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3"
+        >
+          <div>
+            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
+              Buscar
+            </label>
             <Input
               v-model="search"
               type="text"
               placeholder="Nome, empresa, CPF, CNPJ, e-mail ou cidade..."
-              class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
               @keydown.enter.prevent="dispararBusca"
             />
           </div>
 
-          <div class="w-full shrink-0 sm:w-48">
-            <label class="mb-1 block text-xs font-medium text-slate-600">Status</label>
+          <div>
+            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
+              Status
+            </label>
             <Select v-model="statusFilterModel">
-              <SelectTrigger class="h-10 w-full cursor-pointer border-none bg-slate-50 shadow-xs">
+              <SelectTrigger class="h-10 w-full cursor-pointer">
                 <SelectValue placeholder="Todos" />
               </SelectTrigger>
-              <SelectContent class="border-none shadow-lg">
+              <SelectContent>
                 <SelectGroup>
                   <SelectItem
                     v-for="item in statusFilterOptions"
@@ -363,49 +373,23 @@ onBeforeUnmount(() => {
             </Select>
           </div>
 
-          <Button
-            type="button"
-            :disabled="loading"
-            :title="loading ? 'Buscando...' : 'Buscar'"
-            :aria-label="loading ? 'Buscando...' : 'Buscar'"
-            class="w-full shrink-0 bg-slate-900 text-white shadow-sm hover:bg-slate-800 sm:w-auto"
-            @click="dispararBusca"
-          >
-            <Icon
-              v-if="loading"
-              icon="lucide:loader-2"
-              class="hidden h-4 w-4 animate-spin sm:block"
-            />
-            <Icon
-              v-else
-              icon="lucide:search"
-              class="hidden h-4 w-4 sm:block"
-            />
-            <span class="sm:hidden">{{ loading ? 'Buscando...' : 'Buscar' }}</span>
+          <Button type="button" :disabled="loading" class="w-full" @click="dispararBusca">
+            <Icon v-if="loading" icon="lucide:loader-2" class="h-4 w-4 animate-spin" />
+            <Icon v-else icon="lucide:search" class="h-4 w-4" />
+            {{ loading ? 'Buscando...' : 'Buscar' }}
           </Button>
         </div>
-      </div>
 
-      <!-- Erro -->
-      <div
-        v-if="errorMessage"
-        class="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700 shadow-sm"
-      >
-        {{ errorMessage }}
-      </div>
-
-      <!-- Mobile: Cards separados -->
-      <div class="space-y-3 md:hidden">
         <div
           v-if="loading && clientes.length === 0"
-          class="rounded-xl bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
+          class="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/3 dark:text-gray-400"
         >
           Carregando clientes...
         </div>
 
         <div
           v-else-if="clientes.length === 0"
-          class="rounded-xl bg-white p-8 text-center text-sm text-slate-500 shadow-sm"
+          class="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/3 dark:text-gray-400"
         >
           Nenhum cliente encontrado.
         </div>
@@ -413,21 +397,22 @@ onBeforeUnmount(() => {
         <div
           v-for="cliente in clientes"
           :key="`m-${cliente.id}`"
-          class="space-y-3 rounded-xl bg-white p-4 shadow-sm"
+          class="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
               <div
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700 shadow-xs"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-700 dark:bg-white/10 dark:text-gray-200"
               >
                 {{ cliente.nome_completo.slice(0, 2).toUpperCase() }}
               </div>
               <div class="min-w-0">
-                <p class="truncate text-sm font-semibold text-slate-900">
+                <p class="truncate text-sm font-semibold text-gray-800 dark:text-white/90">
                   {{ cliente.nome_completo }}
                 </p>
-                <p class="truncate text-xs text-slate-500">
-                  #{{ cliente.id }} · {{ cliente.empresa_razao_social || cliente.email_empresa || '—' }}
+                <p class="truncate text-xs text-gray-500 dark:text-gray-400">
+                  #{{ cliente.id }} ·
+                  {{ cliente.empresa_razao_social || cliente.email_empresa || '—' }}
                 </p>
               </div>
             </div>
@@ -440,24 +425,32 @@ onBeforeUnmount(() => {
             </span>
           </div>
 
-          <div class="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs shadow-inner">
+          <div
+            class="space-y-1.5 rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-xs dark:border-gray-800 dark:bg-white/5"
+          >
             <div class="flex justify-between gap-2">
-              <span class="text-slate-500">CPF</span>
-              <span class="font-mono font-medium text-slate-800">{{ formatCpf(cliente.cpf) }}</span>
+              <span class="text-gray-500 dark:text-gray-400">CPF</span>
+              <span class="font-mono font-medium text-gray-800 dark:text-gray-200">
+                {{ formatCpf(cliente.cpf) }}
+              </span>
             </div>
             <div class="flex justify-between gap-2">
-              <span class="text-slate-500">Telefone</span>
-              <span class="font-medium text-slate-800">{{ formatPhone(cliente.telefone_1) }}</span>
+              <span class="text-gray-500 dark:text-gray-400">Telefone</span>
+              <span class="font-medium text-gray-800 dark:text-gray-200">
+                {{ formatPhone(cliente.telefone_1) }}
+              </span>
             </div>
             <div class="flex justify-between gap-2">
-              <span class="text-slate-500">Cidade/UF</span>
-              <span class="font-medium text-slate-800">
+              <span class="text-gray-500 dark:text-gray-400">Cidade/UF</span>
+              <span class="font-medium text-gray-800 dark:text-gray-200">
                 {{ cliente.cidade || '—' }}<span v-if="cliente.estado">/{{ cliente.estado }}</span>
               </span>
             </div>
             <div class="flex justify-between gap-2">
-              <span class="text-slate-500">Convênio</span>
-              <span class="font-medium text-slate-800">{{ cliente.convenio || '—' }}</span>
+              <span class="text-gray-500 dark:text-gray-400">Convênio</span>
+              <span class="font-medium text-gray-800 dark:text-gray-200">
+                {{ cliente.convenio || '—' }}
+              </span>
             </div>
           </div>
 
@@ -470,9 +463,7 @@ onBeforeUnmount(() => {
               rel="noopener noreferrer"
               variant="outline"
               size="sm"
-              :title="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
-              :aria-label="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
-              class="w-full border-none bg-emerald-50 text-xs text-emerald-700 shadow-xs hover:bg-emerald-100"
+              class="w-full text-xs"
             >
               Mapa
             </Button>
@@ -481,9 +472,7 @@ onBeforeUnmount(() => {
               type="button"
               variant="outline"
               size="sm"
-              title="Detalhes"
-              aria-label="Detalhes"
-              class="w-full border-none bg-slate-100 text-xs text-slate-700 shadow-xs hover:bg-slate-200"
+              class="w-full text-xs"
               @click="abrirDetalhes(cliente)"
             >
               Detalhes
@@ -494,9 +483,7 @@ onBeforeUnmount(() => {
               :as="RouterLink"
               :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
               size="sm"
-              title="Editar"
-              aria-label="Editar"
-              class="w-full bg-slate-900 text-xs text-white shadow-sm hover:bg-slate-800"
+              class="w-full text-xs"
             >
               Editar
             </Button>
@@ -504,32 +491,138 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Desktop + Paginação -->
-      <div class="overflow-hidden rounded-xl bg-white shadow-sm">
-        <div class="hidden overflow-x-auto md:block">
-          <Table class="text-left text-sm">
-            <TableHeader class="bg-slate-50/90 text-xs font-semibold uppercase tracking-wider text-slate-600 shadow-xs">
-              <TableRow class="border-none">
-                <TableCell :is-header="true" class="px-4 py-3">ID</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3">Cliente</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3">CPF</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3">Telefone</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3">Cidade/UF</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3">Convênio</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3">Status</TableCell>
-                <TableCell :is-header="true" class="px-4 py-3 text-right">Ações</TableCell>
+      <!-- Desktop: Componente de Tabela (estilo TableFive) -->
+      <div
+        :class="
+          cn(
+            'hidden overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 pt-4 pb-3 sm:px-6 md:block dark:border-gray-800 dark:bg-white/3',
+          )
+        "
+      >
+        <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 class="text-lg font-semibold text-gray-800 dark:text-white/90">Clientes</h1>
+            <p class="text-xs text-gray-500 dark:text-gray-400">
+              {{ total }} {{ total === 1 ? 'cliente encontrado' : 'clientes encontrados' }}
+            </p>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <Button :as="RouterLink" to="/cliente/criar">
+              Novo Cliente
+            </Button>
+          </div>
+        </div>
+
+        <!-- Filtros sempre visíveis -->
+        <div class="mb-8 mt-4">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div class="min-w-0 flex-1">
+              <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
+                Buscar
+              </label>
+              <Input
+                v-model="search"
+                type="text"
+                placeholder="Nome, empresa, CPF, CNPJ, e-mail ou cidade..."
+                @keydown.enter.prevent="dispararBusca"
+              />
+            </div>
+
+            <div class="w-full shrink-0 sm:w-48">
+              <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
+                Status
+              </label>
+              <Select v-model="statusFilterModel">
+                <SelectTrigger class="h-10 w-full cursor-pointer">
+                  <SelectValue placeholder="Todos" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem
+                      v-for="item in statusFilterOptions"
+                      :key="item.value"
+                      :value="item.value"
+                    >
+                      {{ item.label }}
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <Button type="button" :disabled="loading" @click="dispararBusca">
+              <Icon v-if="loading" icon="lucide:loader-2" class="h-4 w-4 animate-spin" />
+              <Icon v-else icon="lucide:search" class="h-4 w-4" />
+              Buscar
+            </Button>
+          </div>
+        </div>
+
+        <div class="-mx-4 overflow-x-auto sm:-mx-6">
+          <Table>
+            <TableHeader class="border-y border-gray-100 dark:border-gray-800">
+              <TableRow>
+                <TableCell
+                  is-header
+                  class="py-3 ps-4 text-start text-xs font-medium text-gray-500 sm:ps-6 dark:text-gray-400"
+                >
+                  ID
+                </TableCell>
+                <TableCell
+                  is-header
+                  class="py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                >
+                  Cliente
+                </TableCell>
+                <TableCell
+                  is-header
+                  class="py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                >
+                  CPF
+                </TableCell>
+                <TableCell
+                  is-header
+                  class="py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                >
+                  Telefone
+                </TableCell>
+                <TableCell
+                  is-header
+                  class="py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                >
+                  Cidade/UF
+                </TableCell>
+                <TableCell
+                  is-header
+                  class="py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                >
+                  Convênio
+                </TableCell>
+                <TableCell
+                  is-header
+                  class="py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                >
+                  Status
+                </TableCell>
+                <TableCell
+                  is-header
+                  class="py-3 pe-4 text-end text-xs font-medium text-gray-500 sm:pe-6 dark:text-gray-400"
+                >
+                  Ações
+                </TableCell>
               </TableRow>
             </TableHeader>
 
-            <TableBody class="bg-white">
-              <TableRow v-if="loading && clientes.length === 0" class="border-none">
-                <TableCell colspan="8" class="px-4 py-10 text-center text-slate-500">
+            <TableBody class="divide-y divide-gray-100 dark:divide-gray-800">
+              <TableRow v-if="loading && clientes.length === 0">
+                <TableCell colspan="8" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
                   Carregando clientes...
                 </TableCell>
               </TableRow>
 
-              <TableRow v-else-if="clientes.length === 0" class="border-none">
-                <TableCell colspan="8" class="px-4 py-10 text-center text-slate-500">
+              <TableRow v-else-if="clientes.length === 0">
+                <TableCell colspan="8" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
                   Nenhum cliente encontrado.
                 </TableCell>
               </TableRow>
@@ -537,45 +630,47 @@ onBeforeUnmount(() => {
               <TableRow
                 v-for="cliente in clientes"
                 :key="cliente.id"
-                class="border-none shadow-[inset_0_-1px_0_0_rgba(15,23,42,0.04)] transition hover:bg-slate-50/90 hover:shadow-xs"
+                class="transition hover:bg-gray-50/70 dark:hover:bg-white/5"
               >
-                <TableCell class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-500">
+                <TableCell class="whitespace-nowrap py-3.5 ps-4 font-mono text-xs text-gray-500 sm:ps-6 dark:text-gray-400">
                   #{{ cliente.id }}
                 </TableCell>
 
-                <TableCell class="px-4 py-3">
+                <TableCell class="py-3.5">
                   <div class="flex items-center gap-3">
                     <div
-                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700 shadow-xs"
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-700 dark:bg-white/10 dark:text-gray-200"
                     >
                       {{ cliente.nome_completo.slice(0, 2).toUpperCase() }}
                     </div>
                     <div class="min-w-0">
-                      <p class="truncate font-medium text-slate-900">{{ cliente.nome_completo }}</p>
-                      <p class="truncate text-xs text-slate-500">
+                      <p class="truncate text-sm font-medium text-gray-800 dark:text-white/90">
+                        {{ cliente.nome_completo }}
+                      </p>
+                      <p class="truncate text-xs text-gray-500 dark:text-gray-400">
                         {{ cliente.empresa_razao_social || cliente.email_empresa || '—' }}
                       </p>
                     </div>
                   </div>
                 </TableCell>
 
-                <TableCell class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-700">
+                <TableCell class="whitespace-nowrap py-3.5 font-mono text-xs text-gray-700 dark:text-gray-300">
                   {{ formatCpf(cliente.cpf) }}
                 </TableCell>
 
-                <TableCell class="whitespace-nowrap px-4 py-3 text-slate-700">
+                <TableCell class="whitespace-nowrap py-3.5 text-sm text-gray-700 dark:text-gray-300">
                   {{ formatPhone(cliente.telefone_1) }}
                 </TableCell>
 
-                <TableCell class="whitespace-nowrap px-4 py-3 text-slate-700">
+                <TableCell class="whitespace-nowrap py-3.5 text-sm text-gray-700 dark:text-gray-300">
                   {{ cliente.cidade || '—' }}<span v-if="cliente.estado">/{{ cliente.estado }}</span>
                 </TableCell>
 
-                <TableCell class="whitespace-nowrap px-4 py-3 text-slate-700">
+                <TableCell class="whitespace-nowrap py-3.5 text-sm text-gray-700 dark:text-gray-300">
                   {{ cliente.convenio || '—' }}
                 </TableCell>
 
-                <TableCell class="whitespace-nowrap px-4 py-3">
+                <TableCell class="whitespace-nowrap py-3.5">
                   <span
                     class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize"
                     :class="statusBadgeClass(cliente.status)"
@@ -584,8 +679,8 @@ onBeforeUnmount(() => {
                   </span>
                 </TableCell>
 
-                <TableCell class="whitespace-nowrap px-4 py-3 text-right">
-                  <div class="grid grid-cols-2 items-center gap-2">
+                <TableCell class="whitespace-nowrap py-3 pe-4 text-end sm:pe-6">
+                  <div class="ml-auto grid w-fit grid-cols-[repeat(2,2.25rem)] items-center justify-end gap-2">
                     <Button
                       v-if="primeiraLocalizacao(cliente)"
                       :as="'a'"
@@ -594,9 +689,9 @@ onBeforeUnmount(() => {
                       rel="noopener noreferrer"
                       variant="outline"
                       size="icon-sm"
+                      class="h-9 w-9"
                       :title="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
                       :aria-label="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
-                      class="w-full border-none bg-emerald-50 text-emerald-700 shadow-xs hover:bg-emerald-100"
                     >
                       <Icon icon="lucide:map-pin" class="h-4 w-4" />
                     </Button>
@@ -605,9 +700,9 @@ onBeforeUnmount(() => {
                       type="button"
                       variant="outline"
                       size="icon-sm"
+                      class="h-9 w-9"
                       title="Detalhes"
                       aria-label="Detalhes"
-                      class="w-full border-none bg-slate-100 text-slate-700 shadow-xs hover:bg-slate-200"
                       @click="abrirDetalhes(cliente)"
                     >
                       <Icon icon="lucide:eye" class="h-4 w-4" />
@@ -618,28 +713,30 @@ onBeforeUnmount(() => {
                       :as="RouterLink"
                       :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
                       size="icon-sm"
+                      class="h-9 w-9"
                       title="Editar"
                       aria-label="Editar"
-                      class="w-full bg-slate-900 text-white shadow-xs hover:bg-slate-800"
                     >
                       <Icon icon="lucide:pencil" class="h-4 w-4" />
                     </Button>
                   </div>
-                </TableCell>
+                </TableCell>  
               </TableRow>
             </TableBody>
           </Table>
         </div>
 
         <!-- Paginação -->
-        <div class="flex flex-col gap-3 bg-slate-50/90 px-4 py-3 text-xs text-slate-600 shadow-[0_-1px_4px_0_rgba(15,23,42,0.05)] sm:flex-row sm:items-center sm:justify-between">
+        <div
+          class="mt-2 flex flex-col gap-3 border-t border-gray-100 pt-3 text-xs text-gray-500 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800 dark:text-gray-400"
+        >
           <div>
             Mostrando
-            <span class="font-semibold text-slate-900">{{ fromItem ?? 0 }}</span>
+            <span class="font-semibold text-gray-800 dark:text-white/90">{{ fromItem ?? 0 }}</span>
             até
-            <span class="font-semibold text-slate-900">{{ toItem ?? 0 }}</span>
+            <span class="font-semibold text-gray-800 dark:text-white/90">{{ toItem ?? 0 }}</span>
             de
-            <span class="font-semibold text-slate-900">{{ total }}</span>
+            <span class="font-semibold text-gray-800 dark:text-white/90">{{ total }}</span>
             registros
           </div>
 
@@ -651,7 +748,6 @@ onBeforeUnmount(() => {
               :disabled="currentPage <= 1 || loading"
               title="Anterior"
               aria-label="Anterior"
-              class="border-none bg-white shadow-xs"
               @click="goToPage(currentPage - 1)"
             >
               <Icon icon="lucide:chevron-left" class="h-4 w-4" />
@@ -664,7 +760,6 @@ onBeforeUnmount(() => {
               size="xs"
               :variant="page === currentPage ? 'default' : 'outline'"
               :disabled="loading"
-              :class="page === currentPage ? 'bg-slate-900 text-white shadow-xs' : 'border-none bg-white shadow-xs'"
               @click="goToPage(page)"
             >
               {{ page }}
@@ -677,7 +772,6 @@ onBeforeUnmount(() => {
               :disabled="currentPage >= lastPage || loading"
               title="Próximo"
               aria-label="Próximo"
-              class="border-none bg-white shadow-xs"
               @click="goToPage(currentPage + 1)"
             >
               <Icon icon="lucide:chevron-right" class="h-4 w-4" />
@@ -692,14 +786,17 @@ onBeforeUnmount(() => {
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharDetalhes"
       >
-        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl">
-          <div class="flex shrink-0 items-start justify-between gap-3 px-5 py-4 shadow-xs sm:px-6">
+        <div
+          class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900"
+        >
+          <div class="flex shrink-0 items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
             <div class="min-w-0 flex-1">
-              <h2 class="truncate text-lg font-semibold text-slate-900">
+              <h2 class="truncate text-lg font-semibold text-gray-800 dark:text-white/90">
                 {{ clienteSelecionado.nome_completo }}
               </h2>
-              <p class="text-sm text-slate-500">
-                {{ clienteSelecionado.tipo_documento || 'CPF' }}: {{ formatCpf(clienteSelecionado.cpf) }}
+              <p class="text-sm text-gray-500 dark:text-gray-400">
+                {{ clienteSelecionado.tipo_documento || 'CPF' }}:
+                {{ formatCpf(clienteSelecionado.cpf) }}
                 <span v-if="clienteSelecionado.convenio"> · {{ clienteSelecionado.convenio }}</span>
               </p>
             </div>
@@ -709,7 +806,6 @@ onBeforeUnmount(() => {
               size="icon-sm"
               title="Fechar detalhes"
               aria-label="Fechar detalhes"
-              class="shrink-0 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               @click="fecharDetalhes"
             >
               <Icon icon="lucide:x" class="h-4 w-4" />
@@ -719,61 +815,71 @@ onBeforeUnmount(() => {
           <div class="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
             <div class="grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
               <div class="space-y-2">
-                <h3 class="font-semibold text-slate-900">Empresa</h3>
-                <p><span class="text-slate-500">Razão Social:</span> {{ clienteSelecionado.empresa_razao_social || '—' }}</p>
-                <p><span class="text-slate-500">CNPJ:</span> {{ formatCnpj(clienteSelecionado.cnpj_empresa) }}</p>
-                <p><span class="text-slate-500">Inscrição Estadual:</span> {{ clienteSelecionado.inscricao_estadual || '—' }}</p>
-                <p><span class="text-slate-500">Telefone:</span> {{ formatPhone(clienteSelecionado.telefone_empresa) }}</p>
-                <p><span class="text-slate-500">E-mail:</span> {{ clienteSelecionado.email_empresa || '—' }}</p>
-                <p><span class="text-slate-500">CEP / Endereço:</span> {{ clienteSelecionado.cep_empresa || '—' }} · {{ clienteSelecionado.endereco_empresa || '—' }}</p>
+                <h3 class="font-semibold text-gray-800 dark:text-white/90">Empresa</h3>
+                <p><span class="text-gray-500">Razão Social:</span> {{ clienteSelecionado.empresa_razao_social || '—' }}</p>
+                <p><span class="text-gray-500">CNPJ:</span> {{ formatCnpj(clienteSelecionado.cnpj_empresa) }}</p>
+                <p><span class="text-gray-500">Inscrição Estadual:</span> {{ clienteSelecionado.inscricao_estadual || '—' }}</p>
+                <p><span class="text-gray-500">Telefone:</span> {{ formatPhone(clienteSelecionado.telefone_empresa) }}</p>
+                <p><span class="text-gray-500">E-mail:</span> {{ clienteSelecionado.email_empresa || '—' }}</p>
+                <p><span class="text-gray-500">CEP / Endereço:</span> {{ clienteSelecionado.cep_empresa || '—' }} · {{ clienteSelecionado.endereco_empresa || '—' }}</p>
               </div>
 
               <div class="space-y-2">
-                <h3 class="font-semibold text-slate-900">Endereço</h3>
+                <h3 class="font-semibold text-gray-800 dark:text-white/90">Endereço</h3>
                 <p>{{ clienteSelecionado.endereco || '—' }}</p>
-                <p>{{ clienteSelecionado.cidade || '—' }} / {{ clienteSelecionado.estado || '—' }} · CEP {{ clienteSelecionado.cep || '—' }}</p>
+                <p>
+                  {{ clienteSelecionado.cidade || '—' }} / {{ clienteSelecionado.estado || '—' }} ·
+                  CEP {{ clienteSelecionado.cep || '—' }}
+                </p>
               </div>
             </div>
 
             <div class="mt-6">
-              <h3 class="mb-2 text-sm font-semibold text-slate-900">Contatos</h3>
+              <h3 class="mb-2 text-sm font-semibold text-gray-800 dark:text-white/90">Contatos</h3>
               <div class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
                 <div
                   v-for="contato in listarContatos(clienteSelecionado)"
                   :key="`c-${contato.ordem}`"
-                  class="rounded-lg bg-slate-50 px-3 py-2 shadow-xs"
+                  class="rounded-xl border border-gray-100 bg-gray-50/70 px-3 py-2 dark:border-gray-800 dark:bg-white/5"
                 >
-                  <p class="font-medium text-slate-900">
+                  <p class="font-medium text-gray-800 dark:text-white/90">
                     Telefone {{ contato.ordem }}: {{ contato.ddi }} {{ contato.numero }}
                   </p>
-                  <p class="text-xs text-slate-500">Quem é: {{ contato.quem }}</p>
+                  <p class="text-xs text-gray-500 dark:text-gray-400">Quem é: {{ contato.quem }}</p>
                 </div>
-                <p v-if="listarContatos(clienteSelecionado).length === 0" class="text-xs text-slate-500">
+                <p
+                  v-if="listarContatos(clienteSelecionado).length === 0"
+                  class="text-xs text-gray-500 dark:text-gray-400"
+                >
                   Nenhum contato cadastrado.
                 </p>
               </div>
             </div>
 
             <div class="mt-6">
-              <h3 class="mb-2 text-sm font-semibold text-slate-900">Localizações</h3>
+              <h3 class="mb-2 text-sm font-semibold text-gray-800 dark:text-white/90">Localizações</h3>
               <div class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
                 <a
-                  v-for="(loc, idx) in (clienteSelecionado.localizacoes || []).filter((l) => l && (l.nome || l.link_maps))"
+                  v-for="(loc, idx) in (clienteSelecionado.localizacoes || []).filter(
+                    (l) => l && (l.nome || l.link_maps),
+                  )"
                   :key="`mloc-${idx}`"
                   :href="loc.link_maps"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="rounded-lg bg-slate-50 p-3 shadow-xs transition hover:bg-slate-100 hover:shadow-sm"
+                  class="rounded-xl border border-gray-100 bg-gray-50/70 p-3 transition hover:bg-gray-100 dark:border-gray-800 dark:bg-white/5 dark:hover:bg-white/10"
                 >
-                  <p class="font-medium text-slate-900">{{ loc.nome || `Localização ${idx + 1}` }}</p>
-                  <p class="mt-1 inline-flex items-center gap-1 truncate text-xs text-blue-600 underline">
+                  <p class="font-medium text-gray-800 dark:text-white/90">
+                    {{ loc.nome || `Localização ${idx + 1}` }}
+                  </p>
+                  <p class="mt-1 inline-flex items-center gap-1 truncate text-xs text-blue-600 underline dark:text-blue-400">
                     <Icon icon="lucide:external-link" class="h-3.5 w-3.5 shrink-0" />
                     Abrir no Google Maps
                   </p>
                 </a>
                 <p
                   v-if="!(clienteSelecionado.localizacoes || []).some((l) => l && (l.nome || l.link_maps))"
-                  class="text-xs text-slate-500"
+                  class="text-xs text-gray-500 dark:text-gray-400"
                 >
                   Nenhuma localização cadastrada.
                 </p>

@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/services/api' // ajuste o caminho para o seu api.ts
+import { cn } from '@/utils/cn'
+import { Icon } from '@iconify/vue'
 
 interface PerfilGerente {
   id: number
@@ -133,8 +137,8 @@ const chavePixUsuario = computed(() => {
 
 function statusBadgeClass(ativo: boolean): string {
   return ativo
-    ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20'
-    : 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/20'
+    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+    : 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
 }
 
 function abrirModalAdicionar() {
@@ -143,6 +147,7 @@ function abrirModalAdicionar() {
 }
 
 function fecharModalAdicionar() {
+  if (salvando.value) return
   modalAdicionarAberto.value = false
 }
 
@@ -159,6 +164,7 @@ function abrirModalEditarUsuario() {
 }
 
 function fecharModalEditarUsuario() {
+  if (salvandoUsuario.value) return
   modalEditarUsuarioAberto.value = false
 }
 
@@ -317,17 +323,21 @@ onMounted(() => {
   <AdminLayout>
     <div class="space-y-6 p-4 sm:p-6">
       <!-- Cabeçalho -->
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div
+        class="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-gray-800 dark:bg-white/3"
+      >
         <div>
-          <h1 class="text-2xl font-semibold text-slate-900">Configurações</h1>
-          <p class="text-sm text-slate-500">
+          <h1 class="text-lg font-semibold text-gray-800 sm:text-2xl dark:text-white/90">
+            Configurações
+          </h1>
+          <p class="text-xs text-gray-500 sm:text-sm dark:text-gray-400">
             Dados da conta, permissões e gestão de gerentes.
           </p>
         </div>
 
         <span
           v-if="usuario"
-          class="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 ring-1 ring-slate-600/20"
+          class="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 dark:bg-white/10 dark:text-gray-200"
         >
           {{ usuario.roles.join(', ') }}
         </span>
@@ -336,33 +346,57 @@ onMounted(() => {
       <!-- Feedback / Erro -->
       <div
         v-if="errorMessage"
-        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        class="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
       >
-        {{ errorMessage }}
+        <span>{{ errorMessage }}</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          title="Fechar"
+          aria-label="Fechar"
+          class="text-rose-700 hover:bg-rose-100 dark:text-rose-200 dark:hover:bg-rose-500/20"
+          @click="errorMessage = null"
+        >
+          <Icon icon="lucide:x" class="h-4 w-4" />
+        </Button>
       </div>
 
       <div
         v-if="feedbackMessage"
-        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+        class="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
       >
-        {{ feedbackMessage }}
+        <span>{{ feedbackMessage }}</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          title="Fechar"
+          aria-label="Fechar"
+          class="text-emerald-800 hover:bg-emerald-100 dark:text-emerald-200 dark:hover:bg-emerald-500/20"
+          @click="feedbackMessage = null"
+        >
+          <Icon icon="lucide:x" class="h-4 w-4" />
+        </Button>
       </div>
 
       <!-- Loading inicial -->
       <div
         v-if="loading && !usuario"
-        class="rounded-xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500 shadow-sm"
+        class="rounded-2xl border border-gray-200 bg-white px-4 py-10 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/3 dark:text-gray-400"
       >
         Carregando configurações...
       </div>
 
       <template v-else-if="usuario">
         <!-- Dados do usuário -->
-        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div
+          class="rounded-2xl border border-gray-200 bg-white p-4 sm:p-6 dark:border-gray-800 dark:bg-white/3"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3.5 dark:border-gray-800">
             <div class="flex items-center gap-2">
-              <h2 class="text-base font-semibold text-slate-900">Dados da Conta</h2>
-              <span class="font-mono text-xs text-slate-400">#{{ usuario.id }}</span>
+              <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Dados da Conta</h2>
+              <span class="font-mono text-xs text-gray-400">#{{ usuario.id }}</span>
             </div>
             <div class="flex items-center gap-2">
               <span
@@ -371,59 +405,62 @@ onMounted(() => {
               >
                 {{ usuario.ativo ? 'Ativo' : 'Inativo' }}
               </span>
-              <button
+              <Button
                 type="button"
-                class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                variant="outline"
+                size="sm"
+                class="border-none bg-slate-100 text-slate-700 shadow-xs hover:bg-slate-200 dark:bg-white/10 dark:text-gray-200 dark:hover:bg-white/15"
                 @click="abrirModalEditarUsuario"
               >
+                <Icon icon="lucide:pencil" class="h-4 w-4" />
                 Editar dados
-              </button>
+              </Button>
             </div>
           </div>
 
           <div class="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <p class="text-xs font-medium text-slate-500">Usuário</p>
-              <p class="mt-0.5 font-medium text-slate-900">{{ usuario.name }}</p>
+              <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Usuário</p>
+              <p class="mt-0.5 font-medium text-gray-800 dark:text-white/90">{{ usuario.name }}</p>
             </div>
 
             <div>
-              <p class="text-xs font-medium text-slate-500">E-mail</p>
-              <p class="mt-0.5 text-slate-900">{{ usuario.email }}</p>
+              <p class="text-xs font-medium text-gray-500 dark:text-gray-400">E-mail</p>
+              <p class="mt-0.5 text-gray-800 dark:text-gray-200">{{ usuario.email }}</p>
             </div>
 
             <div>
-              <p class="text-xs font-medium text-slate-500">CPF</p>
-              <p class="mt-0.5 font-mono text-xs text-slate-900">{{ formatCpf(cpfUsuario) }}</p>
+              <p class="text-xs font-medium text-gray-500 dark:text-gray-400">CPF</p>
+              <p class="mt-0.5 font-mono text-xs text-gray-800 dark:text-gray-200">{{ formatCpf(cpfUsuario) }}</p>
             </div>
 
             <div>
-              <p class="text-xs font-medium text-slate-500">WhatsApp</p>
-              <p class="mt-0.5 text-slate-900">{{ formatPhone(whatsappUsuario) }}</p>
+              <p class="text-xs font-medium text-gray-500 dark:text-gray-400">WhatsApp</p>
+              <p class="mt-0.5 text-gray-800 dark:text-gray-200">{{ formatPhone(whatsappUsuario) }}</p>
             </div>
 
             <div>
-              <p class="text-xs font-medium text-slate-500">Chave PIX</p>
-              <p class="mt-0.5 text-slate-900">{{ chavePixUsuario || '—' }}</p>
+              <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Chave PIX</p>
+              <p class="mt-0.5 text-gray-800 dark:text-gray-200">{{ chavePixUsuario || '—' }}</p>
             </div>
 
             <div>
-              <p class="text-xs font-medium text-slate-500">Permissões</p>
+              <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Permissões</p>
               <div v-if="usuario.roles?.length" class="mt-1 flex flex-wrap gap-1.5">
                 <span
                   v-for="role in usuario.roles"
                   :key="role"
-                  class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-600/20"
+                  class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-white/10 dark:text-gray-200"
                 >
                   {{ role }}
                 </span>
               </div>
-              <p v-else class="mt-0.5 text-sm text-slate-500">—</p>
+              <p v-else class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">—</p>
             </div>
 
             <div v-if="usuario.perfil_gerente">
-              <p class="text-xs font-medium text-slate-500">Comissão vinculada</p>
-              <p class="mt-0.5 font-medium text-slate-900">
+              <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Comissão vinculada</p>
+              <p class="mt-0.5 font-medium text-gray-800 dark:text-white/90">
                 {{ usuario.perfil_gerente.comissao_percentual }}%
               </p>
             </div>
@@ -432,47 +469,180 @@ onMounted(() => {
 
         <!-- Gerentes (apenas admin) -->
         <div v-if="isAdmin" class="space-y-4">
-          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 class="text-lg font-semibold text-slate-900">Gerentes</h2>
-              <p class="text-sm text-slate-500">
-                {{ gerentes.length }} {{ gerentes.length === 1 ? 'gerente cadastrado' : 'gerentes cadastrados' }}
-              </p>
+          <!-- Mobile: Cards de gerentes -->
+          <div class="space-y-3 md:hidden">
+            <div
+              class="flex items-center justify-between rounded-2xl border border-gray-200 bg-white px-4 py-3.5 dark:border-gray-800 dark:bg-white/3"
+            >
+              <div>
+                <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">Gerentes</h2>
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                  {{ gerentes.length }} {{ gerentes.length === 1 ? 'gerente cadastrado' : 'gerentes cadastrados' }}
+                </p>
+              </div>
+              <Button type="button" size="sm" @click="abrirModalAdicionar">
+                <Icon icon="lucide:user-plus" class="h-4 w-4" />
+                Adicionar
+              </Button>
             </div>
 
-            <button
-              type="button"
-              class="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800"
-              @click="abrirModalAdicionar"
+            <div
+              v-if="loading && gerentes.length === 0"
+              class="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/3 dark:text-gray-400"
             >
-              Adicionar gerente
-            </button>
+              Carregando gerentes...
+            </div>
+
+            <div
+              v-else-if="gerentes.length === 0"
+              class="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/3 dark:text-gray-400"
+            >
+              Nenhum gerente cadastrado.
+            </div>
+
+            <div
+              v-for="gerente in gerentes"
+              :key="gerente.id"
+              class="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex min-w-0 items-center gap-3">
+                  <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-700 dark:bg-white/10 dark:text-gray-200">
+                    {{ gerente.name.slice(0, 2).toUpperCase() }}
+                  </div>
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-semibold text-gray-800 dark:text-white/90">
+                      {{ gerente.name }}
+                    </p>
+                    <p class="truncate text-xs text-gray-500 dark:text-gray-400">
+                      #{{ gerente.id }} · {{ gerente.email }}
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
+                  :class="statusBadgeClass(gerente.ativo)"
+                >
+                  {{ gerente.ativo ? 'Ativo' : 'Inativo' }}
+                </span>
+              </div>
+
+              <div class="space-y-2 rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-xs dark:border-gray-800 dark:bg-white/5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-gray-500 dark:text-gray-400">Telefone</span>
+                  <span class="font-medium text-gray-800 dark:text-gray-200">
+                    {{ formatPhone(gerente.perfil_gerente?.telefone) }}
+                  </span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <label class="text-gray-500 dark:text-gray-400">Comissão (%)</label>
+                  <Input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="100"
+                    :model-value="gerente.perfil_gerente?.comissao_percentual ?? 0"
+                    class="h-8 w-24 text-right text-xs"
+                    @change="atualizarComissao(gerente.id, ($event.target as HTMLInputElement).value)"
+                  />
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                :class="
+                  cn(
+                    'w-full border-none shadow-xs',
+                    gerente.ativo
+                      ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                      : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100',
+                  )
+                "
+                @click="alternarAtivo(gerente)"
+              >
+                <Icon :icon="gerente.ativo ? 'lucide:user-x' : 'lucide:user-check'" class="h-4 w-4" />
+                {{ gerente.ativo ? 'Desativar' : 'Ativar' }}
+              </Button>
+            </div>
           </div>
 
-          <!-- Tabela -->
-          <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div class="overflow-x-auto">
-              <Table class="divide-y divide-slate-200 text-left text-sm">
-                <TableHeader class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
+          <!-- Desktop: Tabela de gerentes -->
+          <div
+            :class="
+              cn(
+                'hidden overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 pt-4 pb-3 sm:px-6 md:block dark:border-gray-800 dark:bg-white/3',
+              )
+            "
+          >
+            <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">Gerentes</h2>
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                  {{ gerentes.length }} {{ gerentes.length === 1 ? 'gerente cadastrado' : 'gerentes cadastrados' }}
+                </p>
+              </div>
+
+              <Button type="button" @click="abrirModalAdicionar">
+                <Icon icon="lucide:user-plus" class="h-4 w-4" />
+                Adicionar gerente
+              </Button>
+            </div>
+
+            <div class="-mx-4 overflow-x-auto sm:-mx-6">
+              <Table>
+                <TableHeader class="border-y border-gray-100 dark:border-gray-800">
                   <TableRow>
-                    <TableCell :is-header="true" class="px-4 py-3">ID</TableCell>
-                    <TableCell :is-header="true" class="px-4 py-3">Gerente</TableCell>
-                    <TableCell :is-header="true" class="px-4 py-3">Telefone</TableCell>
-                    <TableCell :is-header="true" class="px-4 py-3">Comissão %</TableCell>
-                    <TableCell :is-header="true" class="px-4 py-3">Status</TableCell>
-                    <TableCell :is-header="true" class="px-4 py-3 text-right">Ações</TableCell>
+                    <TableCell
+                      :is-header="true"
+                      class="py-3 ps-4 text-start text-xs font-medium text-gray-500 sm:ps-6 dark:text-gray-400"
+                    >
+                      ID
+                    </TableCell>
+                    <TableCell
+                      :is-header="true"
+                      class="py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                    >
+                      Gerente
+                    </TableCell>
+                    <TableCell
+                      :is-header="true"
+                      class="py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                    >
+                      Telefone
+                    </TableCell>
+                    <TableCell
+                      :is-header="true"
+                      class="py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                    >
+                      Comissão %
+                    </TableCell>
+                    <TableCell
+                      :is-header="true"
+                      class="py-3 text-start text-xs font-medium text-gray-500 dark:text-gray-400"
+                    >
+                      Status
+                    </TableCell>
+                    <TableCell
+                      :is-header="true"
+                      class="py-3 pe-4 text-end text-xs font-medium text-gray-500 sm:pe-6 dark:text-gray-400"
+                    >
+                      Ações
+                    </TableCell>
                   </TableRow>
                 </TableHeader>
 
-                <TableBody class="divide-y divide-slate-100 bg-white">
+                <TableBody class="divide-y divide-gray-100 dark:divide-gray-800">
                   <TableRow v-if="loading && gerentes.length === 0">
-                    <TableCell colspan="6" class="px-4 py-10 text-center text-slate-500">
+                    <TableCell colspan="6" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
                       Carregando gerentes...
                     </TableCell>
                   </TableRow>
 
                   <TableRow v-else-if="gerentes.length === 0">
-                    <TableCell colspan="6" class="px-4 py-10 text-center text-slate-500">
+                    <TableCell colspan="6" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
                       Nenhum gerente cadastrado.
                     </TableCell>
                   </TableRow>
@@ -480,41 +650,45 @@ onMounted(() => {
                   <TableRow
                     v-for="gerente in gerentes"
                     :key="gerente.id"
-                    class="transition hover:bg-slate-50/80"
+                    class="transition hover:bg-gray-50/70 dark:hover:bg-white/5"
                   >
-                    <TableCell class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-500">
+                    <TableCell class="whitespace-nowrap py-3.5 ps-4 font-mono text-xs text-gray-500 sm:ps-6 dark:text-gray-400">
                       #{{ gerente.id }}
                     </TableCell>
 
-                    <TableCell class="px-4 py-3">
+                    <TableCell class="py-3.5">
                       <div class="flex items-center gap-3">
-                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700">
+                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-700 dark:bg-white/10 dark:text-gray-200">
                           {{ gerente.name.slice(0, 2).toUpperCase() }}
                         </div>
                         <div class="min-w-0">
-                          <p class="truncate font-medium text-slate-900">{{ gerente.name }}</p>
-                          <p class="truncate text-xs text-slate-500">{{ gerente.email }}</p>
+                          <p class="truncate text-sm font-medium text-gray-800 dark:text-white/90">
+                            {{ gerente.name }}
+                          </p>
+                          <p class="truncate text-xs text-gray-500 dark:text-gray-400">
+                            {{ gerente.email }}
+                          </p>
                         </div>
                       </div>
                     </TableCell>
 
-                    <TableCell class="whitespace-nowrap px-4 py-3 text-slate-700">
+                    <TableCell class="whitespace-nowrap py-3.5 text-sm text-gray-700 dark:text-gray-300">
                       {{ formatPhone(gerente.perfil_gerente?.telefone) }}
                     </TableCell>
 
-                    <TableCell class="whitespace-nowrap px-4 py-3">
-                      <input
+                    <TableCell class="whitespace-nowrap py-3.5">
+                      <Input
                         type="number"
                         step="0.5"
                         min="0"
                         max="100"
-                        :value="gerente.perfil_gerente?.comissao_percentual ?? 0"
-                        class="w-24 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                        :model-value="gerente.perfil_gerente?.comissao_percentual ?? 0"
+                        class="h-9 w-24 text-sm"
                         @change="atualizarComissao(gerente.id, ($event.target as HTMLInputElement).value)"
                       />
                     </TableCell>
 
-                    <TableCell class="whitespace-nowrap px-4 py-3">
+                    <TableCell class="whitespace-nowrap py-3.5">
                       <span
                         class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
                         :class="statusBadgeClass(gerente.ativo)"
@@ -523,14 +697,24 @@ onMounted(() => {
                       </span>
                     </TableCell>
 
-                    <TableCell class="whitespace-nowrap px-4 py-3 text-right">
-                      <button
+                    <TableCell class="whitespace-nowrap py-3.5 pe-4 text-end sm:pe-6">
+                      <Button
                         type="button"
-                        class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                        variant="outline"
+                        size="sm"
+                        :class="
+                          cn(
+                            'border-none shadow-xs',
+                            gerente.ativo
+                              ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                              : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100',
+                          )
+                        "
                         @click="alternarAtivo(gerente)"
                       >
+                        <Icon :icon="gerente.ativo ? 'lucide:user-x' : 'lucide:user-check'" class="h-4 w-4" />
                         {{ gerente.ativo ? 'Desativar' : 'Ativar' }}
-                      </button>
+                      </Button>
                     </TableCell>
                   </TableRow>
                 </TableBody>
@@ -543,105 +727,98 @@ onMounted(() => {
       <!-- Modal Editar Dados do Usuário -->
       <div
         v-if="modalEditarUsuarioAberto"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharModalEditarUsuario"
       >
-        <div class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-          <div class="flex items-start justify-between border-b border-slate-200 pb-4">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-xl sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900">
+          <div class="flex shrink-0 items-start justify-between border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
             <div>
-              <h2 class="text-lg font-semibold text-slate-900">Editar dados da conta</h2>
-              <p class="text-sm text-slate-500">
+              <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">Editar dados da conta</h2>
+              <p class="text-sm text-gray-500 dark:text-gray-400">
                 Atualize suas informações pessoais, WhatsApp e chave PIX.
               </p>
             </div>
-            <button
+            <Button
               type="button"
-              class="rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              variant="ghost"
+              size="icon-xs"
+              title="Fechar"
+              aria-label="Fechar"
               @click="fecharModalEditarUsuario"
             >
-              ✕
-            </button>
+              <Icon icon="lucide:x" class="h-4 w-4" />
+            </Button>
           </div>
 
-          <form class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2" @submit.prevent="salvarUsuario">
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">Nome</label>
-              <input
-                v-model="formUsuario.name"
-                type="text"
-                required
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
+          <form class="flex flex-1 flex-col justify-between overflow-y-auto" @submit.prevent="salvarUsuario">
+            <div class="grid grid-cols-1 gap-4 px-5 py-4 sm:grid-cols-2 sm:px-6">
+              <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Nome</label>
+                <Input v-model="formUsuario.name" type="text" required />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">E-mail</label>
+                <Input v-model="formUsuario.email" type="email" required />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">CPF</label>
+                <Input v-model="formUsuario.cpf" type="text" placeholder="000.000.000-00" />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">WhatsApp</label>
+                <Input v-model="formUsuario.whatsapp" type="tel" placeholder="(65) 99999-9999" />
+              </div>
+
+              <div class="sm:col-span-2">
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Chave PIX</label>
+                <Input
+                  v-model="formUsuario.chave_pix"
+                  type="text"
+                  placeholder="E-mail, CPF, telefone ou chave aleatória"
+                />
+              </div>
+
+              <div class="sm:col-span-2">
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
+                  Nova senha (opcional)
+                </label>
+                <Input
+                  v-model="formUsuario.password"
+                  type="password"
+                  minlength="8"
+                  placeholder="Deixe em branco para manter a senha atual"
+                />
+              </div>
             </div>
 
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">E-mail</label>
-              <input
-                v-model="formUsuario.email"
-                type="email"
-                required
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">CPF</label>
-              <input
-                v-model="formUsuario.cpf"
-                type="text"
-                placeholder="000.000.000-00"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">WhatsApp</label>
-              <input
-                v-model="formUsuario.whatsapp"
-                type="tel"
-                placeholder="(65) 99999-9999"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <div class="sm:col-span-2">
-              <label class="mb-1 block text-xs font-medium text-slate-600">Chave PIX</label>
-              <input
-                v-model="formUsuario.chave_pix"
-                type="text"
-                placeholder="E-mail, CPF, telefone ou chave aleatória"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <div class="sm:col-span-2">
-              <label class="mb-1 block text-xs font-medium text-slate-600">
-                Nova senha (opcional)
-              </label>
-              <input
-                v-model="formUsuario.password"
-                type="password"
-                minlength="8"
-                placeholder="Deixe em branco para manter a senha atual"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <div class="flex items-center justify-end gap-2 border-t border-slate-200 pt-4 sm:col-span-2">
-              <button
+            <div class="flex shrink-0 items-center justify-end gap-2 border-t border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
+              <Button
                 type="button"
-                class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+                variant="outline"
+                size="sm"
+                :disabled="salvandoUsuario"
+                class="flex-1 sm:flex-initial"
                 @click="fecharModalEditarUsuario"
               >
+                <Icon icon="lucide:x" class="h-4 w-4" />
                 Cancelar
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
+                size="sm"
                 :disabled="salvandoUsuario"
-                class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50"
+                class="flex-1 sm:flex-initial"
               >
+                <Icon
+                  :icon="salvandoUsuario ? 'lucide:loader-2' : 'lucide:check'"
+                  class="h-4 w-4"
+                  :class="{ 'animate-spin': salvandoUsuario }"
+                />
                 {{ salvandoUsuario ? 'Salvando...' : 'Salvar alterações' }}
-              </button>
+              </Button>
             </div>
           </form>
         </div>
@@ -650,119 +827,105 @@ onMounted(() => {
       <!-- Modal Adicionar Gerente -->
       <div
         v-if="modalAdicionarAberto"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharModalAdicionar"
       >
-        <div class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-          <div class="flex items-start justify-between border-b border-slate-200 pb-4">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900">
+          <div class="flex shrink-0 items-start justify-between border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
             <div>
-              <h2 class="text-lg font-semibold text-slate-900">Adicionar gerente</h2>
-              <p class="text-sm text-slate-500">
+              <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">Adicionar gerente</h2>
+              <p class="text-sm text-gray-500 dark:text-gray-400">
                 Cria o acesso do gerente vinculado à sua conta com percentual de comissão.
               </p>
             </div>
-            <button
+            <Button
               type="button"
-              class="rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              variant="ghost"
+              size="icon-xs"
+              title="Fechar"
+              aria-label="Fechar"
               @click="fecharModalAdicionar"
             >
-              ✕
-            </button>
+              <Icon icon="lucide:x" class="h-4 w-4" />
+            </Button>
           </div>
 
-          <form class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2" @submit.prevent="cadastrarGerente">
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">Nome</label>
-              <input
-                v-model="formGerente.name"
-                type="text"
-                required
-                placeholder="Nome completo"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
+          <form class="flex flex-1 flex-col justify-between overflow-y-auto" @submit.prevent="cadastrarGerente">
+            <div class="grid grid-cols-1 gap-4 px-5 py-4 sm:grid-cols-2 sm:px-6">
+              <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Nome</label>
+                <Input v-model="formGerente.name" type="text" required placeholder="Nome completo" />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">E-mail</label>
+                <Input v-model="formGerente.email" type="email" required placeholder="gerente@exemplo.com" />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Senha</label>
+                <Input
+                  v-model="formGerente.password"
+                  type="password"
+                  required
+                  minlength="8"
+                  placeholder="Mínimo 8 caracteres"
+                />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Comissão (%)</label>
+                <Input
+                  v-model.number="formGerente.comissao_percentual"
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="100"
+                  required
+                />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Telefone</label>
+                <Input v-model="formGerente.telefone" type="text" placeholder="65999999999" />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Documento / CPF</label>
+                <Input v-model="formGerente.documento" type="text" placeholder="12345678900" />
+              </div>
+
+              <div class="sm:col-span-2">
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Observações</label>
+                <Input v-model="formGerente.observacoes" type="text" placeholder="Ex.: Gerente da região norte" />
+              </div>
             </div>
 
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">E-mail</label>
-              <input
-                v-model="formGerente.email"
-                type="email"
-                required
-                placeholder="gerente@exemplo.com"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">Senha</label>
-              <input
-                v-model="formGerente.password"
-                type="password"
-                required
-                minlength="8"
-                placeholder="Mínimo 8 caracteres"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">Comissão (%)</label>
-              <input
-                v-model.number="formGerente.comissao_percentual"
-                type="number"
-                step="0.5"
-                min="0"
-                max="100"
-                required
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">Telefone</label>
-              <input
-                v-model="formGerente.telefone"
-                type="text"
-                placeholder="65999999999"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label class="mb-1 block text-xs font-medium text-slate-600">Documento / CPF</label>
-              <input
-                v-model="formGerente.documento"
-                type="text"
-                placeholder="12345678900"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <div class="sm:col-span-2">
-              <label class="mb-1 block text-xs font-medium text-slate-600">Observações</label>
-              <input
-                v-model="formGerente.observacoes"
-                type="text"
-                placeholder="Ex.: Gerente da região norte"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              />
-            </div>
-
-            <div class="flex items-center justify-end gap-2 border-t border-slate-200 pt-4 sm:col-span-2">
-              <button
+            <div class="flex shrink-0 items-center justify-end gap-2 border-t border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
+              <Button
                 type="button"
-                class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+                variant="outline"
+                size="sm"
+                :disabled="salvando"
+                class="flex-1 sm:flex-initial"
                 @click="fecharModalAdicionar"
               >
+                <Icon icon="lucide:x" class="h-4 w-4" />
                 Cancelar
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
+                size="sm"
                 :disabled="salvando"
-                class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50"
+                class="flex-1 sm:flex-initial"
               >
+                <Icon
+                  :icon="salvando ? 'lucide:loader-2' : 'lucide:check'"
+                  class="h-4 w-4"
+                  :class="{ 'animate-spin': salvando }"
+                />
                 {{ salvando ? 'Salvando...' : 'Salvar gerente' }}
-              </button>
+              </Button>
             </div>
           </form>
         </div>
