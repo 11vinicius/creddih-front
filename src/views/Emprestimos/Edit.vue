@@ -68,6 +68,20 @@ function isPaga(status?: string): boolean {
   return (status || '').toLowerCase() === 'pago'
 }
 
+function calcularDescontoParcela(parcela: ParcelaItem): number {
+  if (!isPaga(parcela.status)) return 0
+
+  const valor = toNumber(parcela.valor)
+  const valorPago = toNumber(parcela.valor_pago)
+  const desconto = valor - valorPago
+
+  return desconto > 0.009 ? Number(desconto.toFixed(2)) : 0
+}
+
+function isQuitadaComDesconto(parcela: ParcelaItem): boolean {
+  return calcularDescontoParcela(parcela) > 0
+}
+
 function calcularSaldoRestante(parcela: ParcelaItem): number {
   if (isPaga(parcela.status)) return 0
 
@@ -282,6 +296,10 @@ watch(
                 <span class="text-gray-500">Saldo restante</span>
                 <span class="font-semibold text-gray-900">{{ formatarMoeda(calcularSaldoRestante(parcela)) }}</span>
               </div>
+              <div v-if="isQuitadaComDesconto(parcela)" class="flex justify-between gap-2">
+                <span class="text-gray-500">Desconto</span>
+                <span class="font-medium text-red-600">{{ formatarMoeda(calcularDescontoParcela(parcela)) }}</span>
+              </div>
               <div class="flex justify-between gap-2">
                 <span class="text-gray-500">Data pagamento</span>
                 <span class="font-medium text-gray-800">{{ formatarData(parcela.data_pagamento) }}</span>
@@ -303,7 +321,7 @@ watch(
                 v-else
                 class="py-1.5 text-center text-xs font-medium text-gray-400"
               >
-                Quitada
+                {{ isQuitadaComDesconto(parcela) ? 'Quitada c/ desconto' : 'Quitada' }}
               </div>
             </div>
           </div>
@@ -343,7 +361,15 @@ watch(
                 <td class="px-4 py-3">{{ formatarData(parcela.vencimento) }}</td>
                 <td class="px-4 py-3">{{ formatarMoeda(parcela.valor) }}</td>
                 <td class="px-4 py-3">{{ formatarMoeda(parcela.valor_pago) }}</td>
-                <td class="px-4 py-3">{{ formatarMoeda(calcularSaldoRestante(parcela)) }}</td>
+                <td class="px-4 py-3">
+                  <div>{{ formatarMoeda(calcularSaldoRestante(parcela)) }}</div>
+                  <div
+                    v-if="isQuitadaComDesconto(parcela)"
+                    class="text-xs font-medium text-emerald-700"
+                  >
+                    Desconto: {{ formatarMoeda(calcularDescontoParcela(parcela)) }}
+                  </div>
+                </td>
                 <td class="px-4 py-3">{{ formatarData(parcela.data_pagamento) }}</td>
                 <td class="px-4 py-3">
                   <span
@@ -366,7 +392,9 @@ watch(
                   >
                     {{ isSubmittingId === parcela.id ? 'Baixando...' : 'Baixar parcela' }}
                   </Button>
-                  <span v-else class="text-xs text-gray-400">Quitada</span>
+                  <span v-else class="text-xs text-gray-400">
+                    {{ isQuitadaComDesconto(parcela) ? 'Quitada c/ desconto' : 'Quitada' }}
+                  </span>
                 </td>
               </tr>
             </tbody>

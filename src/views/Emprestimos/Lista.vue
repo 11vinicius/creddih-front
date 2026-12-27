@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import { isAxiosError } from 'axios'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   Select,
   SelectContent,
@@ -44,15 +46,18 @@ interface ClienteResumo {
 }
 
 interface ParcelaResumo {
-  id?: number
+  id: number
+  emprestimo_id?: number
   numero?: number
   numero_parcela?: number
   vencimento?: string
   valor?: string | number
-  valor_pago?: string | number
+  valor_pago?: string | number | null
+  desconto?: string | number | null
   status?: string
   pago_em?: string | null
   data_pagamento?: string | null
+  saldo_restante?: string | number | null
 }
 
 interface Emprestimo {
@@ -126,6 +131,8 @@ interface ResumoReparcelamento {
   valor_nova_parcela: number
   novo_valor_total_contrato: number
 }
+
+type ModoBaixaParcela = 'normal' | 'desconto'
 
 const MAX_PAGES_FALLBACK = 20
 const STORAGE_TEMPLATE_KEY = 'creddih_whatsapp_template_cobranca_v1'
@@ -312,6 +319,20 @@ const statusFilterModel = computed({
 
 const emprestimoSelecionado = ref<Emprestimo | null>(null)
 
+// Estado do modal de baixa de parcelas (substitui a tela Edit)
+const emprestimoBaixa = ref<Emprestimo | null>(null)
+const parcelasBaixa = ref<ParcelaResumo[]>([])
+const isLoadingParcelasBaixa = ref(false)
+const isSubmittingParcelaId = ref<number | null>(null)
+const successBaixaMessage = ref('')
+const errorBaixaMessage = ref('')
+const parcelaSelecionadaBaixa = ref<ParcelaResumo | null>(null)
+const modoBaixaParcela = ref<ModoBaixaParcela>('normal')
+const valorPagoBaixaInput = ref('')
+const dataPagamentoBaixaInput = ref(new Date().toISOString().slice(0, 10))
+const permitirExcedenteBaixa = ref(false)
+const erroConfirmacaoBaixa = ref('')
+
 // Estado do modal de exclusão
 const emprestimoExcluir = ref<Emprestimo | null>(null)
 const excluindo = ref(false)
@@ -373,6 +394,259 @@ function normalizeKey(value: string | null | undefined): string {
 
 function onlyDigits(value: string | null | undefined): string {
   return String(value ?? '').replace(/\D/g, '')
+}
+
+function toNumber(valor: string | number | null | undefined): number {
+  const num = Number(valor ?? 0)
+  return Number.isFinite(num) ? num : 0
+}
+
+function formatarDataParcela(dataISO?: string | null): string {
+  if (!dataISO) return '-'
+  const [y, m, d] = dataISO.slice(0, 10).split('-')
+  return y && m && d ? `${d}/${m}/${y}` : dataISO
+}
+
+function isParcelaPaga(status?: string): boolean {
+  return (status || '').toLowerCase() === 'pago'
+}
+
+function calcularDescontoParcela(parcela: ParcelaResumo): number {
+  const descontoCampo = toNumber(parcela.desconto)
+  if (descontoCampo > 0.009) {
+    return Number(descontoCampo.toFixed(2))
+  }
+  if (!isParcelaPaga(parcela.status)) return 0
+  const desconto = toNumber(parcela.valor) - toNumber(parcela.valor_pago)
+  return desconto > 0.009 ? Number(desconto.toFixed(2)) : 0
+}
+
+function isQuitadaComDesconto(parcela: ParcelaResumo): boolean {
+  return calcularDescontoParcela(parcela) > 0
+}
+
+function calcularSaldoRestanteParcela(parcela: ParcelaResumo): number {
+  if (isParcelaPaga(parcela.status)) return 0
+  if (parcela.saldo_restante !== undefined && parcela.saldo_restante !== null) {
+    return Math.max(0, Number(toNumber(parcela.saldo_restante).toFixed(2)))
+  }
+  const saldo = toNumber(parcela.valor) - toNumber(parcela.valor_pago) - toNumber(parcela.desconto)
+  return Math.max(0, Number(saldo.toFixed(2)))
+}
+
+function calcularDescontoDetalhe(parcela: ParcelaResumo): number {
+  const descontoCampo = toNumber(parcela.desconto)
+  if (descontoCampo > 0.009) {
+    return Number(descontoCampo.toFixed(2))
+  }
+
+  if (!isParcelaPaga(parcela.status)) return 0
+
+  const valor = toNumber(parcela.valor)
+  const valorPago = toNumber(parcela.valor_pago)
+  const diferenca = valor - valorPago
+  return diferenca > 0.009 ? Number(diferenca.toFixed(2)) : 0
+}
+
+function calcularSaldoRestanteDetalhe(parcela: ParcelaResumo): number {
+  if (isParcelaPaga(parcela.status)) return 0
+
+  if (parcela.saldo_restante !== undefined && parcela.saldo_restante !== null) {
+    return Math.max(0, Number(toNumber(parcela.saldo_restante).toFixed(2)))
+  }
+
+  const saldo = toNumber(parcela.valor) - toNumber(parcela.valor_pago) - calcularDescontoDetalhe(parcela)
+  return Math.max(0, Number(saldo.toFixed(2)))
+}
+
+const parcelasDetalhes = computed(() =>
+  Array.isArray(emprestimoSelecionado.value?.parcelas)
+    ? emprestimoSelecionado.value.parcelas
+    : [],
+)
+
+const parcelasPagasDetalhes = computed(() =>
+  parcelasDetalhes.value.filter((p) => isParcelaPaga(p.status)),
+)
+
+const parcelasPendentesDetalhes = computed(() =>
+  parcelasDetalhes.value.filter((p) => !isParcelaPaga(p.status)),
+)
+
+const totalDescontosDetalhes = computed(() =>
+  Number(
+    parcelasDetalhes.value
+      .reduce((acc, p) => acc + calcularDescontoDetalhe(p), 0)
+      .toFixed(2),
+  ),
+)
+
+const totalParcelasBaixa = computed(() => parcelasBaixa.value.length)
+const totalPagasBaixa = computed(() => parcelasBaixa.value.filter(p => isParcelaPaga(p.status)).length)
+const totalPendentesBaixa = computed(() => totalParcelasBaixa.value - totalPagasBaixa.value)
+
+const descontoPrevistoBaixa = computed(() => {
+  const parcela = parcelaSelecionadaBaixa.value
+  if (!parcela || modoBaixaParcela.value !== 'desconto') return 0
+  const saldo = calcularSaldoRestanteParcela(parcela)
+  const pago = Number(valorPagoBaixaInput.value)
+  if (!Number.isFinite(pago) || pago < 0) return 0
+  return Number(Math.max(0, saldo - pago).toFixed(2))
+})
+
+async function carregarEmprestimoBaixa(emprestimoId: number) {
+  isLoadingParcelasBaixa.value = true
+  try {
+    const { data } = await api.get(`/emprestimos/${emprestimoId}`)
+    const payload: Emprestimo | undefined = data?.data ?? data
+    if (payload) {
+      emprestimoBaixa.value = payload
+      parcelasBaixa.value = Array.isArray(payload.parcelas) ? payload.parcelas : []
+    }
+  } catch (error) {
+    if (isAxiosError(error)) {
+      errorBaixaMessage.value =
+        error.response?.data?.message ||
+        `Erro ao carregar parcelas (HTTP ${error.response?.status ?? 'rede'}).`
+    } else {
+      errorBaixaMessage.value = 'Erro ao conectar com o servidor.'
+    }
+  } finally {
+    isLoadingParcelasBaixa.value = false
+  }
+}
+
+async function abrirModalBaixa(emprestimo: Emprestimo) {
+  emprestimoBaixa.value = emprestimo
+  parcelasBaixa.value = Array.isArray(emprestimo.parcelas) ? [...emprestimo.parcelas] : []
+  parcelaSelecionadaBaixa.value = null
+  modoBaixaParcela.value = 'normal'
+  permitirExcedenteBaixa.value = false
+  erroConfirmacaoBaixa.value = ''
+  successBaixaMessage.value = ''
+  errorBaixaMessage.value = ''
+  await carregarEmprestimoBaixa(emprestimo.id)
+}
+
+function fecharModalBaixa() {
+  if (isSubmittingParcelaId.value !== null) return
+  parcelaSelecionadaBaixa.value = null
+  emprestimoBaixa.value = null
+  parcelasBaixa.value = []
+  successBaixaMessage.value = ''
+  errorBaixaMessage.value = ''
+  erroConfirmacaoBaixa.value = ''
+}
+
+function abrirConfirmacaoParcela(parcela: ParcelaResumo, modo: ModoBaixaParcela = 'normal') {
+  parcelaSelecionadaBaixa.value = parcela
+  modoBaixaParcela.value = modo
+  permitirExcedenteBaixa.value = false
+  erroConfirmacaoBaixa.value = ''
+  const saldo = calcularSaldoRestanteParcela(parcela)
+  valorPagoBaixaInput.value = modo === 'desconto' ? '' : String(saldo)
+  dataPagamentoBaixaInput.value = new Date().toISOString().slice(0, 10)
+  successBaixaMessage.value = ''
+  errorBaixaMessage.value = ''
+}
+
+function fecharConfirmacaoParcela() {
+  if (isSubmittingParcelaId.value !== null) return
+  parcelaSelecionadaBaixa.value = null
+  erroConfirmacaoBaixa.value = ''
+}
+
+async function confirmarBaixaParcela() {
+  const parcela = parcelaSelecionadaBaixa.value
+  const emp = emprestimoBaixa.value
+  if (!parcela || !emp) return
+
+  const saldo = calcularSaldoRestanteParcela(parcela)
+  const valorDigitado = Number(String(valorPagoBaixaInput.value).replace(',', '.'))
+
+  if (modoBaixaParcela.value === 'desconto') {
+    if (!Number.isFinite(valorDigitado) || valorDigitado <= 0) {
+      erroConfirmacaoBaixa.value = 'Informe um valor pago maior que zero para aplicar o desconto.'
+      return
+    }
+    if (!permitirExcedenteBaixa.value && valorDigitado > saldo + 0.009) {
+      erroConfirmacaoBaixa.value =
+        'O valor informado é maior que o saldo restante. Ative "Permitir excedente" se desejar.'
+      return
+    }
+  }
+
+  isSubmittingParcelaId.value = parcela.id
+  erroConfirmacaoBaixa.value = ''
+  successBaixaMessage.value = ''
+  errorBaixaMessage.value = ''
+
+  try {
+    if (modoBaixaParcela.value === 'desconto') {
+      const { data } = await api.post(`/parcelas/${parcela.id}/baixar-com-desconto`, {
+        valor_pago: Number(valorDigitado.toFixed(2)),
+        data_pagamento: dataPagamentoBaixaInput.value,
+        permitir_excedente: permitirExcedenteBaixa.value,
+      })
+
+      const parcelaAtualizada: ParcelaResumo | undefined = data?.data
+      if (parcelaAtualizada) {
+        const idx = parcelasBaixa.value.findIndex((p) => p.id === parcelaAtualizada.id)
+        if (idx !== -1) {
+          parcelasBaixa.value[idx] = { ...parcelasBaixa.value[idx], ...parcelaAtualizada }
+        }
+      }
+
+      const descontoAplicado = toNumber(data?.desconto_aplicado)
+      successBaixaMessage.value =
+        data?.message ||
+        (descontoAplicado > 0
+          ? `Parcela baixada com desconto de ${formatMoney(descontoAplicado)}.`
+          : 'Parcela baixada com sucesso.')
+    } else {
+      const { data } = await api.patch(`/parcelas/${parcela.id}/baixar`, {
+        valor_pago: Number.isFinite(valorDigitado) && valorDigitado > 0 ? valorDigitado : saldo,
+        data_pagamento: dataPagamentoBaixaInput.value,
+      })
+
+      const atualizadas: ParcelaResumo[] = Array.isArray(data?.parcelas_atualizadas)
+        ? data.parcelas_atualizadas
+        : data?.data
+          ? [data.data]
+          : []
+
+      if (atualizadas.length > 0) {
+        for (const item of atualizadas) {
+          const idx = parcelasBaixa.value.findIndex((p) => p.id === item.id)
+          if (idx !== -1) {
+            parcelasBaixa.value[idx] = { ...parcelasBaixa.value[idx], ...item }
+          }
+        }
+      } else {
+        await carregarEmprestimoBaixa(emp.id)
+      }
+
+      successBaixaMessage.value = data?.message || 'Parcela baixada (quitada) com sucesso.'
+    }
+
+    parcelaSelecionadaBaixa.value = null
+    await carregarEmprestimoBaixa(emp.id)
+    await fetchEmprestimos(currentPage.value)
+  } catch (error) {
+    if (isAxiosError(error)) {
+      const msg =
+        error.response?.data?.message ||
+        `Erro ao baixar parcela (HTTP ${error.response?.status ?? 'rede'}).`
+      erroConfirmacaoBaixa.value = msg
+      errorBaixaMessage.value = msg
+    } else {
+      const msg = 'Erro ao conectar com o servidor.'
+      erroConfirmacaoBaixa.value = msg
+      errorBaixaMessage.value = msg
+    }
+  } finally {
+    isSubmittingParcelaId.value = null
+  }
 }
 
 function formatTelefoneBR(telefone: string | null | undefined): string {
@@ -1138,8 +1412,18 @@ function goToPage(page: number) {
   fetchEmprestimos(page)
 }
 
-function abrirDetalhes(emprestimo: Emprestimo) {
+async function abrirDetalhes(emprestimo: Emprestimo) {
   emprestimoSelecionado.value = emprestimo
+
+  try {
+    const { data } = await api.get(`/emprestimos/${emprestimo.id}`)
+    const payload: Emprestimo | undefined = data?.data ?? data
+    if (payload && emprestimoSelecionado.value?.id === emprestimo.id) {
+      emprestimoSelecionado.value = payload
+    }
+  } catch {
+    // mantém os dados já presentes da listagem se a requisição falhar
+  }
 }
 
 function fecharDetalhes() {
@@ -1393,10 +1677,10 @@ onMounted(() => {
 
             <Button
               v-if="podePagarParcela(emprestimo)"
-              :as="RouterLink"
-              :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
+              type="button"
               size="sm"
               class="w-full bg-slate-900 text-white shadow-xs hover:bg-slate-800"
+              @click="abrirModalBaixa(emprestimo)"
             >
               <Icon icon="lucide:banknote" class="h-4 w-4" />
               Pagar Parcela
@@ -1677,12 +1961,12 @@ onMounted(() => {
 
                     <Button
                       v-if="podePagarParcela(emprestimo)"
-                      :as="RouterLink"
-                      :to="{ name: 'EditarEmprestimos', params: { id: emprestimo.id } }"
+                      type="button"
                       size="icon-sm"
                       title="Pagar Parcela"
                       aria-label="Pagar Parcela"
                       class="w-full bg-slate-900 text-white shadow-xs hover:bg-slate-800"
+                      @click="abrirModalBaixa(emprestimo)"
                     >
                       <Icon icon="lucide:banknote" class="h-4 w-4" />
                     </Button>
@@ -1755,6 +2039,326 @@ onMounted(() => {
               @click="goToPage(currentPage + 1)"
             >
               <Icon icon="lucide:chevron-right" class="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Baixar Parcelas (mesmo padrão do modal WhatsApp) -->
+      <div
+        v-if="emprestimoBaixa"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
+        @click.self="fecharModalBaixa"
+      >
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:max-w-5xl sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900">
+          <div class="flex shrink-0 items-start justify-between border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
+            <div>
+              <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">
+                Baixar parcelas · Empréstimo #{{ emprestimoBaixa.id }}
+              </h2>
+              <p class="text-sm text-gray-500 dark:text-gray-400">
+                {{ nomeCliente(emprestimoBaixa) }} · Consulte o status das parcelas e registre a quitação.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              title="Fechar"
+              aria-label="Fechar"
+              @click="fecharModalBaixa"
+            >
+              <Icon icon="lucide:x" class="h-4 w-4" />
+            </Button>
+          </div>
+
+          <div class="flex-1 space-y-5 overflow-y-auto px-5 py-4 text-sm sm:px-6">
+            <Alert v-if="successBaixaMessage" variant="success">
+              <AlertTitle>Sucesso</AlertTitle>
+              <AlertDescription>{{ successBaixaMessage }}</AlertDescription>
+            </Alert>
+
+            <Alert v-if="errorBaixaMessage" variant="destructive">
+              <AlertTitle>Erro</AlertTitle>
+              <AlertDescription>{{ errorBaixaMessage }}</AlertDescription>
+            </Alert>
+
+            <div v-if="isLoadingParcelasBaixa" class="py-10 text-center text-sm text-gray-500">
+              Carregando parcelas...
+            </div>
+
+            <template v-else>
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5 dark:border-gray-800 dark:bg-white/5">
+                  <p class="text-xs text-gray-500 dark:text-gray-400">Total de parcelas</p>
+                  <p class="text-xl font-semibold text-gray-900 dark:text-white">{{ totalParcelasBaixa }}</p>
+                </div>
+                <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5 dark:border-gray-800 dark:bg-white/5">
+                  <p class="text-xs text-gray-500 dark:text-gray-400">Pagas</p>
+                  <p class="text-xl font-semibold text-emerald-600">{{ totalPagasBaixa }}</p>
+                </div>
+                <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5 dark:border-gray-800 dark:bg-white/5">
+                  <p class="text-xs text-gray-500 dark:text-gray-400">Pendentes</p>
+                  <p class="text-xl font-semibold text-amber-600">{{ totalPendentesBaixa }}</p>
+                </div>
+              </div>
+
+              <!-- Mobile: cards -->
+              <div class="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white md:hidden dark:divide-gray-800 dark:border-gray-800 dark:bg-white/3">
+                <div v-if="parcelasBaixa.length === 0" class="p-6 text-center text-sm text-gray-500">
+                  Nenhuma parcela encontrada para este empréstimo.
+                </div>
+
+                <div
+                  v-for="parcela in parcelasBaixa"
+                  :key="`bm-${parcela.id}`"
+                  class="space-y-3 p-4 text-sm"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-semibold text-gray-900 dark:text-white">Parcela #{{ parcela.numero }}</span>
+                    <span
+                      class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
+                      :class="isParcelaPaga(parcela.status)
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-800'"
+                    >
+                      {{ isParcelaPaga(parcela.status) ? 'Pago' : (parcela.status || 'Pendente') }}
+                    </span>
+                  </div>
+
+                  <div class="space-y-1.5 rounded-xl bg-gray-50 p-3 text-xs dark:bg-white/5">
+                    <div class="flex justify-between gap-2">
+                      <span class="text-gray-500">Vencimento</span>
+                      <span class="font-medium">{{ formatarDataParcela(parcela.vencimento) }}</span>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                      <span class="text-gray-500">Valor</span>
+                      <span class="font-medium">{{ formatMoney(parcela.valor) }}</span>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                      <span class="text-gray-500">Valor pago</span>
+                      <span class="font-medium">{{ formatMoney(parcela.valor_pago) }}</span>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                      <span class="text-gray-500">Saldo restante</span>
+                      <span class="font-semibold">{{ formatMoney(calcularSaldoRestanteParcela(parcela)) }}</span>
+                    </div>
+                    <div v-if="isQuitadaComDesconto(parcela)" class="flex justify-between gap-2">
+                      <span class="text-gray-500">Desconto</span>
+                      <span class="font-medium text-red-600">{{ formatMoney(calcularDescontoParcela(parcela)) }}</span>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                      <span class="text-gray-500">Data pagamento</span>
+                      <span class="font-medium">{{ formatarDataParcela(parcela.data_pagamento) }}</span>
+                    </div>
+                  </div>
+
+                  <div v-if="!isParcelaPaga(parcela.status)" class="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      class="w-full cursor-pointer"
+                      :disabled="isSubmittingParcelaId === parcela.id"
+                      @click="abrirConfirmacaoParcela(parcela, 'normal')"
+                    >
+                      {{ isSubmittingParcelaId === parcela.id ? 'Baixando...' : 'Baixar parcela' }}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      class="w-full cursor-pointer border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                      :disabled="isSubmittingParcelaId === parcela.id"
+                      @click="abrirConfirmacaoParcela(parcela, 'desconto')"
+                    >
+                      Pagar com desconto
+                    </Button>
+                  </div>
+                  <div v-else class="py-1.5 text-center text-xs font-medium text-gray-400">
+                    {{ isQuitadaComDesconto(parcela) ? 'Quitada c/ desconto' : 'Quitada' }}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Desktop: tabela -->
+              <div class="hidden overflow-x-auto rounded-xl border border-gray-200 md:block dark:border-gray-800">
+                <table class="w-full text-left text-sm">
+                  <thead class="border-b bg-gray-50 dark:border-gray-800 dark:bg-white/5">
+                    <tr>
+                      <th class="px-4 py-3 font-medium">Nº</th>
+                      <th class="px-4 py-3 font-medium">Vencimento</th>
+                      <th class="px-4 py-3 font-medium">Valor</th>
+                      <th class="px-4 py-3 font-medium">Valor pago</th>
+                      <th class="px-4 py-3 font-medium">Saldo restante</th>
+                      <th class="px-4 py-3 font-medium">Data pagamento</th>
+                      <th class="px-4 py-3 font-medium">Status</th>
+                      <th class="px-4 py-3 text-right font-medium">Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                    <tr v-if="parcelasBaixa.length === 0">
+                      <td colspan="8" class="px-4 py-8 text-center text-gray-500">
+                        Nenhuma parcela encontrada para este empréstimo.
+                      </td>
+                    </tr>
+
+                    <tr v-for="parcela in parcelasBaixa" :key="parcela.id">
+                      <td class="px-4 py-3 font-medium">{{ parcela.numero }}</td>
+                      <td class="px-4 py-3">{{ formatarDataParcela(parcela.vencimento) }}</td>
+                      <td class="px-4 py-3">{{ formatMoney(parcela.valor) }}</td>
+                      <td class="px-4 py-3">{{ formatMoney(parcela.valor_pago) }}</td>
+                      <td class="px-4 py-3">
+                        <div>{{ formatMoney(calcularSaldoRestanteParcela(parcela)) }}</div>
+                        <div v-if="isQuitadaComDesconto(parcela)" class="text-xs font-medium text-red-600">
+                          Desconto: {{ formatMoney(calcularDescontoParcela(parcela)) }}
+                        </div>
+                      </td>
+                      <td class="px-4 py-3">{{ formatarDataParcela(parcela.data_pagamento) }}</td>
+                      <td class="px-4 py-3">
+                        <span
+                          class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
+                          :class="isParcelaPaga(parcela.status)
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-amber-100 text-amber-800'"
+                        >
+                          {{ isParcelaPaga(parcela.status) ? 'Pago' : (parcela.status || 'Pendente') }}
+                        </span>
+                      </td>
+                      <td class="px-4 py-3 text-right">
+                        <div v-if="!isParcelaPaga(parcela.status)" class="flex items-center justify-end gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            class="cursor-pointer"
+                            :disabled="isSubmittingParcelaId === parcela.id"
+                            @click="abrirConfirmacaoParcela(parcela, 'normal')"
+                          >
+                            {{ isSubmittingParcelaId === parcela.id ? 'Baixando...' : 'Baixar parcela' }}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="cursor-pointer border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                            :disabled="isSubmittingParcelaId === parcela.id"
+                            @click="abrirConfirmacaoParcela(parcela, 'desconto')"
+                          >
+                            Pagar com desconto
+                          </Button>
+                        </div>
+                        <span v-else class="text-xs text-gray-400">
+                          {{ isQuitadaComDesconto(parcela) ? 'Quitada c/ desconto' : 'Quitada' }}
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+          </div>
+
+          <div class="flex shrink-0 items-center justify-end gap-2 border-t border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              class="w-full cursor-pointer sm:w-auto"
+              @click="fecharModalBaixa"
+            >
+              Fechar
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Submodal confirmação de baixa / pagamento com desconto -->
+      <div
+        v-if="parcelaSelecionadaBaixa"
+        class="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/60 p-4"
+        @click.self="fecharConfirmacaoParcela"
+      >
+        <div class="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-800 dark:bg-gray-900">
+          <h3 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">
+            {{
+              modoBaixaParcela === 'desconto'
+                ? `Pagar com desconto · Parcela #${parcelaSelecionadaBaixa.numero}`
+                : `Confirmar baixa da parcela #${parcelaSelecionadaBaixa.numero}`
+            }}
+          </h3>
+          <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+            Vencimento em {{ formatarDataParcela(parcelaSelecionadaBaixa.vencimento) }} —
+            Saldo restante: <strong>{{ formatMoney(calcularSaldoRestanteParcela(parcelaSelecionadaBaixa)) }}</strong>
+          </p>
+
+          <div class="space-y-4">
+            <div>
+              <label class="mb-1 block text-sm font-medium">
+                {{ modoBaixaParcela === 'desconto' ? 'Valor a pagar com desconto (R$)' : 'Valor pago (R$)' }}
+              </label>
+              <Input
+                v-model="valorPagoBaixaInput"
+                type="number"
+                step="0.01"
+                min="0"
+                :placeholder="modoBaixaParcela === 'desconto' ? 'Ex.: 150.00' : '0.00'"
+              />
+              <p
+                v-if="modoBaixaParcela === 'desconto'"
+                class="mt-1.5 text-xs text-gray-500 dark:text-gray-400"
+              >
+                Desconto previsto:
+                <strong class="text-red-600">{{ formatMoney(descontoPrevistoBaixa) }}</strong>
+              </p>
+            </div>
+
+            <div>
+              <label class="mb-1 block text-sm font-medium">Data do pagamento</label>
+              <Input v-model="dataPagamentoBaixaInput" type="date" />
+            </div>
+
+            <label
+              v-if="modoBaixaParcela === 'desconto'"
+              class="flex cursor-pointer items-center gap-2 text-xs text-gray-600 dark:text-gray-300"
+            >
+              <input
+                v-model="permitirExcedenteBaixa"
+                type="checkbox"
+                class="h-4 w-4 rounded border-gray-300"
+              />
+              Permitir excedente acima do saldo restante
+            </label>
+
+            <p
+              v-if="erroConfirmacaoBaixa"
+              class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+            >
+              {{ erroConfirmacaoBaixa }}
+            </p>
+          </div>
+
+          <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              class="w-full cursor-pointer sm:w-auto"
+              :disabled="isSubmittingParcelaId !== null"
+              @click="fecharConfirmacaoParcela"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              class="w-full cursor-pointer sm:w-auto"
+              :disabled="isSubmittingParcelaId !== null"
+              @click="confirmarBaixaParcela"
+            >
+              {{
+                isSubmittingParcelaId !== null
+                  ? 'Salvando...'
+                  : modoBaixaParcela === 'desconto'
+                    ? 'Salvar pagamento com desconto'
+                    : 'Confirmar baixa'
+              }}
             </Button>
           </div>
         </div>
@@ -2239,7 +2843,7 @@ onMounted(() => {
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharDetalhes"
       >
-        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900">
           <div class="shrink-0 border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
             <div class="flex items-center justify-between gap-3">
               <div class="flex min-w-0 flex-wrap items-center gap-2">
@@ -2304,36 +2908,122 @@ onMounted(() => {
             </div>
 
             <div
-              v-if="emprestimoSelecionado.parcelas && emprestimoSelecionado.parcelas.length > 0"
-              class="mt-6"
+              v-if="parcelasDetalhes.length > 0"
+              class="mt-6 space-y-5"
             >
-              <h3 class="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">Parcelas</h3>
-              <div class="overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-800">
-                <table class="min-w-full text-left text-xs">
-                  <thead class="border-b border-gray-100 font-semibold uppercase text-gray-500 dark:border-gray-800 dark:text-gray-400">
-                    <tr>
-                      <th class="px-3 py-2">#</th>
-                      <th class="px-3 py-2">Vencimento</th>
-                      <th class="px-3 py-2">Valor</th>
-                      <th class="px-3 py-2">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-                    <tr v-for="(parcela, idx) in emprestimoSelecionado.parcelas" :key="parcela.id ?? idx">
-                      <td class="px-3 py-2 font-mono">{{ parcela.numero ?? parcela.numero_parcela ?? idx + 1 }}</td>
-                      <td class="px-3 py-2">{{ formatDate(parcela.vencimento) }}</td>
-                      <td class="px-3 py-2 font-medium">{{ formatMoney(parcela.valor) }}</td>
-                      <td class="px-3 py-2">
-                        <span
-                          class="inline-flex rounded-full px-2 py-0.5 font-medium capitalize"
-                          :class="statusBadgeClass(parcela.status || '')"
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-xs dark:border-gray-800 dark:bg-white/5">
+                  <span class="text-gray-500 dark:text-gray-400">Parcelas pagas</span>
+                  <p class="text-base font-semibold text-emerald-600">{{ parcelasPagasDetalhes.length }}</p>
+                </div>
+                <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-xs dark:border-gray-800 dark:bg-white/5">
+                  <span class="text-gray-500 dark:text-gray-400">Parcelas pendentes</span>
+                  <p class="text-base font-semibold text-amber-600">{{ parcelasPendentesDetalhes.length }}</p>
+                </div>
+                <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-xs dark:border-gray-800 dark:bg-white/5">
+                  <span class="text-gray-500 dark:text-gray-400">Total em descontos</span>
+                  <p class="text-base font-semibold text-red-600">{{ formatMoney(totalDescontosDetalhes) }}</p>
+                </div>
+              </div>
+
+              <!-- Parcelas pagas -->
+              <div>
+                <h3 class="mb-2 text-sm font-semibold text-gray-800 dark:text-white/90">
+                  Parcelas pagas ({{ parcelasPagasDetalhes.length }})
+                </h3>
+                <div class="overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-800">
+                  <table class="min-w-full text-left text-xs">
+                    <thead class="border-b border-gray-100 font-semibold uppercase text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                      <tr>
+                        <th class="px-3 py-2">#</th>
+                        <th class="px-3 py-2">Vencimento</th>
+                        <th class="px-3 py-2">Pagamento</th>
+                        <th class="px-3 py-2">Valor</th>
+                        <th class="px-3 py-2">Pago</th>
+                        <th class="px-3 py-2">Desconto</th>
+                        <th class="px-3 py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                      <tr v-if="parcelasPagasDetalhes.length === 0">
+                        <td colspan="7" class="px-3 py-4 text-center text-gray-500">
+                          Nenhuma parcela paga até o momento.
+                        </td>
+                      </tr>
+                      <tr v-for="(parcela, idx) in parcelasPagasDetalhes" :key="parcela.id ?? `paga-${idx}`">
+                        <td class="px-3 py-2 font-mono">{{ parcela.numero ?? parcela.numero_parcela ?? idx + 1 }}</td>
+                        <td class="px-3 py-2">{{ formatDate(parcela.vencimento) }}</td>
+                        <td class="px-3 py-2">{{ formatarDataParcela(parcela.data_pagamento ?? parcela.pago_em) }}</td>
+                        <td class="px-3 py-2 font-medium">{{ formatMoney(parcela.valor) }}</td>
+                        <td class="px-3 py-2">{{ formatMoney(parcela.valor_pago) }}</td>
+                        <td
+                          class="px-3 py-2 font-medium"
+                          :class="calcularDescontoDetalhe(parcela) > 0 ? 'text-red-600' : 'text-gray-400'"
                         >
-                          {{ formatStatus(parcela.status) }}
-                        </span>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                          {{ formatMoney(calcularDescontoDetalhe(parcela)) }}
+                        </td>
+                        <td class="px-3 py-2">
+                          <span
+                            class="inline-flex rounded-full px-2 py-0.5 font-medium capitalize"
+                            :class="statusBadgeClass(parcela.status || 'pago')"
+                          >
+                            {{ formatStatus(parcela.status || 'pago') }}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Parcelas não pagas / pendentes -->
+              <div>
+                <h3 class="mb-2 text-sm font-semibold text-gray-800 dark:text-white/90">
+                  Parcelas não pagas ({{ parcelasPendentesDetalhes.length }})
+                </h3>
+                <div class="overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-800">
+                  <table class="min-w-full text-left text-xs">
+                    <thead class="border-b border-gray-100 font-semibold uppercase text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                      <tr>
+                        <th class="px-3 py-2">#</th>
+                        <th class="px-3 py-2">Vencimento</th>
+                        <th class="px-3 py-2">Valor</th>
+                        <th class="px-3 py-2">Pago</th>
+                        <th class="px-3 py-2">Desconto</th>
+                        <th class="px-3 py-2">Saldo restante</th>
+                        <th class="px-3 py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                      <tr v-if="parcelasPendentesDetalhes.length === 0">
+                        <td colspan="7" class="px-3 py-4 text-center text-gray-500">
+                          Não há parcelas pendentes.
+                        </td>
+                      </tr>
+                      <tr v-for="(parcela, idx) in parcelasPendentesDetalhes" :key="parcela.id ?? `pend-${idx}`">
+                        <td class="px-3 py-2 font-mono">{{ parcela.numero ?? parcela.numero_parcela ?? idx + 1 }}</td>
+                        <td class="px-3 py-2">{{ formatDate(parcela.vencimento) }}</td>
+                        <td class="px-3 py-2 font-medium">{{ formatMoney(parcela.valor) }}</td>
+                        <td class="px-3 py-2">{{ formatMoney(parcela.valor_pago) }}</td>
+                        <td
+                          class="px-3 py-2 font-medium"
+                          :class="calcularDescontoDetalhe(parcela) > 0 ? 'text-red-600' : 'text-gray-400'"
+                        >
+                          {{ formatMoney(calcularDescontoDetalhe(parcela)) }}
+                        </td>
+                        <td class="px-3 py-2 font-semibold">{{ formatMoney(calcularSaldoRestanteDetalhe(parcela)) }}</td>
+                        <td class="px-3 py-2">
+                          <span
+                            class="inline-flex rounded-full px-2 py-0.5 font-medium capitalize"
+                            :class="statusBadgeClass(parcela.status || 'pendente')"
+                          >
+                            {{ formatStatus(parcela.status || 'pendente') }}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
