@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
     class="sticky top-0 z-50 flex w-full shrink-0 border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
   >
     <div class="flex grow items-center justify-between px-3 py-3 xl:px-6 xl:py-4">
-      <!-- Left side content (Sidebar + Ações no mobile) -->
+      <!-- Left side content (Sidebar no mobile + grupo Config/Tema colado à direita no mobile) -->
       <div class="flex w-full items-center justify-between gap-2 sm:gap-4 xl:w-auto xl:justify-start">
         <Button
           variant="outline"
@@ -90,10 +90,8 @@ onBeforeUnmount(() => {
           <MenuTwoIcon v-else class="size-5" />
         </Button>
 
-        <!-- Botões de Tema e Configurações visíveis no mobile -->
+        <!-- Mobile: Configurações + Dark mode lado a lado -->
         <div class="flex items-center gap-2 xl:hidden">
-          <ThemeToggleButton />
-
           <Button
             v-if="isAdmin"
             as-child
@@ -122,13 +120,13 @@ onBeforeUnmount(() => {
               </svg>
             </RouterLink>
           </Button>
+
+          <ThemeToggleButton />
         </div>
       </div>
 
       <!-- Right side content (apenas desktop xl+) -->
       <div class="hidden items-center justify-end gap-3 xl:flex">
-        <ThemeToggleButton />
-
         <!-- Dados do usuário -->
         <div
           v-if="sessionUser"
@@ -144,34 +142,39 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <Button
-          v-if="isAdmin"
-          as-child
-          variant="outline"
-          size="icon"
-          aria-label="Configurações"
-          title="Configurações"
-          class="flex h-10 w-10 items-center justify-center rounded-lg border-gray-200 text-gray-500 hover:bg-gray-100 xl:h-11 xl:w-11 dark:border-gray-800 dark:text-gray-400 dark:hover:bg-gray-800"
-        >
-          <RouterLink to="/configuracao">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="size-5"
-              aria-hidden="true"
-            >
-              <path
-                d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
-              />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-          </RouterLink>
-        </Button>
+        <!-- Desktop: Configurações + Dark mode lado a lado -->
+        <div class="flex items-center gap-2">
+          <Button
+            v-if="isAdmin"
+            as-child
+            variant="outline"
+            size="icon"
+            aria-label="Configurações"
+            title="Configurações"
+            class="flex h-10 w-10 items-center justify-center rounded-lg border-gray-200 text-gray-500 hover:bg-gray-100 xl:h-11 xl:w-11 dark:border-gray-800 dark:text-gray-400 dark:hover:bg-gray-800"
+          >
+            <RouterLink to="/configuracao">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="size-5"
+                aria-hidden="true"
+              >
+                <path
+                  d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+                />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </RouterLink>
+          </Button>
+
+          <ThemeToggleButton />
+        </div>
       </div>
     </div>
   </header>

@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
 import { api } from '@/services/api'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
@@ -14,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useTheme } from '@/composables/useTheme' // ajusta o caminho se necessário
 
 interface Localizacao {
   nome: string
@@ -38,6 +40,7 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
+const { theme, isDarkMode } = useTheme()
 
 const isSubmitting = ref(false)
 const isSearchingCep = ref(false)
@@ -328,289 +331,355 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <form class="space-y-8" @submit.prevent="salvarCliente">
+  <form
+    :data-theme="theme"
+    :data-dark="isDarkMode ? 'true' : 'false'"
+    class="space-y-6 text-slate-900 dark:text-slate-100"
+    @submit.prevent="salvarCliente"
+  >
     <!-- DADOS PESSOAIS -->
-    <div class="rounded-lg border bg-white p-5 space-y-5">
-      <div class="flex items-center justify-between gap-4">
-        <h2 class="text-lg font-semibold">Dados Pessoais</h2>
-        <Select v-if="!publicMode" v-model="form.status">
-          <SelectTrigger class="w-40 h-9 cursor-pointer">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem
-                v-for="item in statusOptions"
-                :key="item.value"
-                :value="item.value"
-              >
-                {{ item.label }}
-              </SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <div>
-          <label class="block text-sm font-medium mb-1">
-            Nome Completo <span class="text-red-500">*</span>
-          </label>
-          <Input
-            v-model="form.nome_completo"
-            type="text"
-            required
-            placeholder="Nome do cliente"
-          />
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium mb-1">Tipo de Documento</label>
-          <Select
-            v-model="form.tipo_documento"
-            @update:model-value="onTipoDocumentoChange"
-          >
-            <SelectTrigger class="w-full h-10 cursor-pointer">
-              <SelectValue placeholder="Selecione o tipo" />
+    <Card class="rounded-2xl border-none bg-white shadow-sm dark:bg-slate-900">
+      <CardContent class="space-y-5">
+        <div class="flex items-center justify-between gap-4">
+          <h2 class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            Dados Pessoais
+          </h2>
+          <Select v-if="!publicMode" v-model="form.status">
+            <SelectTrigger class="h-9 w-40 cursor-pointer border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100">
+              <SelectValue placeholder="Status" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent class="border-none shadow-lg dark:bg-slate-800 dark:text-slate-100">
               <SelectGroup>
                 <SelectItem
-                  v-for="doc in tipoDocumentoOptions"
-                  :key="doc.value"
-                  :value="doc.value"
+                  v-for="item in statusOptions"
+                  :key="item.value"
+                  :value="item.value"
                 >
-                  {{ doc.label }}
+                  {{ item.label }}
                 </SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
         </div>
 
-        <div>
-          <label class="block text-sm font-medium mb-1">
-            {{ form.tipo_documento === 'CNPJ' ? 'CNPJ' : 'CPF' }} <span class="text-red-500">*</span>
-          </label>
-          <Input
-            v-model="form.cpf"
-            type="text"
-            required
-            :maxlength="form.tipo_documento === 'CNPJ' ? 18 : 14"
-            :placeholder="form.tipo_documento === 'CNPJ' ? '00.000.000/0000-00' : '000.000.000-00'"
-            @input="form.cpf = maskDocumento(form.cpf, form.tipo_documento)"
-          />
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium mb-1">Empresa (Razão Social)</label>
-          <Input
-            v-model="form.empresa_razao_social"
-            type="text"
-            placeholder="Nome da empresa (opcional)"
-          />
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium mb-1">CNPJ da Empresa</label>
-          <Input
-            v-model="form.cnpj_empresa"
-            type="text"
-            maxlength="18"
-            placeholder="00.000.000/0000-00 (opcional)"
-            @input="form.cnpj_empresa = maskCnpj(form.cnpj_empresa)"
-          />
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium mb-1">Inscrição Estadual</label>
-          <Input
-            v-model="form.inscricao_estadual"
-            type="text"
-            placeholder="Inscrição estadual (opcional)"
-          />
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium mb-1">CEP da Empresa</label>
-          <Input
-            v-model="form.cep_empresa"
-            type="text"
-            maxlength="9"
-            placeholder="00000-000 (opcional)"
-            @input="form.cep_empresa = maskCep(form.cep_empresa)"
-          />
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium mb-1">Telefone da Empresa</label>
-          <Input
-            v-model="form.telefone_empresa"
-            type="text"
-            maxlength="15"
-            placeholder="(00) 00000-0000 (opcional)"
-            @input="form.telefone_empresa = maskTelefone(form.telefone_empresa)"
-          />
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium mb-1">Email da Empresa</label>
-          <Input
-            v-model="form.email_empresa"
-            type="email"
-            placeholder="email@empresa.com (opcional)"
-          />
-        </div>
-
-        <div class="md:col-span-2">
-          <label class="block text-sm font-medium mb-1">Endereço da Empresa</label>
-          <Input
-            v-model="form.endereco_empresa"
-            type="text"
-            placeholder="Endereço completo da empresa (opcional)"
-          />
-        </div>
-      </div>
-    </div>
-
-    <!-- CONTATOS -->
-    <div class="rounded-lg border bg-white p-5 space-y-4">
-      <h2 class="text-lg font-semibold">Contatos (3 obrigatórios)</h2>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div
-          v-for="n in 5"
-          :key="`tel-${n}`"
-          class="rounded-lg border p-4 space-y-3"
-        >
-          <label class="block text-sm font-medium">
-            Telefone {{ n }} <span v-if="n <= 3" class="text-red-500">*</span>
-          </label>
-
-          <Select v-model="(form as any)[`telefone_${n}_ddi`]">
-            <SelectTrigger class="w-full h-10 cursor-pointer">
-              <SelectValue placeholder="DDI" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem
-                  v-for="ddi in ddiOptions"
-                  :key="ddi.value"
-                  :value="ddi.value"
-                >
-                  {{ ddi.label }}
-                </SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-
-          <Input
-            v-model="(form as any)[`telefone_${n}`]"
-            type="text"
-            maxlength="15"
-            :required="n <= 3"
-            placeholder="(00) 00000-0000"
-            @input="(form as any)[`telefone_${n}`] = maskTelefone((form as any)[`telefone_${n}`])"
-          />
-
-          <Input
-            v-model="(form as any)[`telefone_${n}_quem`]"
-            type="text"
-            placeholder="Quem é esse contato?"
-          />
-        </div>
-      </div>
-    </div>
-
-    <!-- ENDEREÇO -->
-    <div class="rounded-lg border bg-white p-5 space-y-5">
-      <h2 class="text-lg font-semibold">Endereço</h2>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <div>
-          <label class="block text-sm font-medium mb-1">CEP</label>
-          <div class="flex gap-2">
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Nome Completo <span class="text-red-500">*</span>
+            </label>
             <Input
-              v-model="form.cep"
+              v-model="form.nome_completo"
+              type="text"
+              required
+              placeholder="Nome do cliente"
+              class="border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+            />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Tipo de Documento
+            </label>
+            <Select
+              v-model="form.tipo_documento"
+              @update:model-value="onTipoDocumentoChange"
+            >
+              <SelectTrigger class="h-10 w-full cursor-pointer border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100">
+                <SelectValue placeholder="Selecione o tipo" />
+              </SelectTrigger>
+              <SelectContent class="border-none shadow-lg dark:bg-slate-800 dark:text-slate-100">
+                <SelectGroup>
+                  <SelectItem
+                    v-for="doc in tipoDocumentoOptions"
+                    :key="doc.value"
+                    :value="doc.value"
+                  >
+                    {{ doc.label }}
+                  </SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              {{ form.tipo_documento === 'CNPJ' ? 'CNPJ' : 'CPF' }} <span class="text-red-500">*</span>
+            </label>
+            <Input
+              v-model="form.cpf"
+              type="text"
+              required
+              :maxlength="form.tipo_documento === 'CNPJ' ? 18 : 14"
+              :placeholder="form.tipo_documento === 'CNPJ' ? '00.000.000/0000-00' : '000.000.000-00'"
+              class="border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+              @input="form.cpf = maskDocumento(form.cpf, form.tipo_documento)"
+            />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Empresa (Razão Social)
+            </label>
+            <Input
+              v-model="form.empresa_razao_social"
+              type="text"
+              placeholder="Nome da empresa (opcional)"
+              class="border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+            />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              CNPJ da Empresa
+            </label>
+            <Input
+              v-model="form.cnpj_empresa"
+              type="text"
+              maxlength="18"
+              placeholder="00.000.000/0000-00 (opcional)"
+              class="border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+              @input="form.cnpj_empresa = maskCnpj(form.cnpj_empresa)"
+            />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Inscrição Estadual
+            </label>
+            <Input
+              v-model="form.inscricao_estadual"
+              type="text"
+              placeholder="Inscrição estadual (opcional)"
+              class="border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+            />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              CEP da Empresa
+            </label>
+            <Input
+              v-model="form.cep_empresa"
               type="text"
               maxlength="9"
-              placeholder="00000-000"
-              class="flex-1"
-              @input="form.cep = maskCep(form.cep)"
+              placeholder="00000-000 (opcional)"
+              class="border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+              @input="form.cep_empresa = maskCep(form.cep_empresa)"
             />
-            <Button
-              type="button"
-              variant="default"
-              class="bg-emerald-600 hover:bg-emerald-700 cursor-pointer"
-              :disabled="isSearchingCep"
-              @click="buscarCep"
-            >
-              {{ isSearchingCep ? 'Buscando...' : 'Buscar' }}
-            </Button>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Telefone da Empresa
+            </label>
+            <Input
+              v-model="form.telefone_empresa"
+              type="text"
+              maxlength="15"
+              placeholder="(00) 00000-0000 (opcional)"
+              class="border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+              @input="form.telefone_empresa = maskTelefone(form.telefone_empresa)"
+            />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Email da Empresa
+            </label>
+            <Input
+              v-model="form.email_empresa"
+              type="email"
+              placeholder="email@empresa.com (opcional)"
+              class="border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+            />
+          </div>
+
+          <div class="md:col-span-2">
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Endereço da Empresa
+            </label>
+            <Input
+              v-model="form.endereco_empresa"
+              type="text"
+              placeholder="Endereço completo da empresa (opcional)"
+              class="border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+            />
           </div>
         </div>
+      </CardContent>
+    </Card>
 
-        <div>
-          <label class="block text-sm font-medium mb-1">Estado</label>
-          <Input
-            v-model="form.estado"
-            type="text"
-            maxlength="2"
-            placeholder="UF"
-            class="uppercase"
-            @input="form.estado = maskUf(form.estado)"
-          />
-        </div>
+    <!-- CONTATOS -->
+    <Card class="rounded-2xl border-none bg-white shadow-sm dark:bg-slate-900">
+      <CardContent class="space-y-4">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+          Contatos (3 obrigatórios)
+        </h2>
 
-        <div>
-          <label class="block text-sm font-medium mb-1">Cidade</label>
-          <Input
-            v-model="form.cidade"
-            type="text"
-            placeholder="Nome da cidade"
-          />
-        </div>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <Card
+            v-for="n in 5"
+            :key="`tel-${n}`"
+            size="sm"
+            class="rounded-xl border-slate-200/80 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-800/60"
+          >
+            <CardContent class="space-y-3">
+              <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Telefone {{ n }} <span v-if="n <= 3" class="text-red-500">*</span>
+              </label>
 
-        <div class="md:col-span-2">
-          <label class="block text-sm font-medium mb-1">Endereço Completo</label>
-          <Input
-            v-model="form.endereco"
-            type="text"
-            placeholder="Rua, número, bairro, complemento"
-          />
+              <Select v-model="(form as any)[`telefone_${n}_ddi`]">
+                <SelectTrigger class="h-10 w-full cursor-pointer border-none bg-white shadow-xs dark:bg-slate-900 dark:text-slate-100">
+                  <SelectValue placeholder="DDI" />
+                </SelectTrigger>
+                <SelectContent class="border-none shadow-lg dark:bg-slate-800 dark:text-slate-100">
+                  <SelectGroup>
+                    <SelectItem
+                      v-for="ddi in ddiOptions"
+                      :key="ddi.value"
+                      :value="ddi.value"
+                    >
+                      {{ ddi.label }}
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+
+              <Input
+                v-model="(form as any)[`telefone_${n}`]"
+                type="text"
+                maxlength="15"
+                :required="n <= 3"
+                placeholder="(00) 00000-0000"
+                class="border-none bg-white shadow-xs dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
+                @input="(form as any)[`telefone_${n}`] = maskTelefone((form as any)[`telefone_${n}`])"
+              />
+
+              <Input
+                v-model="(form as any)[`telefone_${n}_quem`]"
+                type="text"
+                placeholder="Quem é esse contato?"
+                class="border-none bg-white shadow-xs dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
+              />
+            </CardContent>
+          </Card>
         </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
+
+    <!-- ENDEREÇO -->
+    <Card class="rounded-2xl border-none bg-white shadow-sm dark:bg-slate-900">
+      <CardContent class="space-y-5">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+          Endereço
+        </h2>
+
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              CEP
+            </label>
+            <div class="flex gap-2">
+              <Input
+                v-model="form.cep"
+                type="text"
+                maxlength="9"
+                placeholder="00000-000"
+                class="flex-1 border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+                @input="form.cep = maskCep(form.cep)"
+              />
+              <Button
+                type="button"
+                variant="default"
+                class="cursor-pointer bg-emerald-600 text-white hover:bg-emerald-700"
+                :disabled="isSearchingCep"
+                @click="buscarCep"
+              >
+                {{ isSearchingCep ? 'Buscando...' : 'Buscar' }}
+              </Button>
+            </div>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Estado
+            </label>
+            <Input
+              v-model="form.estado"
+              type="text"
+              maxlength="2"
+              placeholder="UF"
+              class="border-none bg-slate-50 uppercase shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+              @input="form.estado = maskUf(form.estado)"
+            />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Cidade
+            </label>
+            <Input
+              v-model="form.cidade"
+              type="text"
+              placeholder="Nome da cidade"
+              class="border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+            />
+          </div>
+
+          <div class="md:col-span-2">
+            <label class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Endereço Completo
+            </label>
+            <Input
+              v-model="form.endereco"
+              type="text"
+              placeholder="Rua, número, bairro, complemento"
+              class="border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400"
+            />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
 
     <!-- LOCALIZAÇÕES -->
-    <div class="rounded-lg border bg-white p-5 space-y-4">
-      <h2 class="text-lg font-semibold">Localizações (3 obrigatórias)</h2>
+    <Card class="rounded-2xl border-none bg-white shadow-sm dark:bg-slate-900">
+      <CardContent class="space-y-4">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+          Localizações (3 obrigatórias)
+        </h2>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div
-          v-for="(loc, idx) in form.localizacoes"
-          :key="`loc-${idx}`"
-          class="rounded-lg border p-4 space-y-3"
-        >
-          <label class="block text-sm font-medium">
-            Localização {{ idx + 1 }} <span v-if="idx < 3" class="text-red-500">*</span>
-          </label>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <Card
+            v-for="(loc, idx) in form.localizacoes"
+            :key="`loc-${idx}`"
+            size="sm"
+            class="rounded-xl border-slate-200/80 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-800/60"
+          >
+            <CardContent class="space-y-3">
+              <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Localização {{ idx + 1 }} <span v-if="idx < 3" class="text-red-500">*</span>
+              </label>
 
-          <Input
-            v-model="loc.nome"
-            type="text"
-            :required="idx < 3"
-            placeholder="Nome do local"
-          />
+              <Input
+                v-model="loc.nome"
+                type="text"
+                :required="idx < 3"
+                placeholder="Nome do local"
+                class="border-none bg-white shadow-xs dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
+              />
 
-          <Input
-            v-model="loc.link_maps"
-            type="url"
-            :required="idx < 3"
-            placeholder="Link do Google Maps"
-          />
+              <Input
+                v-model="loc.link_maps"
+                type="url"
+                :required="idx < 3"
+                placeholder="Link do Google Maps"
+                class="border-none bg-white shadow-xs dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
+              />
+            </CardContent>
+          </Card>
         </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
 
     <!-- ALERTAS -->
     <div class="flex flex-col gap-3">
@@ -629,7 +698,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- BOTÃO -->
-    <div class="flex justify-end pt-4 border-t">
+    <div class="flex justify-end border-t border-slate-200 pt-4 dark:border-slate-800">
       <Button type="submit" class="cursor-pointer" :disabled="isSubmitting">
         {{ isSubmitting ? 'Enviando...' : submitLabel }}
       </Button>
