@@ -241,12 +241,27 @@ layer(base);
   ::file-selector-button {
     border-color: var(--color-gray-200, currentColor);
   }
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
   button:not(:disabled),
   [role='button']:not(:disabled) {
     cursor: pointer;
   }
   body {
     @apply relative font-normal font-outfit z-1 bg-gray-50;
+  }
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea,
+    [data-slot='select-trigger'] {
+      font-size: 16px !important;
+    }
   }
 }
 

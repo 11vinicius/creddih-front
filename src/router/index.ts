@@ -96,13 +96,11 @@ const router = createRouter({
       path: '/signin',
       name: 'Signin',
       component: () => import('../views/Auth/Signin.vue'),
-      meta: { title: 'Entrar' },
     },
     {
       path: '/sobre',
       name: 'Sobre',
       component: () => import('../views/InstitutionalView.vue'),
-      meta: { public: true, title: 'Sobre' },
     },
   ],
 })
