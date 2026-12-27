@@ -52,7 +52,7 @@ const rawNavItems: NavItem[] = [
   {
     icon: 'lucide:layout-grid',
     name: 'Dashboard',
-    path: '/',
+    path: '/dashboard',
   },
   {
     icon: 'lucide:users',
