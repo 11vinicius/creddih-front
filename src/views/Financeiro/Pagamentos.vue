@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
+import { Button } from '@/components/ui/button' // ajusta o caminho se o index.ts estiver noutro diretório
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card' // ajusta o caminho se o index.ts estiver noutro diretório
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -10,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useTheme, type Theme } from '@/composables/useTheme' // ajusta o caminho para o teu composable
 import { api } from '@/services/api' // ajusta o caminho se o teu api.ts estiver noutro diretório
 
 interface PagamentoDetalhe {
@@ -45,6 +53,8 @@ interface PagamentosDoDiaResponse {
 
 const SENTINEL_TODOS = '__all__'
 
+const { theme, isDarkMode, toggleTheme, setTheme } = useTheme()
+
 const hojeISO = () => new Date().toISOString().slice(0, 10)
 
 const dataInicio = ref(hojeISO())
@@ -58,6 +68,19 @@ const erro = ref<string | null>(null)
 const dataReferencia = ref(hojeISO())
 const totalRecebidoApi = ref(0)
 const pagamentos = ref<PagamentoItem[]>([])
+
+const ciclarTema = () => {
+  const ordem: Theme[] = ['light', 'dark', 'auto']
+  const atual = ordem.indexOf(theme.value)
+  setTheme(ordem[(atual + 1) % ordem.length])
+}
+
+const rotuloTema = computed(() => {
+  if (theme.value === 'auto') {
+    return isDarkMode.value ? 'Tema: Auto (Escuro)' : 'Tema: Auto (Claro)'
+  }
+  return isDarkMode.value ? 'Tema: Escuro' : 'Tema: Claro'
+})
 
 const formatarMoeda = (valor: number) =>
   new Intl.NumberFormat('pt-BR', {
@@ -241,256 +264,301 @@ onMounted(() => {
 
 <template>
   <AdminLayout>
-    <div class="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+    <div :data-theme="theme" class="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
       <!-- Cabeçalho -->
-      <section class="rounded-2xl bg-white p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-4">
+      <Card size="sm" class="rounded-2xl border-none bg-white shadow-sm dark:bg-slate-900">
+        <CardContent class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 class="text-2xl font-bold tracking-tight text-slate-900">
-              Gestão de <span class="text-blue-600">Pagamentos</span>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              Gestão de <span class="text-blue-600 dark:text-blue-400">Pagamentos</span>
             </h1>
-            <p class="mt-0.5 text-sm text-slate-500">
+            <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
               Histórico de recebimentos · Referência {{ formatarDataCurta(dataReferencia) }}
             </p>
           </div>
 
-          <button
-            type="button"
-            :disabled="loading"
-            class="inline-flex items-center gap-2 rounded-xl bg-slate-50 px-4 py-2 text-sm font-medium text-slate-700 shadow-xs transition hover:bg-slate-100 hover:shadow-sm disabled:opacity-50"
-            @click="buscarPagamentos"
-          >
-            <span>{{ loading ? 'A atualizar...' : 'Atualizar' }}</span>
-          </button>
-        </div>
-      </section>
+          <div class="flex flex-wrap items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              class="rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              :aria-pressed="isDarkMode"
+              @click="ciclarTema"
+              @contextmenu.prevent="toggleTheme"
+            >
+              {{ rotuloTema }}
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              :disabled="loading"
+              class="rounded-xl border-none bg-slate-50 text-slate-700 shadow-xs hover:bg-slate-100 hover:shadow-sm disabled:opacity-50 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="buscarPagamentos"
+            >
+              {{ loading ? 'A atualizar...' : 'Atualizar' }}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       <!-- Cards de resumo -->
       <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-2xl bg-white p-4 shadow-sm">
-          <p class="text-lg font-bold text-slate-900">{{ formatarMoeda(totalRecebidoApi) }}</p>
-          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Total recebido (API)
-          </p>
-        </div>
+        <Card size="sm" class="gap-1 rounded-2xl border-none bg-white shadow-sm dark:bg-slate-900">
+          <CardContent>
+            <p class="text-lg font-bold text-slate-900 dark:text-slate-100">
+              {{ formatarMoeda(totalRecebidoApi) }}
+            </p>
+            <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Total recebido (API)
+            </p>
+          </CardContent>
+        </Card>
 
-        <div class="rounded-2xl bg-white p-4 shadow-sm">
-          <p class="text-lg font-bold text-blue-600">{{ formatarMoeda(totalFiltrado) }}</p>
-          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Total filtrado
-          </p>
-        </div>
+        <Card size="sm" class="gap-1 rounded-2xl border-none bg-white shadow-sm dark:bg-slate-900">
+          <CardContent>
+            <p class="text-lg font-bold text-blue-600 dark:text-blue-400">
+              {{ formatarMoeda(totalFiltrado) }}
+            </p>
+            <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Total filtrado
+            </p>
+          </CardContent>
+        </Card>
 
-        <div class="rounded-2xl bg-white p-4 shadow-sm">
-          <p class="text-lg font-bold text-slate-900">{{ contagemPorStatus.pagos }}</p>
-          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Parcelas pagas
-          </p>
-        </div>
+        <Card size="sm" class="gap-1 rounded-2xl border-none bg-white shadow-sm dark:bg-slate-900">
+          <CardContent>
+            <p class="text-lg font-bold text-slate-900 dark:text-slate-100">
+              {{ contagemPorStatus.pagos }}
+            </p>
+            <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Parcelas pagas
+            </p>
+          </CardContent>
+        </Card>
 
-        <div class="rounded-2xl bg-white p-4 shadow-sm">
-          <p class="text-lg font-bold text-amber-600">{{ contagemPorStatus.pendentes }}</p>
-          <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Parciais / pendentes
-          </p>
-        </div>
+        <Card size="sm" class="gap-1 rounded-2xl border-none bg-white shadow-sm dark:bg-slate-900">
+          <CardContent>
+            <p class="text-lg font-bold text-amber-600 dark:text-amber-400">
+              {{ contagemPorStatus.pendentes }}
+            </p>
+            <p class="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Parciais / pendentes
+            </p>
+          </CardContent>
+        </Card>
       </section>
 
       <!-- Filtros -->
-      <section class="rounded-2xl bg-white p-4 shadow-sm">
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
-          <div>
-            <label class="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
-              Data início
-            </label>
+      <Card size="sm" class="rounded-2xl border-none bg-white shadow-sm dark:bg-slate-900">
+        <CardContent>
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
+            <div>
+              <label class="mb-1 block text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                Data início
+              </label>
+              <Input
+                v-model="dataInicio"
+                type="date"
+                class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm dark:bg-slate-800 dark:text-slate-100 dark:focus-visible:bg-slate-800"
+              />
+            </div>
+
+            <div>
+              <label class="mb-1 block text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                Data fim
+              </label>
+              <Input
+                v-model="dataFim"
+                type="date"
+                class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm dark:bg-slate-800 dark:text-slate-100 dark:focus-visible:bg-slate-800"
+              />
+            </div>
+
+            <div>
+              <label class="mb-1 block text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                Cliente
+              </label>
+              <Select v-model="filtroClienteModel">
+                <SelectTrigger class="w-full cursor-pointer border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100">
+                  <SelectValue placeholder="Todos" />
+                </SelectTrigger>
+                <SelectContent class="border-none shadow-lg dark:bg-slate-800 dark:text-slate-100">
+                  <SelectGroup>
+                    <SelectItem :value="SENTINEL_TODOS">Todos</SelectItem>
+                    <SelectItem v-for="nome in opcoesClientes" :key="nome" :value="nome">
+                      {{ nome }}
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div class="flex items-end">
+              <Button
+                variant="ghost"
+                size="sm"
+                class="w-full rounded-xl bg-rose-50 text-rose-600 shadow-xs hover:bg-rose-100 hover:text-rose-700 hover:shadow-sm dark:bg-rose-950/60 dark:text-rose-300 dark:hover:bg-rose-900/70"
+                @click="limparFiltros"
+              >
+                × Limpar Filtros
+              </Button>
+            </div>
+          </div>
+
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <Button
+                :variant="filtroStatus === 'todos' ? 'default' : 'ghost'"
+                size="xs"
+                class="rounded-full font-semibold"
+                :class="
+                  filtroStatus === 'todos'
+                    ? 'bg-slate-800 text-white shadow-xs hover:bg-slate-900 dark:bg-slate-200 dark:text-slate-900 dark:hover:bg-white'
+                    : 'bg-slate-100 text-slate-600 shadow-xs hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                "
+                @click="filtroStatus = 'todos'"
+              >
+                Todos
+                <span class="rounded-full bg-white/20 px-1.5 py-0.5 dark:bg-black/15">
+                  {{ contagemPorStatus.total }}
+                </span>
+              </Button>
+
+              <Button
+                :variant="filtroStatus === 'pago' ? 'default' : 'ghost'"
+                size="xs"
+                class="rounded-full font-semibold"
+                :class="
+                  filtroStatus === 'pago'
+                    ? 'bg-blue-600 text-white shadow-xs hover:bg-blue-700'
+                    : 'bg-blue-50 text-blue-700 shadow-xs hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/70'
+                "
+                @click="filtroStatus = 'pago'"
+              >
+                ✓ Pagos
+                <span class="rounded-full bg-black/10 px-1.5 py-0.5 dark:bg-white/15">
+                  {{ contagemPorStatus.pagos }}
+                </span>
+              </Button>
+
+              <Button
+                :variant="filtroStatus === 'pendente' ? 'default' : 'ghost'"
+                size="xs"
+                class="rounded-full font-semibold"
+                :class="
+                  filtroStatus === 'pendente'
+                    ? 'bg-amber-500 text-white shadow-xs hover:bg-amber-600'
+                    : 'bg-amber-50 text-amber-700 shadow-xs hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-900/70'
+                "
+                @click="filtroStatus = 'pendente'"
+              >
+                Pendentes / Parciais
+                <span class="rounded-full bg-black/10 px-1.5 py-0.5 dark:bg-white/15">
+                  {{ contagemPorStatus.pendentes }}
+                </span>
+              </Button>
+            </div>
+
             <Input
-              v-model="dataInicio"
-              type="date"
-              class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
+              v-model="pesquisa"
+              type="text"
+              placeholder="Buscar cliente, parcela ou empréstimo..."
+              class="w-full border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm sm:w-72 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus-visible:bg-slate-800"
             />
           </div>
-
-          <div>
-            <label class="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
-              Data fim
-            </label>
-            <Input
-              v-model="dataFim"
-              type="date"
-              class="border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm"
-            />
-          </div>
-
-          <div>
-            <label class="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
-              Cliente
-            </label>
-            <Select v-model="filtroClienteModel">
-              <SelectTrigger class="w-full cursor-pointer border-none bg-slate-50 shadow-xs">
-                <SelectValue placeholder="Todos" />
-              </SelectTrigger>
-              <SelectContent class="border-none shadow-lg">
-                <SelectGroup>
-                  <SelectItem :value="SENTINEL_TODOS">Todos</SelectItem>
-                  <SelectItem v-for="nome in opcoesClientes" :key="nome" :value="nome">
-                    {{ nome }}
-                  </SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div class="flex items-end">
-            <button
-              type="button"
-              class="w-full rounded-xl bg-rose-50 px-3 py-2 text-sm font-medium text-rose-600 shadow-xs transition hover:bg-rose-100 hover:shadow-sm"
-              @click="limparFiltros"
-            >
-              × Limpar Filtros
-            </button>
-          </div>
-        </div>
-
-        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition"
-              :class="
-                filtroStatus === 'todos'
-                  ? 'bg-slate-800 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 shadow-xs hover:bg-slate-200'
-              "
-              @click="filtroStatus = 'todos'"
-            >
-              Todos
-              <span class="rounded-full bg-white/20 px-1.5 py-0.5">{{ contagemPorStatus.total }}</span>
-            </button>
-
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition"
-              :class="
-                filtroStatus === 'pago'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-blue-50 text-blue-700 shadow-xs hover:bg-blue-100'
-              "
-              @click="filtroStatus = 'pago'"
-            >
-              ✓ Pagos
-              <span class="rounded-full bg-black/10 px-1.5 py-0.5">{{ contagemPorStatus.pagos }}</span>
-            </button>
-
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition"
-              :class="
-                filtroStatus === 'pendente'
-                  ? 'bg-amber-500 text-white shadow-xs'
-                  : 'bg-amber-50 text-amber-700 shadow-xs hover:bg-amber-100'
-              "
-              @click="filtroStatus = 'pendente'"
-            >
-              Pendentes / Parciais
-              <span class="rounded-full bg-black/10 px-1.5 py-0.5">
-                {{ contagemPorStatus.pendentes }}
-              </span>
-            </button>
-          </div>
-
-          <Input
-            v-model="pesquisa"
-            type="text"
-            placeholder="Buscar cliente, parcela ou empréstimo..."
-            class="w-full border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm sm:w-72"
-          />
-        </div>
-      </section>
+        </CardContent>
+      </Card>
 
       <!-- Lista de pagamentos -->
-      <section class="rounded-2xl bg-white p-5 shadow-sm">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 pb-3 shadow-[inset_0_-1px_0_0_rgba(15,23,42,0.06)]">
+      <Card size="sm" class="rounded-2xl border-none bg-white shadow-sm dark:bg-slate-900">
+        <CardHeader class="flex-row flex-wrap items-center justify-between gap-2 pb-3 shadow-[inset_0_-1px_0_0_rgba(15,23,42,0.06)] dark:shadow-[inset_0_-1px_0_0_rgba(255,255,255,0.08)]">
           <div class="flex items-center gap-2">
-            <h2 class="text-base font-bold text-slate-900">Pagamentos Recebidos</h2>
-            <span class="text-xs text-slate-500">
+            <CardTitle class="mb-0 text-base font-bold text-slate-900 dark:text-slate-100">
+              Pagamentos Recebidos
+            </CardTitle>
+            <span class="text-xs text-slate-500 dark:text-slate-400">
               {{ pagamentosFiltrados.length }} pagamentos
             </span>
           </div>
 
-          <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 shadow-xs">
+          <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 shadow-xs dark:bg-blue-950/70 dark:text-blue-300">
             Total recebido: {{ formatarMoeda(totalFiltrado) }}
           </span>
-        </div>
+        </CardHeader>
 
-        <div v-if="erro" class="rounded-xl bg-rose-50 p-4 text-sm text-rose-700 shadow-xs">
-          {{ erro }}
-        </div>
+        <CardContent>
+          <div v-if="erro" class="rounded-xl bg-rose-50 p-4 text-sm text-rose-700 shadow-xs dark:bg-rose-950/60 dark:text-rose-300">
+            {{ erro }}
+          </div>
 
-        <div v-else-if="loading" class="space-y-3">
-          <div v-for="n in 3" :key="n" class="h-20 animate-pulse rounded-xl bg-slate-100 shadow-xs" />
-        </div>
+          <div v-else-if="loading" class="space-y-3">
+            <div v-for="n in 3" :key="n" class="h-20 animate-pulse rounded-xl bg-slate-100 shadow-xs dark:bg-slate-800" />
+          </div>
 
-        <div
-          v-else-if="gruposPorData.length === 0"
-          class="rounded-xl bg-slate-50 py-10 text-center text-sm text-slate-500 shadow-inner"
-        >
-          Nenhum pagamento encontrado para os filtros selecionados.
-        </div>
+          <div
+            v-else-if="gruposPorData.length === 0"
+            class="rounded-xl bg-slate-50 py-10 text-center text-sm text-slate-500 shadow-inner dark:bg-slate-800/70 dark:text-slate-400"
+          >
+            Nenhum pagamento encontrado para os filtros selecionados.
+          </div>
 
-        <div v-else class="space-y-5">
-          <div v-for="grupo in gruposPorData" :key="grupo.data" class="space-y-2.5">
-            <div class="flex items-center justify-between rounded-lg bg-blue-50/70 px-3.5 py-2 text-xs font-semibold text-blue-800 shadow-xs">
-              <span>{{ formatarDataCurta(grupo.data) }}</span>
-              <span>
-                {{ formatarMoeda(grupo.total) }} ({{ grupo.itens.length }} pgtos)
-              </span>
-            </div>
+          <div v-else class="space-y-5">
+            <div v-for="grupo in gruposPorData" :key="grupo.data" class="space-y-2.5">
+              <div class="flex items-center justify-between rounded-lg bg-blue-50/70 px-3.5 py-2 text-xs font-semibold text-blue-800 shadow-xs dark:bg-blue-950/60 dark:text-blue-200">
+                <span>{{ formatarDataCurta(grupo.data) }}</span>
+                <span>
+                  {{ formatarMoeda(grupo.total) }} ({{ grupo.itens.length }} pgtos)
+                </span>
+              </div>
 
-            <div
-              v-for="item in grupo.itens"
-              :key="item.parcela_id"
-              class="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white p-4 shadow-xs transition hover:bg-slate-50/80 hover:shadow-md"
-            >
-              <div class="space-y-1">
-                <p class="text-sm font-bold text-slate-900">
-                  {{ item.cliente?.nome || `Cliente não informado` }}
-                </p>
-                <p class="text-xs text-slate-500">
-                  CTR-{{ item.emprestimo_id }} · Parcela #{{ item.numero_parcela ?? item.parcela_id }}
-                  · Venc. {{ formatarDataCurta(item.vencimento) }}
-                </p>
-                <div class="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
-                  <span
-                    class="rounded-md px-2 py-0.5 font-semibold shadow-xs"
-                    :class="
-                      item.pagamento.status === 'pago'
-                        ? 'bg-blue-100 text-blue-700'
-                        : 'bg-amber-100 text-amber-700'
-                    "
-                  >
-                    {{ item.pagamento.status }}
-                  </span>
-                  <span v-if="item.cliente?.documento" class="text-slate-500">
-                    Doc: {{ item.cliente.documento }}
-                  </span>
-                  <span v-if="item.pagamento.saldo_restante > 0" class="text-amber-700">
-                    Saldo restante: {{ formatarMoeda(item.pagamento.saldo_restante) }}
-                  </span>
+              <Card
+                v-for="item in grupo.itens"
+                :key="item.parcela_id"
+                size="sm"
+                class="flex-row flex-wrap items-center justify-between gap-4 rounded-xl border-none bg-white p-4 shadow-xs transition hover:bg-slate-50/80 hover:shadow-md dark:bg-slate-800/80 dark:hover:bg-slate-800"
+              >
+                <div class="space-y-1">
+                  <p class="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {{ item.cliente?.nome || `Cliente não informado` }}
+                  </p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                    CTR-{{ item.emprestimo_id }} · Parcela #{{ item.numero_parcela ?? item.parcela_id }}
+                    · Venc. {{ formatarDataCurta(item.vencimento) }}
+                  </p>
+                  <div class="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
+                    <span
+                      class="rounded-md px-2 py-0.5 font-semibold shadow-xs"
+                      :class="
+                        item.pagamento.status === 'pago'
+                          ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/70 dark:text-blue-200'
+                          : 'bg-amber-100 text-amber-700 dark:bg-amber-900/70 dark:text-amber-200'
+                      "
+                    >
+                      {{ item.pagamento.status }}
+                    </span>
+                    <span v-if="item.cliente?.documento" class="text-slate-500 dark:text-slate-400">
+                      Doc: {{ item.cliente.documento }}
+                    </span>
+                    <span v-if="item.pagamento.saldo_restante > 0" class="text-amber-700 dark:text-amber-300">
+                      Saldo restante: {{ formatarMoeda(item.pagamento.saldo_restante) }}
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              <div class="text-right">
-                <p class="text-lg font-bold text-blue-600">
-                  {{ formatarMoeda(item.pagamento.valor_pago) }}
-                </p>
-                <p class="text-xs text-slate-500">
-                  Parcela {{ formatarMoeda(item.pagamento.valor_parcela) }}
-                </p>
-              </div>
+                <div class="text-right">
+                  <p class="text-lg font-bold text-blue-600 dark:text-blue-400">
+                    {{ formatarMoeda(item.pagamento.valor_pago) }}
+                  </p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                    Parcela {{ formatarMoeda(item.pagamento.valor_parcela) }}
+                  </p>
+                </div>
+              </Card>
             </div>
           </div>
-        </div>
-      </section>
+        </CardContent>
+      </Card>
     </div>
   </AdminLayout>
 </template>
