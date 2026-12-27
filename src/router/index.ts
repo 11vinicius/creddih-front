@@ -18,19 +18,19 @@ const router = createRouter({
       path: '/dashboard',
       name: 'Dashboard',
       component: () => import('../views/Dashboard/Dashboard.vue'),
-      meta: { requiresAuth: true, title: 'Dashboard' },
+      meta: { requiresAuth: true },
     },
     {
       path: '/cadastro/:token',
       name: 'cadastro-cliente-publico',
       component: () => import('../views/Cliente/CadastroPublico.vue'),
-      meta: { public: true, title: 'Cadastro de cliente' },
+      meta: { public: true},
     },
     {
       path: '/configuracao',
       name: 'config',
       component: () => import('../views/Config/Config.vue'),
-      meta: { requiresAuth: true, title: 'Configuração' },
+      meta: { requiresAuth: true },
     },
     {
       path: '/cliente',
