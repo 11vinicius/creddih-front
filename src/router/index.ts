@@ -84,12 +84,7 @@ const router = createRouter({
           name: 'CadastrosEmprestimos',
           component: () => import('../views/Emprestimos/Cadastro.vue'),
         },
-        {
-          path: 'editar/:id',
-          name: 'EditarEmprestimos',
-          component: () => import('../views/Emprestimos/Edit.vue'),
-          props: true,
-        },
+        
       ],
     },
     {

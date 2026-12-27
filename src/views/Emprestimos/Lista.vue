@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
+import { useTheme, type Theme } from '@/composables/useTheme' // ajusta o caminho se necessário
 import { api } from '@/services/api'
 import { cn } from '@/utils/cn'
 import { Icon } from '@iconify/vue'
@@ -208,6 +209,10 @@ const VARIAVEIS_DISPONIVEIS = [
   { key: 'pix_cobrador', label: 'PIX do Cobrador', token: '{{pix_cobrador}}' },
   { key: 'status', label: 'Status', token: '{{status}}' },
 ] as const
+
+const { theme, isDarkMode, toggleTheme, setTheme } = useTheme()
+
+
 
 function extrairPixDeObjeto(payload: unknown, profundidade = 0): string {
   if (!payload || profundidade > 4) return ''
@@ -1438,7 +1443,11 @@ onMounted(() => {
 
 <template>
   <AdminLayout>
-    <div class="space-y-6 p-4 sm:p-6">
+    <div
+      :data-theme="theme"
+      :data-dark="isDarkMode ? 'true' : 'false'"
+      class="space-y-6 p-4 text-gray-900 sm:p-6 dark:text-slate-100"
+    >
       <div
         v-if="feedbackGlobal"
         class="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
@@ -1474,7 +1483,7 @@ onMounted(() => {
       <!-- Mobile: Cards separados -->
       <div class="space-y-3 md:hidden">
         <div
-          class="flex items-center justify-between rounded-2xl border border-gray-200 bg-white px-4 py-3.5 dark:border-gray-800 dark:bg-white/3"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-3.5 dark:border-gray-800 dark:bg-slate-900"
         >
           <div>
             <h1 class="text-lg font-semibold text-gray-800 dark:text-white/90">Empréstimos</h1>
@@ -1482,12 +1491,15 @@ onMounted(() => {
               {{ total }} {{ total === 1 ? 'empréstimo encontrado' : 'empréstimos encontrados' }}
             </p>
           </div>
-          <Button :as="RouterLink" to="/emprestimos/criar" size="sm">Novo Empréstimo</Button>
+          <div class="flex items-center gap-2">
+           
+            <Button :as="RouterLink" to="/emprestimos/criar" size="sm">Novo Empréstimo</Button>
+          </div>
         </div>
 
         <!-- Card de Busca / Filtros (Mobile) -->
         <div
-          class="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3"
+          class="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-slate-900"
         >
           <div>
             <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
@@ -1497,6 +1509,7 @@ onMounted(() => {
               v-model="search"
               type="text"
               placeholder="ID, cliente, CPF ou valor..."
+              class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
               @keydown.enter.prevent="dispararBusca"
             />
           </div>
@@ -1506,10 +1519,10 @@ onMounted(() => {
               Periodicidade
             </label>
             <Select v-model="periodicidadeFilterModel">
-              <SelectTrigger class="h-10 w-full cursor-pointer">
+              <SelectTrigger class="h-10 w-full cursor-pointer dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                 <SelectGroup>
                   <SelectItem
                     v-for="item in periodicidadeFilterOptions"
@@ -1528,10 +1541,10 @@ onMounted(() => {
               Status
             </label>
             <Select v-model="statusFilterModel">
-              <SelectTrigger class="h-10 w-full cursor-pointer">
+              <SelectTrigger class="h-10 w-full cursor-pointer dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                 <SelectValue placeholder="Todos" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                 <SelectGroup>
                   <SelectItem
                     v-for="item in statusFilterOptions"
@@ -1554,14 +1567,14 @@ onMounted(() => {
 
         <div
           v-if="loading && emprestimos.length === 0"
-          class="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/3 dark:text-gray-400"
+          class="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-slate-900 dark:text-gray-400"
         >
           A carregar empréstimos...
         </div>
 
         <div
           v-else-if="emprestimos.length === 0"
-          class="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/3 dark:text-gray-400"
+          class="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-slate-900 dark:text-gray-400"
         >
           Nenhum empréstimo encontrado.
         </div>
@@ -1569,7 +1582,7 @@ onMounted(() => {
         <div
           v-for="(emprestimo, index) in emprestimos"
           :key="emprestimo?.id ?? `emp-m-${index}`"
-          class="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3"
+          class="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-slate-900"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
@@ -1644,7 +1657,7 @@ onMounted(() => {
               type="button"
               variant="outline"
               size="sm"
-              class="w-full border-none bg-slate-100 text-slate-700 shadow-xs hover:bg-slate-200"
+              class="w-full border-none bg-slate-100 text-slate-700 shadow-xs hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               @click="abrirDetalhes(emprestimo)"
             >
               <Icon icon="lucide:eye" class="h-4 w-4" />
@@ -1656,7 +1669,7 @@ onMounted(() => {
               type="button"
               variant="outline"
               size="sm"
-              class="w-full border-none bg-amber-50 text-amber-700 shadow-xs hover:bg-amber-100"
+              class="w-full border-none bg-amber-50 text-amber-700 shadow-xs hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
               @click="abrirModalReparcelar(emprestimo)"
             >
               <Icon icon="lucide:repeat" class="h-4 w-4" />
@@ -1668,7 +1681,7 @@ onMounted(() => {
               type="button"
               variant="outline"
               size="sm"
-              class="w-full border-none bg-emerald-50 text-emerald-600 shadow-xs hover:bg-emerald-100"
+              class="w-full border-none bg-emerald-50 text-emerald-600 shadow-xs hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
               @click="abrirModalCobranca(emprestimo)"
             >
               <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
@@ -1679,7 +1692,7 @@ onMounted(() => {
               v-if="podePagarParcela(emprestimo)"
               type="button"
               size="sm"
-              class="w-full bg-slate-900 text-white shadow-xs hover:bg-slate-800"
+              class="w-full bg-slate-900 text-white shadow-xs hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
               @click="abrirModalBaixa(emprestimo)"
             >
               <Icon icon="lucide:banknote" class="h-4 w-4" />
@@ -1691,7 +1704,7 @@ onMounted(() => {
               type="button"
               variant="outline"
               size="sm"
-              class="w-full border-none bg-rose-50 text-rose-700 shadow-xs hover:bg-rose-100"
+              class="w-full border-none bg-rose-50 text-rose-700 shadow-xs hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
               @click="abrirModalExcluir(emprestimo)"
             >
               <Icon icon="lucide:trash-2" class="h-4 w-4" />
@@ -1705,7 +1718,7 @@ onMounted(() => {
       <div
         :class="
           cn(
-            'hidden overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 pt-4 pb-3 sm:px-6 md:block dark:border-gray-800 dark:bg-white/3',
+            'hidden overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 pt-4 pb-3 sm:px-6 md:block dark:border-gray-800 dark:bg-slate-900',
           )
         "
       >
@@ -1717,7 +1730,8 @@ onMounted(() => {
             </p>
           </div>
 
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2.5">
+           
             <Button :as="RouterLink" to="/emprestimos/criar">Novo Empréstimo</Button>
           </div>
         </div>
@@ -1733,6 +1747,7 @@ onMounted(() => {
                 v-model="search"
                 type="text"
                 placeholder="ID, cliente, CPF ou valor..."
+                class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
                 @keydown.enter.prevent="dispararBusca"
               />
             </div>
@@ -1742,10 +1757,10 @@ onMounted(() => {
                 Periodicidade
               </label>
               <Select v-model="periodicidadeFilterModel">
-                <SelectTrigger class="h-10 w-full cursor-pointer">
+                <SelectTrigger class="h-10 w-full cursor-pointer dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                   <SelectValue placeholder="Todas" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                   <SelectGroup>
                     <SelectItem
                       v-for="item in periodicidadeFilterOptions"
@@ -1764,10 +1779,10 @@ onMounted(() => {
                 Status
               </label>
               <Select v-model="statusFilterModel">
-                <SelectTrigger class="h-10 w-full cursor-pointer">
+                <SelectTrigger class="h-10 w-full cursor-pointer dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                   <SelectValue placeholder="Todos" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                   <SelectGroup>
                     <SelectItem
                       v-for="item in statusFilterOptions"
@@ -1927,7 +1942,7 @@ onMounted(() => {
                       size="icon-sm"
                       title="Detalhes"
                       aria-label="Detalhes"
-                      class="w-full border-none bg-slate-100 text-slate-700 shadow-xs hover:bg-slate-200"
+                      class="w-full border-none bg-slate-100 text-slate-700 shadow-xs hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       @click="abrirDetalhes(emprestimo)"
                     >
                       <Icon icon="lucide:eye" class="h-4 w-4" />
@@ -1940,7 +1955,7 @@ onMounted(() => {
                       size="icon-sm"
                       title="Reparcelar"
                       aria-label="Reparcelar"
-                      class="w-full border-none bg-amber-50 text-amber-700 shadow-xs hover:bg-amber-100"
+                      class="w-full border-none bg-amber-50 text-amber-700 shadow-xs hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
                       @click="abrirModalReparcelar(emprestimo)"
                     >
                       <Icon icon="lucide:repeat" class="h-4 w-4" />
@@ -1953,7 +1968,7 @@ onMounted(() => {
                       size="icon-sm"
                       title="WhatsApp"
                       aria-label="WhatsApp"
-                      class="w-full border-none bg-emerald-50 text-emerald-600 shadow-xs hover:bg-emerald-100"
+                      class="w-full border-none bg-emerald-50 text-emerald-600 shadow-xs hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
                       @click="abrirModalCobranca(emprestimo)"
                     >
                       <Icon icon="ic:baseline-whatsapp" class="h-4 w-4" />
@@ -1965,7 +1980,7 @@ onMounted(() => {
                       size="icon-sm"
                       title="Pagar Parcela"
                       aria-label="Pagar Parcela"
-                      class="w-full bg-slate-900 text-white shadow-xs hover:bg-slate-800"
+                      class="w-full bg-slate-900 text-white shadow-xs hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
                       @click="abrirModalBaixa(emprestimo)"
                     >
                       <Icon icon="lucide:banknote" class="h-4 w-4" />
@@ -1978,7 +1993,7 @@ onMounted(() => {
                       size="icon-sm"
                       title="Excluir empréstimo"
                       aria-label="Excluir empréstimo"
-                      class="w-full border-none bg-rose-50 text-rose-700 shadow-xs hover:bg-rose-100"
+                      class="w-full border-none bg-rose-50 text-rose-700 shadow-xs hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
                       @click="abrirModalExcluir(emprestimo)"
                     >
                       <Icon icon="lucide:trash-2" class="h-4 w-4" />
@@ -2050,7 +2065,7 @@ onMounted(() => {
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharModalBaixa"
       >
-        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:max-w-5xl sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:max-w-5xl sm:rounded-2xl dark:border-gray-800 dark:bg-slate-900">
           <div class="flex shrink-0 items-start justify-between border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
             <div>
               <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">
@@ -2083,7 +2098,7 @@ onMounted(() => {
               <AlertDescription>{{ errorBaixaMessage }}</AlertDescription>
             </Alert>
 
-            <div v-if="isLoadingParcelasBaixa" class="py-10 text-center text-sm text-gray-500">
+            <div v-if="isLoadingParcelasBaixa" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
               Carregando parcelas...
             </div>
 
@@ -2095,17 +2110,17 @@ onMounted(() => {
                 </div>
                 <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5 dark:border-gray-800 dark:bg-white/5">
                   <p class="text-xs text-gray-500 dark:text-gray-400">Pagas</p>
-                  <p class="text-xl font-semibold text-emerald-600">{{ totalPagasBaixa }}</p>
+                  <p class="text-xl font-semibold text-emerald-600 dark:text-emerald-400">{{ totalPagasBaixa }}</p>
                 </div>
                 <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5 dark:border-gray-800 dark:bg-white/5">
                   <p class="text-xs text-gray-500 dark:text-gray-400">Pendentes</p>
-                  <p class="text-xl font-semibold text-amber-600">{{ totalPendentesBaixa }}</p>
+                  <p class="text-xl font-semibold text-amber-600 dark:text-amber-400">{{ totalPendentesBaixa }}</p>
                 </div>
               </div>
 
               <!-- Mobile: cards -->
-              <div class="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white md:hidden dark:divide-gray-800 dark:border-gray-800 dark:bg-white/3">
-                <div v-if="parcelasBaixa.length === 0" class="p-6 text-center text-sm text-gray-500">
+              <div class="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white md:hidden dark:divide-gray-800 dark:border-gray-800 dark:bg-slate-900">
+                <div v-if="parcelasBaixa.length === 0" class="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
                   Nenhuma parcela encontrada para este empréstimo.
                 </div>
 
@@ -2119,8 +2134,8 @@ onMounted(() => {
                     <span
                       class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
                       :class="isParcelaPaga(parcela.status)
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-amber-100 text-amber-800'"
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'"
                     >
                       {{ isParcelaPaga(parcela.status) ? 'Pago' : (parcela.status || 'Pendente') }}
                     </span>
@@ -2128,27 +2143,27 @@ onMounted(() => {
 
                   <div class="space-y-1.5 rounded-xl bg-gray-50 p-3 text-xs dark:bg-white/5">
                     <div class="flex justify-between gap-2">
-                      <span class="text-gray-500">Vencimento</span>
+                      <span class="text-gray-500 dark:text-gray-400">Vencimento</span>
                       <span class="font-medium">{{ formatarDataParcela(parcela.vencimento) }}</span>
                     </div>
                     <div class="flex justify-between gap-2">
-                      <span class="text-gray-500">Valor</span>
+                      <span class="text-gray-500 dark:text-gray-400">Valor</span>
                       <span class="font-medium">{{ formatMoney(parcela.valor) }}</span>
                     </div>
                     <div class="flex justify-between gap-2">
-                      <span class="text-gray-500">Valor pago</span>
+                      <span class="text-gray-500 dark:text-gray-400">Valor pago</span>
                       <span class="font-medium">{{ formatMoney(parcela.valor_pago) }}</span>
                     </div>
                     <div class="flex justify-between gap-2">
-                      <span class="text-gray-500">Saldo restante</span>
+                      <span class="text-gray-500 dark:text-gray-400">Saldo restante</span>
                       <span class="font-semibold">{{ formatMoney(calcularSaldoRestanteParcela(parcela)) }}</span>
                     </div>
                     <div v-if="isQuitadaComDesconto(parcela)" class="flex justify-between gap-2">
-                      <span class="text-gray-500">Desconto</span>
-                      <span class="font-medium text-red-600">{{ formatMoney(calcularDescontoParcela(parcela)) }}</span>
+                      <span class="text-gray-500 dark:text-gray-400">Desconto</span>
+                      <span class="font-medium text-red-600 dark:text-red-400">{{ formatMoney(calcularDescontoParcela(parcela)) }}</span>
                     </div>
                     <div class="flex justify-between gap-2">
-                      <span class="text-gray-500">Data pagamento</span>
+                      <span class="text-gray-500 dark:text-gray-400">Data pagamento</span>
                       <span class="font-medium">{{ formatarDataParcela(parcela.data_pagamento) }}</span>
                     </div>
                   </div>
@@ -2167,7 +2182,7 @@ onMounted(() => {
                       type="button"
                       variant="outline"
                       size="sm"
-                      class="w-full cursor-pointer border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                      class="w-full cursor-pointer border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
                       :disabled="isSubmittingParcelaId === parcela.id"
                       @click="abrirConfirmacaoParcela(parcela, 'desconto')"
                     >
@@ -2197,7 +2212,7 @@ onMounted(() => {
                   </thead>
                   <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                     <tr v-if="parcelasBaixa.length === 0">
-                      <td colspan="8" class="px-4 py-8 text-center text-gray-500">
+                      <td colspan="8" class="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
                         Nenhuma parcela encontrada para este empréstimo.
                       </td>
                     </tr>
@@ -2209,7 +2224,7 @@ onMounted(() => {
                       <td class="px-4 py-3">{{ formatMoney(parcela.valor_pago) }}</td>
                       <td class="px-4 py-3">
                         <div>{{ formatMoney(calcularSaldoRestanteParcela(parcela)) }}</div>
-                        <div v-if="isQuitadaComDesconto(parcela)" class="text-xs font-medium text-red-600">
+                        <div v-if="isQuitadaComDesconto(parcela)" class="text-xs font-medium text-red-600 dark:text-red-400">
                           Desconto: {{ formatMoney(calcularDescontoParcela(parcela)) }}
                         </div>
                       </td>
@@ -2218,8 +2233,8 @@ onMounted(() => {
                         <span
                           class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
                           :class="isParcelaPaga(parcela.status)
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-amber-100 text-amber-800'"
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                            : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'"
                         >
                           {{ isParcelaPaga(parcela.status) ? 'Pago' : (parcela.status || 'Pendente') }}
                         </span>
@@ -2239,7 +2254,7 @@ onMounted(() => {
                             type="button"
                             variant="outline"
                             size="sm"
-                            class="cursor-pointer border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                            class="cursor-pointer border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
                             :disabled="isSubmittingParcelaId === parcela.id"
                             @click="abrirConfirmacaoParcela(parcela, 'desconto')"
                           >
@@ -2277,7 +2292,7 @@ onMounted(() => {
         class="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/60 p-4"
         @click.self="fecharConfirmacaoParcela"
       >
-        <div class="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-800 dark:bg-gray-900">
+        <div class="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-800 dark:bg-slate-900">
           <h3 class="mb-1 text-lg font-semibold text-gray-800 dark:text-white/90">
             {{
               modoBaixaParcela === 'desconto'
@@ -2301,19 +2316,24 @@ onMounted(() => {
                 step="0.01"
                 min="0"
                 :placeholder="modoBaixaParcela === 'desconto' ? 'Ex.: 150.00' : '0.00'"
+                class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
               />
               <p
                 v-if="modoBaixaParcela === 'desconto'"
                 class="mt-1.5 text-xs text-gray-500 dark:text-gray-400"
               >
                 Desconto previsto:
-                <strong class="text-red-600">{{ formatMoney(descontoPrevistoBaixa) }}</strong>
+                <strong class="text-red-600 dark:text-red-400">{{ formatMoney(descontoPrevistoBaixa) }}</strong>
               </p>
             </div>
 
             <div>
               <label class="mb-1 block text-sm font-medium">Data do pagamento</label>
-              <Input v-model="dataPagamentoBaixaInput" type="date" />
+              <Input
+                v-model="dataPagamentoBaixaInput"
+                type="date"
+                class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
+              />
             </div>
 
             <label
@@ -2370,7 +2390,7 @@ onMounted(() => {
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharModalExcluir"
       >
-        <div class="flex h-dvh w-screen max-w-none flex-col justify-between overflow-y-auto rounded-none border border-gray-200 bg-white p-5 shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-md sm:justify-start sm:rounded-2xl sm:p-6 dark:border-gray-800 dark:bg-gray-900">
+        <div class="flex h-dvh w-screen max-w-none flex-col justify-between overflow-y-auto rounded-none border border-gray-200 bg-white p-5 shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-md sm:justify-start sm:rounded-2xl sm:p-6 dark:border-gray-800 dark:bg-slate-900">
           <div>
             <div class="flex items-start justify-between border-b border-gray-100 pb-4 dark:border-gray-800">
               <div>
@@ -2447,7 +2467,7 @@ onMounted(() => {
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharModalReparcelar"
       >
-        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:max-w-2xl sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:max-w-2xl sm:rounded-2xl dark:border-gray-800 dark:bg-slate-900">
           <div class="flex shrink-0 items-start justify-between border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
             <div>
               <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">
@@ -2492,6 +2512,7 @@ onMounted(() => {
                   type="number"
                   min="1"
                   max="120"
+                  class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
                 />
               </div>
 
@@ -2500,16 +2521,17 @@ onMounted(() => {
                 <Input
                   v-model="formReparcelar.primeiro_vencimento"
                   type="date"
+                  class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
                 />
               </div>
 
               <div>
                 <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Periodicidade</label>
                 <Select v-model="formReparcelar.periodicidade">
-                  <SelectTrigger class="h-10 w-full cursor-pointer">
+                  <SelectTrigger class="h-10 w-full cursor-pointer dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                     <SelectGroup>
                       <SelectItem
                         v-for="item in reparcelarPeriodicidadeOptions"
@@ -2531,10 +2553,10 @@ onMounted(() => {
               <div>
                 <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Cobrança diária</label>
                 <Select v-model="formReparcelar.tipo_cobranca_diaria">
-                  <SelectTrigger class="h-10 w-full cursor-pointer">
+                  <SelectTrigger class="h-10 w-full cursor-pointer dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                     <SelectGroup>
                       <SelectItem
                         v-for="item in reparcelarCobrancaDiariaOptions"
@@ -2570,6 +2592,7 @@ onMounted(() => {
                   type="number"
                   step="0.01"
                   min="0"
+                  class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -2582,6 +2605,7 @@ onMounted(() => {
                   type="number"
                   step="0.01"
                   min="0"
+                  class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
                 />
               </div>
 
@@ -2592,6 +2616,7 @@ onMounted(() => {
                   type="number"
                   step="0.01"
                   min="0"
+                  class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
                 />
               </div>
 
@@ -2602,6 +2627,7 @@ onMounted(() => {
                   type="number"
                   step="0.01"
                   min="0"
+                  class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
                 />
               </div>
 
@@ -2610,6 +2636,7 @@ onMounted(() => {
                 <Input
                   v-model="formReparcelar.data_entrada"
                   type="date"
+                  class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -2668,7 +2695,7 @@ onMounted(() => {
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharModalCobranca"
       >
-        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-2xl dark:border-gray-800 dark:bg-slate-900">
           <div class="flex shrink-0 items-start justify-between border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
             <div>
               <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">
@@ -2699,10 +2726,10 @@ onMounted(() => {
                 Selecionar número para envio
               </label>
               <Select v-model="telefoneSelecionadoChave">
-                <SelectTrigger id="select-numero-whatsapp" class="h-10 w-full cursor-pointer">
+                <SelectTrigger id="select-numero-whatsapp" class="h-10 w-full cursor-pointer dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                   <SelectValue placeholder="Selecione um número" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                   <SelectGroup>
                     <SelectItem
                       v-for="op in opcoesTelefoneCobranca"
@@ -2724,6 +2751,7 @@ onMounted(() => {
                   v-model="telefoneCobranca"
                   type="text"
                   placeholder="Ex.: 65999999999"
+                  class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -2843,7 +2871,7 @@ onMounted(() => {
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
         @click.self="fecharDetalhes"
       >
-        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900">
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-2xl dark:border-gray-800 dark:bg-slate-900">
           <div class="shrink-0 border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
             <div class="flex items-center justify-between gap-3">
               <div class="flex min-w-0 flex-wrap items-center gap-2">
@@ -2879,31 +2907,31 @@ onMounted(() => {
             <div class="grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
               <div class="space-y-2">
                 <h3 class="font-semibold text-gray-800 dark:text-white/90">Valores e Taxas</h3>
-                <p><span class="text-gray-500">Valor Principal:</span> {{ formatMoney(emprestimoSelecionado.valor_principal) }}</p>
-                <p><span class="text-gray-500">Taxa de Juros Mensal:</span> {{ formatPercent(emprestimoSelecionado.taxa_juros_mensal) }}</p>
-                <p><span class="text-gray-500">Taxa de Abertura:</span> {{ formatMoney(emprestimoSelecionado.taxa_abertura) }}</p>
-                <p><span class="text-gray-500">Valor da Parcela:</span> {{ formatMoney(emprestimoSelecionado.valor_parcela) }}</p>
-                <p><span class="text-gray-500">Valor Total:</span> <strong class="text-gray-900 dark:text-white">{{ formatMoney(emprestimoSelecionado.valor_total) }}</strong></p>
+                <p><span class="text-gray-500 dark:text-gray-400">Valor Principal:</span> {{ formatMoney(emprestimoSelecionado.valor_principal) }}</p>
+                <p><span class="text-gray-500 dark:text-gray-400">Taxa de Juros Mensal:</span> {{ formatPercent(emprestimoSelecionado.taxa_juros_mensal) }}</p>
+                <p><span class="text-gray-500 dark:text-gray-400">Taxa de Abertura:</span> {{ formatMoney(emprestimoSelecionado.taxa_abertura) }}</p>
+                <p><span class="text-gray-500 dark:text-gray-400">Valor da Parcela:</span> {{ formatMoney(emprestimoSelecionado.valor_parcela) }}</p>
+                <p><span class="text-gray-500 dark:text-gray-400">Valor Total:</span> <strong class="text-gray-900 dark:text-white">{{ formatMoney(emprestimoSelecionado.valor_total) }}</strong></p>
 
                 <div class="space-y-1 border-t border-gray-100 pt-2 dark:border-gray-800">
                   <p class="text-xs font-semibold text-gray-700 dark:text-gray-300">Mora e Multa por Atraso</p>
-                  <p><span class="text-gray-500">Multa:</span> {{ formatPercent(emprestimoSelecionado.multa_percentual ?? 0) }}</p>
-                  <p><span class="text-gray-500">Mora / dia:</span> {{ formatPercent(emprestimoSelecionado.mora_diaria_percentual ?? 0) }}</p>
-                  <p><span class="text-gray-500">Mora Mínima:</span> {{ formatMoney(emprestimoSelecionado.mora_minima ?? 0) }}</p>
-                  <p><span class="text-gray-500">Carência:</span> {{ emprestimoSelecionado.carencia_dias ?? 0 }} dias</p>
-                  <p><span class="text-gray-500">Teto da Dívida:</span> {{ emprestimoSelecionado.teto_divida ?? 0 }}× emprestado</p>
+                  <p><span class="text-gray-500 dark:text-gray-400">Multa:</span> {{ formatPercent(emprestimoSelecionado.multa_percentual ?? 0) }}</p>
+                  <p><span class="text-gray-500 dark:text-gray-400">Mora / dia:</span> {{ formatPercent(emprestimoSelecionado.mora_diaria_percentual ?? 0) }}</p>
+                  <p><span class="text-gray-500 dark:text-gray-400">Mora Mínima:</span> {{ formatMoney(emprestimoSelecionado.mora_minima ?? 0) }}</p>
+                  <p><span class="text-gray-500 dark:text-gray-400">Carência:</span> {{ emprestimoSelecionado.carencia_dias ?? 0 }} dias</p>
+                  <p><span class="text-gray-500 dark:text-gray-400">Teto da Dívida:</span> {{ emprestimoSelecionado.teto_divida ?? 0 }}× emprestado</p>
                 </div>
               </div>
 
               <div class="space-y-2">
                 <h3 class="font-semibold text-gray-800 dark:text-white/90">Condições e Datas</h3>
-                <p><span class="text-gray-500">Quantidade de Parcelas:</span> {{ emprestimoSelecionado.quantidade_parcelas }}x</p>
-                <p><span class="text-gray-500">Periodicidade:</span> {{ formatPeriodicidade(emprestimoSelecionado.periodicidade) }}</p>
+                <p><span class="text-gray-500 dark:text-gray-400">Quantidade de Parcelas:</span> {{ emprestimoSelecionado.quantidade_parcelas }}x</p>
+                <p><span class="text-gray-500 dark:text-gray-400">Periodicidade:</span> {{ formatPeriodicidade(emprestimoSelecionado.periodicidade) }}</p>
                 <p v-if="isPeriodicidadeDiaria(emprestimoSelecionado.periodicidade)">
-                  <span class="text-gray-500">Dias de Cobrança:</span> {{ formatDiasCobranca(emprestimoSelecionado) }}
+                  <span class="text-gray-500 dark:text-gray-400">Dias de Cobrança:</span> {{ formatDiasCobranca(emprestimoSelecionado) }}
                 </p>
-                <p><span class="text-gray-500">Data de Contratação:</span> {{ formatDate(emprestimoSelecionado.data_contratacao) }}</p>
-                <p><span class="text-gray-500">Primeiro Vencimento:</span> {{ formatDate(emprestimoSelecionado.primeiro_vencimento) }}</p>
+                <p><span class="text-gray-500 dark:text-gray-400">Data de Contratação:</span> {{ formatDate(emprestimoSelecionado.data_contratacao) }}</p>
+                <p><span class="text-gray-500 dark:text-gray-400">Primeiro Vencimento:</span> {{ formatDate(emprestimoSelecionado.primeiro_vencimento) }}</p>
               </div>
             </div>
 
@@ -2914,15 +2942,15 @@ onMounted(() => {
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-xs dark:border-gray-800 dark:bg-white/5">
                   <span class="text-gray-500 dark:text-gray-400">Parcelas pagas</span>
-                  <p class="text-base font-semibold text-emerald-600">{{ parcelasPagasDetalhes.length }}</p>
+                  <p class="text-base font-semibold text-emerald-600 dark:text-emerald-400">{{ parcelasPagasDetalhes.length }}</p>
                 </div>
                 <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-xs dark:border-gray-800 dark:bg-white/5">
                   <span class="text-gray-500 dark:text-gray-400">Parcelas pendentes</span>
-                  <p class="text-base font-semibold text-amber-600">{{ parcelasPendentesDetalhes.length }}</p>
+                  <p class="text-base font-semibold text-amber-600 dark:text-amber-400">{{ parcelasPendentesDetalhes.length }}</p>
                 </div>
                 <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-xs dark:border-gray-800 dark:bg-white/5">
                   <span class="text-gray-500 dark:text-gray-400">Total em descontos</span>
-                  <p class="text-base font-semibold text-red-600">{{ formatMoney(totalDescontosDetalhes) }}</p>
+                  <p class="text-base font-semibold text-red-600 dark:text-red-400">{{ formatMoney(totalDescontosDetalhes) }}</p>
                 </div>
               </div>
 
@@ -2946,7 +2974,7 @@ onMounted(() => {
                     </thead>
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                       <tr v-if="parcelasPagasDetalhes.length === 0">
-                        <td colspan="7" class="px-3 py-4 text-center text-gray-500">
+                        <td colspan="7" class="px-3 py-4 text-center text-gray-500 dark:text-gray-400">
                           Nenhuma parcela paga até o momento.
                         </td>
                       </tr>
@@ -2958,7 +2986,7 @@ onMounted(() => {
                         <td class="px-3 py-2">{{ formatMoney(parcela.valor_pago) }}</td>
                         <td
                           class="px-3 py-2 font-medium"
-                          :class="calcularDescontoDetalhe(parcela) > 0 ? 'text-red-600' : 'text-gray-400'"
+                          :class="calcularDescontoDetalhe(parcela) > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-400'"
                         >
                           {{ formatMoney(calcularDescontoDetalhe(parcela)) }}
                         </td>
@@ -2996,7 +3024,7 @@ onMounted(() => {
                     </thead>
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                       <tr v-if="parcelasPendentesDetalhes.length === 0">
-                        <td colspan="7" class="px-3 py-4 text-center text-gray-500">
+                        <td colspan="7" class="px-3 py-4 text-center text-gray-500 dark:text-gray-400">
                           Não há parcelas pendentes.
                         </td>
                       </tr>
@@ -3007,7 +3035,7 @@ onMounted(() => {
                         <td class="px-3 py-2">{{ formatMoney(parcela.valor_pago) }}</td>
                         <td
                           class="px-3 py-2 font-medium"
-                          :class="calcularDescontoDetalhe(parcela) > 0 ? 'text-red-600' : 'text-gray-400'"
+                          :class="calcularDescontoDetalhe(parcela) > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-400'"
                         >
                           {{ formatMoney(calcularDescontoDetalhe(parcela)) }}
                         </td>
