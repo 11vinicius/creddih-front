@@ -63,7 +63,7 @@ const onSubmit = handleSubmit(async () => {
         <img width="236" height="50" src="/images/logo/logo.webp" alt="Logo" />
       </div>
 
-      <h1 class="mb-8 text-xl font-bold">Login</h1>
+    <h1 class="mb-8 text-xl font-bold text-gray-800 dark:text-white/90">Login</h1>
       <form class="space-y-5" novalidate @submit="onSubmit">
         <Field :data-invalid="Boolean(errorOf('email'))">
           <FieldLabel class="mb-1.5 block">

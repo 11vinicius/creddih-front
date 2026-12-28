@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
+import { useTheme } from '@/composables/useTheme'
 import { api } from '@/services/api'
 import { cn } from '@/utils/cn'
 
@@ -87,6 +88,8 @@ const statusFilterOptions = [
   { value: 'inativo', label: 'Inativo' },
   { value: 'bloqueado', label: 'Bloqueado' },
 ]
+
+const { theme, isDarkMode } = useTheme()
 
 const isAdmin = computed(() => {
   if (typeof window === 'undefined') return false
@@ -312,7 +315,11 @@ onBeforeUnmount(() => {
 
 <template>
   <AdminLayout>
-    <div class="space-y-6 p-4 sm:p-6">
+    <div
+      :data-theme="theme"
+      :data-dark="isDarkMode ? 'true' : 'false'"
+      class="space-y-6 p-3.5 text-gray-900 sm:p-6 dark:text-slate-100"
+    >
       <!-- Erro -->
       <div
         v-if="errorMessage"
@@ -324,7 +331,7 @@ onBeforeUnmount(() => {
       <!-- Mobile: Cards separados -->
       <div class="space-y-3 md:hidden">
         <div
-          class="flex items-center justify-between rounded-2xl border border-gray-200 bg-white px-4 py-3.5 dark:border-gray-800 dark:bg-white/3"
+          class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gray-200 bg-white px-3.5 py-3 dark:border-gray-800 dark:bg-slate-900"
         >
           <div>
             <h1 class="text-lg font-semibold text-gray-800 dark:text-white/90">Clientes</h1>
@@ -337,7 +344,7 @@ onBeforeUnmount(() => {
 
         <!-- Card de Busca / Filtros (Mobile) -->
         <div
-          class="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3"
+          class="space-y-3 rounded-2xl border border-gray-200 bg-white p-3.5 dark:border-gray-800 dark:bg-slate-900"
         >
           <div>
             <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
@@ -347,6 +354,7 @@ onBeforeUnmount(() => {
               v-model="search"
               type="text"
               placeholder="Nome, empresa, CPF, CNPJ, e-mail ou cidade..."
+              class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
               @keydown.enter.prevent="dispararBusca"
             />
           </div>
@@ -356,10 +364,12 @@ onBeforeUnmount(() => {
               Status
             </label>
             <Select v-model="statusFilterModel">
-              <SelectTrigger class="h-10 w-full cursor-pointer">
+              <SelectTrigger
+                class="h-10 w-full cursor-pointer dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
+              >
                 <SelectValue placeholder="Todos" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                 <SelectGroup>
                   <SelectItem
                     v-for="item in statusFilterOptions"
@@ -373,23 +383,23 @@ onBeforeUnmount(() => {
             </Select>
           </div>
 
-          <Button type="button" :disabled="loading" class="w-full" @click="dispararBusca">
+          <Button type="button" :disabled="loading" class="h-9 w-full" @click="dispararBusca">
             <Icon v-if="loading" icon="lucide:loader-2" class="h-4 w-4 animate-spin" />
             <Icon v-else icon="lucide:search" class="h-4 w-4" />
-            {{ loading ? 'Buscando...' : 'Buscar' }}
+            {{ loading ? 'A buscar...' : 'Buscar' }}
           </Button>
         </div>
 
         <div
           v-if="loading && clientes.length === 0"
-          class="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/3 dark:text-gray-400"
+          class="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-slate-900 dark:text-gray-400"
         >
-          Carregando clientes...
+          A carregar clientes...
         </div>
 
         <div
           v-else-if="clientes.length === 0"
-          class="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/3 dark:text-gray-400"
+          class="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-slate-900 dark:text-gray-400"
         >
           Nenhum cliente encontrado.
         </div>
@@ -397,7 +407,7 @@ onBeforeUnmount(() => {
         <div
           v-for="cliente in clientes"
           :key="`m-${cliente.id}`"
-          class="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/3"
+          class="space-y-3 rounded-2xl border border-gray-200 bg-white p-3.5 dark:border-gray-800 dark:bg-slate-900"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
@@ -426,7 +436,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div
-            class="space-y-1.5 rounded-xl border border-gray-100 bg-gray-50/70 p-3 text-xs dark:border-gray-800 dark:bg-white/5"
+            class="space-y-1.5 rounded-xl border border-gray-100 bg-gray-50/70 p-2.5 text-xs dark:border-gray-800 dark:bg-white/5"
           >
             <div class="flex justify-between gap-2">
               <span class="text-gray-500 dark:text-gray-400">CPF</span>
@@ -454,7 +464,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div class="flex flex-col gap-2">
+          <div class="grid grid-cols-2 items-center gap-2">
             <Button
               v-if="primeiraLocalizacao(cliente)"
               :as="'a'"
@@ -463,8 +473,9 @@ onBeforeUnmount(() => {
               rel="noopener noreferrer"
               variant="outline"
               size="sm"
-              class="w-full text-xs"
+              class="h-9 w-full border-none bg-slate-100 text-xs text-slate-700 shadow-xs hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
+              <Icon icon="lucide:map-pin" class="h-4 w-4 shrink-0" />
               Mapa
             </Button>
 
@@ -472,9 +483,11 @@ onBeforeUnmount(() => {
               type="button"
               variant="outline"
               size="sm"
-              class="w-full text-xs"
+              class="h-9 w-full border-none bg-slate-100 text-xs text-slate-700 shadow-xs hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              :class="{ 'col-span-2': !primeiraLocalizacao(cliente) && !isAdmin }"
               @click="abrirDetalhes(cliente)"
             >
+              <Icon icon="lucide:eye" class="h-4 w-4 shrink-0" />
               Detalhes
             </Button>
 
@@ -482,20 +495,23 @@ onBeforeUnmount(() => {
               v-if="isAdmin"
               :as="RouterLink"
               :to="{ name: 'EditarUsuarios', params: { id: cliente.id } }"
+              variant="outline"
               size="sm"
-              class="w-full text-xs"
+              class="h-9 w-full border-none bg-slate-100 text-xs text-slate-700 shadow-xs hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              :class="{ 'col-span-2': Boolean(primeiraLocalizacao(cliente)) }"
             >
+              <Icon icon="lucide:pencil" class="h-4 w-4 shrink-0" />
               Editar
             </Button>
           </div>
         </div>
       </div>
 
-      <!-- Desktop: Componente de Tabela (estilo TableFive) -->
+      <!-- Desktop: Componente de Tabela -->
       <div
         :class="
           cn(
-            'hidden overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 pt-4 pb-3 sm:px-6 md:block dark:border-gray-800 dark:bg-white/3',
+            'hidden overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 pt-4 pb-3 sm:px-6 md:block dark:border-gray-800 dark:bg-slate-900',
           )
         "
       >
@@ -525,6 +541,7 @@ onBeforeUnmount(() => {
                 v-model="search"
                 type="text"
                 placeholder="Nome, empresa, CPF, CNPJ, e-mail ou cidade..."
+                class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
                 @keydown.enter.prevent="dispararBusca"
               />
             </div>
@@ -534,10 +551,12 @@ onBeforeUnmount(() => {
                 Status
               </label>
               <Select v-model="statusFilterModel">
-                <SelectTrigger class="h-10 w-full cursor-pointer">
+                <SelectTrigger
+                  class="h-10 w-full cursor-pointer dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100"
+                >
                   <SelectValue placeholder="Todos" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent class="dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100">
                   <SelectGroup>
                     <SelectItem
                       v-for="item in statusFilterOptions"
@@ -617,7 +636,7 @@ onBeforeUnmount(() => {
             <TableBody class="divide-y divide-gray-100 dark:divide-gray-800">
               <TableRow v-if="loading && clientes.length === 0">
                 <TableCell colspan="8" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
-                  Carregando clientes...
+                  A carregar clientes...
                 </TableCell>
               </TableRow>
 
@@ -689,7 +708,7 @@ onBeforeUnmount(() => {
                       rel="noopener noreferrer"
                       variant="outline"
                       size="icon-sm"
-                      class="h-9 w-9"
+                      class="h-9 w-9 dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                       :title="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
                       :aria-label="primeiraLocalizacao(cliente)!.nome || 'Abrir localização no Google Maps'"
                     >
@@ -700,7 +719,7 @@ onBeforeUnmount(() => {
                       type="button"
                       variant="outline"
                       size="icon-sm"
-                      class="h-9 w-9"
+                      class="h-9 w-9 dark:border-gray-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
                       title="Detalhes"
                       aria-label="Detalhes"
                       @click="abrirDetalhes(cliente)"
@@ -720,7 +739,7 @@ onBeforeUnmount(() => {
                       <Icon icon="lucide:pencil" class="h-4 w-4" />
                     </Button>
                   </div>
-                </TableCell>  
+                </TableCell>
               </TableRow>
             </TableBody>
           </Table>
@@ -731,13 +750,13 @@ onBeforeUnmount(() => {
           class="mt-2 flex flex-col gap-3 border-t border-gray-100 pt-3 text-xs text-gray-500 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800 dark:text-gray-400"
         >
           <div>
-            Mostrando
+            A mostrar
             <span class="font-semibold text-gray-800 dark:text-white/90">{{ fromItem ?? 0 }}</span>
             até
             <span class="font-semibold text-gray-800 dark:text-white/90">{{ toItem ?? 0 }}</span>
             de
             <span class="font-semibold text-gray-800 dark:text-white/90">{{ total }}</span>
-            registros
+            registos
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
@@ -787,7 +806,7 @@ onBeforeUnmount(() => {
         @click.self="fecharDetalhes"
       >
         <div
-          class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900"
+          class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl dark:border-gray-800 dark:bg-slate-900"
         >
           <div class="flex shrink-0 items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
             <div class="min-w-0 flex-1">
@@ -816,12 +835,12 @@ onBeforeUnmount(() => {
             <div class="grid grid-cols-1 gap-6 text-sm sm:grid-cols-2">
               <div class="space-y-2">
                 <h3 class="font-semibold text-gray-800 dark:text-white/90">Empresa</h3>
-                <p><span class="text-gray-500">Razão Social:</span> {{ clienteSelecionado.empresa_razao_social || '—' }}</p>
-                <p><span class="text-gray-500">CNPJ:</span> {{ formatCnpj(clienteSelecionado.cnpj_empresa) }}</p>
-                <p><span class="text-gray-500">Inscrição Estadual:</span> {{ clienteSelecionado.inscricao_estadual || '—' }}</p>
-                <p><span class="text-gray-500">Telefone:</span> {{ formatPhone(clienteSelecionado.telefone_empresa) }}</p>
-                <p><span class="text-gray-500">E-mail:</span> {{ clienteSelecionado.email_empresa || '—' }}</p>
-                <p><span class="text-gray-500">CEP / Endereço:</span> {{ clienteSelecionado.cep_empresa || '—' }} · {{ clienteSelecionado.endereco_empresa || '—' }}</p>
+                <p><span class="text-gray-500 dark:text-gray-400">Razão Social:</span> {{ clienteSelecionado.empresa_razao_social || '—' }}</p>
+                <p><span class="text-gray-500 dark:text-gray-400">CNPJ:</span> {{ formatCnpj(clienteSelecionado.cnpj_empresa) }}</p>
+                <p><span class="text-gray-500 dark:text-gray-400">Inscrição Estadual:</span> {{ clienteSelecionado.inscricao_estadual || '—' }}</p>
+                <p><span class="text-gray-500 dark:text-gray-400">Telefone:</span> {{ formatPhone(clienteSelecionado.telefone_empresa) }}</p>
+                <p><span class="text-gray-500 dark:text-gray-400">E-mail:</span> {{ clienteSelecionado.email_empresa || '—' }}</p>
+                <p><span class="text-gray-500 dark:text-gray-400">CEP / Endereço:</span> {{ clienteSelecionado.cep_empresa || '—' }} · {{ clienteSelecionado.endereco_empresa || '—' }}</p>
               </div>
 
               <div class="space-y-2">
