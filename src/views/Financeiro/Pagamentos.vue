@@ -20,12 +20,19 @@ import {
 import { useTheme, type Theme } from '@/composables/useTheme' // ajusta o caminho para o teu composable
 import { api } from '@/services/api' // ajusta o caminho se o teu api.ts estiver noutro diretório
 
+interface UsuarioBaixa {
+  id?: number | null
+  nome?: string | null
+  name?: string | null
+}
+
 interface PagamentoDetalhe {
   data_pagamento: string
   valor_parcela: number
   valor_pago: number
   saldo_restante: number
   status: 'pago' | 'pendente' | string
+  baixado_por?: number | UsuarioBaixa | null
 }
 
 interface ClienteResumo {
@@ -42,6 +49,7 @@ interface PagamentoItem {
   vencimento: string
   pagamento: PagamentoDetalhe
   cliente?: ClienteResumo | null
+  baixado_por?: number | UsuarioBaixa | null
 }
 
 interface PagamentosDoDiaResponse {
@@ -94,6 +102,15 @@ const formatarDataCurta = (iso?: string | null) => {
   const [ano, mes, dia] = parteData.split('-')
   if (!ano || !mes || !dia) return iso
   return `${dia}/${mes}/${ano}`
+}
+
+const obterNomeBaixador = (item: PagamentoItem): string | null => {
+  const origem = item.pagamento?.baixado_por ?? item.baixado_por
+  if (!origem) return null
+  if (typeof origem === 'object') {
+    return origem.nome?.trim() || origem.name?.trim() || (origem.id ? `#${origem.id}` : null)
+  }
+  return `#${origem}`
 }
 
 const gerarDatasIntervalo = (inicio: string, fim: string): string[] => {
@@ -194,12 +211,14 @@ const pagamentosFiltrados = computed(() => {
     }
 
     if (termo) {
+      const baixador = obterNomeBaixador(item) || ''
       const alvo = [
         nomeCliente,
         item.cliente?.documento || '',
         `parcela ${item.numero_parcela ?? ''}`,
         `emprestimo ${item.emprestimo_id}`,
         String(item.parcela_id),
+        baixador,
       ]
         .join(' ')
         .toLowerCase()
@@ -463,7 +482,7 @@ onMounted(() => {
             <Input
               v-model="pesquisa"
               type="text"
-              placeholder="Buscar cliente, parcela ou empréstimo..."
+              placeholder="Buscar cliente, parcela, empréstimo ou baixador..."
               class="w-full border-none bg-slate-50 shadow-xs focus-visible:bg-white focus-visible:shadow-sm sm:w-72 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus-visible:bg-slate-800"
             />
           </div>
@@ -539,6 +558,9 @@ onMounted(() => {
                     </span>
                     <span v-if="item.cliente?.documento" class="text-slate-500 dark:text-slate-400">
                       Doc: {{ item.cliente.documento }}
+                    </span>
+                    <span v-if="obterNomeBaixador(item)" class="text-slate-600 dark:text-slate-300">
+                      Baixado por: <strong class="font-semibold">{{ obterNomeBaixador(item) }}</strong>
                     </span>
                     <span v-if="item.pagamento.saldo_restante > 0" class="text-amber-700 dark:text-amber-300">
                       Saldo restante: {{ formatarMoeda(item.pagamento.saldo_restante) }}

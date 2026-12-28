@@ -34,6 +34,7 @@ interface DashboardSeriePoint {
 interface ResumoFinanceiro {
   total_investido: number
   total_recebido: number
+  total_desconto: number
   total_lucro: number
 }
 
@@ -113,12 +114,18 @@ const formatCurrencyExactBRL = (value?: number) =>
 
 const resumoFinanceiro = computed<ResumoFinanceiro>(() => {
   if (dashboard.value?.resumo_financeiro) {
-    return dashboard.value.resumo_financeiro
+    return {
+      total_investido: dashboard.value.resumo_financeiro.total_investido ?? 0,
+      total_recebido: dashboard.value.resumo_financeiro.total_recebido ?? 0,
+      total_desconto: dashboard.value.resumo_financeiro.total_desconto ?? 0,
+      total_lucro: dashboard.value.resumo_financeiro.total_lucro ?? 0,
+    }
   }
 
   return {
     total_investido: 37000,
     total_recebido: 21734.43,
+    total_desconto: 0,
     total_lucro: -15265.57,
   }
 })
@@ -381,7 +388,7 @@ const chartOptions = computed<ApexOptions>(() => ({
               <span class="text-xs text-gray-500 dark:text-gray-400">Carteira</span>
             </div>
 
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div class="rounded-xl bg-gray-50 p-3.5 shadow-sm dark:bg-gray-900/40 dark:shadow-black/10">
                 <p class="text-xs text-gray-500 dark:text-gray-400">Total Investido</p>
                 <p class="mt-1 text-base font-semibold text-gray-900 dark:text-white">
@@ -393,6 +400,13 @@ const chartOptions = computed<ApexOptions>(() => ({
                 <p class="text-xs text-gray-500 dark:text-gray-400">Total Recebido</p>
                 <p class="mt-1 text-base font-semibold text-gray-900 dark:text-white">
                   {{ formatCurrencyExactBRL(resumoFinanceiro.total_recebido) }}
+                </p>
+              </div>
+
+              <div class="rounded-xl bg-gray-50 p-3.5 shadow-sm dark:bg-gray-900/40 dark:shadow-black/10">
+                <p class="text-xs text-gray-500 dark:text-gray-400">Total Desconto</p>
+                <p class="mt-1 text-base font-semibold text-amber-600 dark:text-amber-400">
+                  {{ formatCurrencyExactBRL(resumoFinanceiro.total_desconto) }}
                 </p>
               </div>
 
