@@ -26,6 +26,21 @@ defineProps<{
 const emit = defineEmits<{
   close: []
 }>()
+
+function nomeBaixador(parcela: ParcelaResumo): string {
+  const p = parcela as ParcelaResumo & {
+    baixadoPor?: { id?: number; name?: string } | null
+    baixado_por?: number | { id?: number; name?: string } | null
+    baixado_por_nome?: string | null
+  }
+
+  if (p.baixadoPor?.name) return p.baixadoPor.name
+  if (typeof p.baixado_por === 'object' && p.baixado_por?.name) return p.baixado_por.name
+  if (p.baixado_por_nome) return p.baixado_por_nome
+  if (typeof p.baixado_por === 'number') return `#${p.baixado_por}`
+
+  return '—'
+}
 </script>
 
 <template>
@@ -192,12 +207,13 @@ const emit = defineEmits<{
                     <th class="px-3 py-2">Valor</th>
                     <th class="px-3 py-2">Pago</th>
                     <th class="px-3 py-2">Desconto</th>
+                    <th class="px-3 py-2">Baixado por</th>
                     <th class="px-3 py-2">Status</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                   <tr v-if="parcelasPagasDetalhes.length === 0">
-                    <td colspan="7" class="px-3 py-4 text-center text-gray-500 dark:text-gray-400">
+                    <td colspan="8" class="px-3 py-4 text-center text-gray-500 dark:text-gray-400">
                       Nenhuma parcela paga até o momento.
                     </td>
                   </tr>
@@ -223,6 +239,9 @@ const emit = defineEmits<{
                       "
                     >
                       {{ formatMoney(calcularDescontoDetalhe(parcela)) }}
+                    </td>
+                    <td class="px-3 py-2 text-gray-700 dark:text-gray-300">
+                      {{ nomeBaixador(parcela) }}
                     </td>
                     <td class="px-3 py-2">
                       <span
