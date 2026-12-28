@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { isAxiosError } from 'axios'
 import { Icon } from '@iconify/vue'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -67,7 +70,24 @@ interface Cliente {
   endereco: string | null
 
   localizacoes: Localizacao[] | null
+
+  comprovante_residencia_path?: string | null
+  selfie_path?: string | null
+  rg_frente_path?: string | null
+  rg_verso_path?: string | null
+
+  comprovante_residencia_url?: string | null
+  selfie_url?: string | null
+  rg_frente_url?: string | null
+  rg_verso_url?: string | null
+
   created_at: string
+}
+
+interface DocumentoDetalhe {
+  key: 'comprovante_residencia' | 'selfie' | 'rg_frente' | 'rg_verso'
+  label: string
+  url: string
 }
 
 interface PaginatedClientesResponse {
@@ -87,6 +107,12 @@ const statusFilterOptions = [
   { value: 'ativo', label: 'Ativo' },
   { value: 'inativo', label: 'Inativo' },
   { value: 'bloqueado', label: 'Bloqueado' },
+]
+
+const expiracaoOptions = [
+  { value: '24', label: 'Expira em 24h' },
+  { value: '72', label: 'Expira em 3 dias' },
+  { value: '168', label: 'Expira em 7 dias' },
 ]
 
 const { theme, isDarkMode } = useTheme()
@@ -126,6 +152,17 @@ const statusFilterModel = computed({
 })
 
 const clienteSelecionado = ref<Cliente | null>(null)
+const imagemAmpliada = ref<DocumentoDetalhe | null>(null)
+
+// Estado do modal de gerar link de cadastro
+const showGerarLinkModal = ref(false)
+const isGeneratingLink = ref(false)
+const generatedLink = ref('')
+const expiresAtText = ref('')
+const linkError = ref('')
+const copied = ref(false)
+const expiresInHours = ref('72')
+
 let abortController: AbortController | null = null
 
 function onlyDigits(value: string | null | undefined): string {
@@ -177,6 +214,60 @@ function listarContatos(cliente: Cliente) {
     })
   }
   return itens
+}
+
+function resolverUrlDocumento(
+  url?: string | null,
+  path?: string | null,
+): string | null {
+  if (url && url.trim()) return url.trim()
+  if (!path || !path.trim()) return null
+
+  const cleanPath = path.trim().replace(/^\/+/, '')
+  if (cleanPath.startsWith('http://') || cleanPath.startsWith('https://')) {
+    return cleanPath
+  }
+
+  const baseUrl = String(api.defaults.baseURL || '').replace(/\/api\/?$/, '')
+  if (cleanPath.startsWith('storage/')) {
+    return baseUrl ? `${baseUrl}/${cleanPath}` : `/${cleanPath}`
+  }
+
+  return baseUrl ? `${baseUrl}/storage/${cleanPath}` : `/storage/${cleanPath}`
+}
+
+function listarDocumentos(cliente: Cliente): DocumentoDetalhe[] {
+  const itens: Array<{
+    key: DocumentoDetalhe['key']
+    label: string
+    url: string | null
+  }> = [
+    {
+      key: 'comprovante_residencia',
+      label: 'Comprovante de Residência',
+      url: resolverUrlDocumento(
+        cliente.comprovante_residencia_url,
+        cliente.comprovante_residencia_path,
+      ),
+    },
+    {
+      key: 'selfie',
+      label: 'Selfie',
+      url: resolverUrlDocumento(cliente.selfie_url, cliente.selfie_path),
+    },
+    {
+      key: 'rg_frente',
+      label: 'RG - Frente',
+      url: resolverUrlDocumento(cliente.rg_frente_url, cliente.rg_frente_path),
+    },
+    {
+      key: 'rg_verso',
+      label: 'RG - Verso',
+      url: resolverUrlDocumento(cliente.rg_verso_url, cliente.rg_verso_path),
+    },
+  ]
+
+  return itens.filter((item): item is DocumentoDetalhe => Boolean(item.url))
 }
 
 function primeiraLocalizacao(cliente: Cliente): Localizacao | null {
@@ -296,12 +387,110 @@ function goToPage(page: number) {
   fetchClientes(page)
 }
 
-function abrirDetalhes(cliente: Cliente) {
+async function abrirDetalhes(cliente: Cliente) {
+  imagemAmpliada.value = null
   clienteSelecionado.value = cliente
+
+  try {
+    const { data } = await api.get<{ data?: Cliente } | Cliente>(`/clientes/${cliente.id}`)
+    const detalhe =
+      data && typeof data === 'object' && 'data' in data && data.data
+        ? data.data
+        : (data as Cliente)
+
+    if (clienteSelecionado.value?.id === cliente.id) {
+      clienteSelecionado.value = {
+        ...cliente,
+        ...detalhe,
+      }
+    }
+  } catch {
+    // Mantém os dados já carregados na listagem caso o GET individual falhe
+  }
 }
 
 function fecharDetalhes() {
+  imagemAmpliada.value = null
   clienteSelecionado.value = null
+}
+
+function abrirImagemAmpliada(doc: DocumentoDetalhe) {
+  imagemAmpliada.value = doc
+}
+
+function fecharImagemAmpliada() {
+  imagemAmpliada.value = null
+}
+
+function abrirModalGerarLink() {
+  linkError.value = ''
+  copied.value = false
+  showGerarLinkModal.value = true
+}
+
+function fecharModalGerarLink() {
+  showGerarLinkModal.value = false
+  linkError.value = ''
+  copied.value = false
+}
+
+async function gerarLinkCadastro() {
+  isGeneratingLink.value = true
+  linkError.value = ''
+  copied.value = false
+
+  try {
+    const { data } = await api.post('/clientes/link-cadastro', {
+      expires_in_hours: Number(expiresInHours.value),
+    })
+    generatedLink.value = data.url
+    expiresAtText.value = data.expires_at
+      ? new Date(data.expires_at).toLocaleString('pt-BR')
+      : ''
+  } catch (error) {
+    linkError.value = isAxiosError(error)
+      ? error.response?.data?.message || 'Não foi possível gerar o link.'
+      : 'Erro ao conectar com o servidor.'
+  } finally {
+    isGeneratingLink.value = false
+  }
+}
+
+async function copiarLink() {
+  if (!generatedLink.value) return
+  linkError.value = ''
+
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(generatedLink.value)
+      copied.value = true
+      return
+    }
+  } catch {
+    // Fallback para contextos HTTP ou permissões bloqueadas
+  }
+
+  try {
+    const textarea = document.createElement('textarea')
+    textarea.value = generatedLink.value
+    textarea.setAttribute('readonly', '')
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(textarea)
+
+    if (ok) {
+      copied.value = true
+    } else {
+      linkError.value =
+        'Não foi possível copiar automaticamente. Selecione o link e copie manualmente.'
+    }
+  } catch {
+    linkError.value =
+      'Não foi possível copiar automaticamente. Selecione o link e copie manualmente.'
+  }
 }
 
 onMounted(() => {
@@ -339,7 +528,13 @@ onBeforeUnmount(() => {
               {{ total }} {{ total === 1 ? 'cliente encontrado' : 'clientes encontrados' }}
             </p>
           </div>
-          <Button :as="RouterLink" to="/cliente/criar" size="sm">Novo Cliente</Button>
+          <div class="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" @click="abrirModalGerarLink">
+              <Icon icon="lucide:link" class="h-4 w-4" />
+              Gerar link de cadastro
+            </Button>
+            <Button :as="RouterLink" to="/cliente/criar" size="sm">Novo Cliente</Button>
+          </div>
         </div>
 
         <!-- Card de Busca / Filtros (Mobile) -->
@@ -523,7 +718,11 @@ onBeforeUnmount(() => {
             </p>
           </div>
 
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <Button type="button" variant="outline" @click="abrirModalGerarLink">
+              <Icon icon="lucide:link" class="h-4 w-4" />
+              Gerar link de cadastro
+            </Button>
             <Button :as="RouterLink" to="/cliente/criar">
               Novo Cliente
             </Button>
@@ -799,6 +998,114 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
+      <!-- Modal Gerar Link de Cadastro -->
+      <div
+        v-if="showGerarLinkModal"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
+        @click.self="fecharModalGerarLink"
+      >
+        <div
+          class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-xl sm:rounded-2xl dark:border-gray-800 dark:bg-slate-900"
+        >
+          <div
+            class="flex shrink-0 items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800"
+          >
+            <div class="min-w-0 flex-1">
+              <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">
+                Gerar link de <span class="text-blue-600 dark:text-blue-400">cadastro</span>
+              </h2>
+              <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+                Gere um link público vinculado à sua conta para enviar ao cliente.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              title="Fechar modal"
+              aria-label="Fechar modal"
+              @click="fecharModalGerarLink"
+            >
+              <Icon icon="lucide:x" class="h-4 w-4" />
+            </Button>
+          </div>
+
+          <div class="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+            <div class="flex flex-wrap items-end gap-4">
+              <div class="w-full space-y-1.5 sm:w-52">
+                <label
+                  for="expires-in"
+                  class="block text-sm font-medium text-slate-700 dark:text-slate-300"
+                >
+                  Tempo de expiração
+                </label>
+                <Select v-model="expiresInHours">
+                  <SelectTrigger
+                    id="expires-in"
+                    class="h-10 w-full cursor-pointer border-none bg-slate-50 shadow-xs dark:bg-slate-800 dark:text-slate-100"
+                  >
+                    <SelectValue placeholder="Selecione o tempo" />
+                  </SelectTrigger>
+                  <SelectContent class="border-none shadow-lg dark:bg-slate-800 dark:text-slate-100">
+                    <SelectGroup>
+                      <SelectItem
+                        v-for="item in expiracaoOptions"
+                        :key="item.value"
+                        :value="item.value"
+                      >
+                        {{ item.label }}
+                      </SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Button
+                type="button"
+                class="cursor-pointer rounded-xl"
+                :disabled="isGeneratingLink"
+                @click="gerarLinkCadastro"
+              >
+                <Icon v-if="isGeneratingLink" icon="lucide:loader-2" class="h-4 w-4 animate-spin" />
+                {{ isGeneratingLink ? 'Gerando...' : 'Gerar link para cliente' }}
+              </Button>
+            </div>
+
+            <Card
+              v-if="generatedLink"
+              size="sm"
+              class="rounded-xl border-none bg-slate-50 shadow-inner dark:bg-slate-800/70"
+            >
+              <CardContent class="space-y-2">
+                <div class="flex flex-wrap items-center gap-3">
+                  <Input
+                    :model-value="generatedLink"
+                    readonly
+                    class="h-10 min-w-[220px] flex-1 border-none bg-white shadow-xs dark:bg-slate-900 dark:text-slate-100"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    class="cursor-pointer rounded-xl border-none bg-white text-slate-700 shadow-xs hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+                    @click="copiarLink"
+                  >
+                    {{ copied ? 'Copiado!' : 'Copiar link' }}
+                  </Button>
+                </div>
+                <p v-if="expiresAtText" class="text-xs text-slate-500 dark:text-slate-400">
+                  Válido até {{ expiresAtText }}.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Alert v-if="linkError" variant="destructive">
+              <AlertTitle>Erro ao gerar ou copiar link</AlertTitle>
+              <AlertDescription>{{ linkError }}</AlertDescription>
+            </Alert>
+          </div>
+        </div>
+      </div>
+
       <!-- Modal de Detalhes -->
       <div
         v-if="clienteSelecionado"
@@ -904,6 +1211,105 @@ onBeforeUnmount(() => {
                 </p>
               </div>
             </div>
+
+            <div class="mt-6">
+              <h3 class="mb-2 text-sm font-semibold text-gray-800 dark:text-white/90">
+                Documentos / Imagens
+              </h3>
+
+              <div
+                v-if="listarDocumentos(clienteSelecionado).length > 0"
+                class="grid grid-cols-1 gap-3 sm:grid-cols-2"
+              >
+                <div
+                  v-for="doc in listarDocumentos(clienteSelecionado)"
+                  :key="doc.key"
+                  class="overflow-hidden rounded-xl border border-gray-100 bg-gray-50/70 dark:border-gray-800 dark:bg-white/5"
+                >
+                  <button
+                    type="button"
+                    class="group block w-full cursor-pointer text-left"
+                    @click="abrirImagemAmpliada(doc)"
+                  >
+                    <img
+                      :src="doc.url"
+                      :alt="doc.label"
+                      class="h-44 w-full object-cover transition group-hover:scale-[1.02]"
+                    />
+                  </button>
+                  <div class="flex items-center justify-between gap-2 px-3 py-2">
+                    <span class="truncate text-xs font-medium text-gray-800 dark:text-white/90">
+                      {{ doc.label }}
+                    </span>
+                    <div class="flex items-center gap-2">
+                      <button
+                        type="button"
+                        class="cursor-pointer text-xs text-blue-600 hover:underline dark:text-blue-400"
+                        @click="abrirImagemAmpliada(doc)"
+                      >
+                        Ampliar
+                      </button>
+                      <a
+                        :href="doc.url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-xs text-gray-500 hover:underline dark:text-gray-400"
+                      >
+                        Abrir
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <p v-else class="text-xs text-gray-500 dark:text-gray-400">
+                Nenhuma imagem enviada.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lightbox da Imagem Ampliada -->
+      <div
+        v-if="imagemAmpliada"
+        class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-4"
+        @click.self="fecharImagemAmpliada"
+      >
+        <div class="w-full max-w-4xl overflow-hidden rounded-2xl border border-gray-800 bg-slate-900 shadow-2xl">
+          <div class="flex items-center justify-between gap-3 border-b border-gray-800 px-4 py-3">
+            <h3 class="text-sm font-semibold text-white">
+              {{ imagemAmpliada.label }}
+            </h3>
+            <div class="flex items-center gap-2">
+              <a
+                :href="imagemAmpliada.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex h-8 items-center gap-1 rounded-lg bg-slate-800 px-3 text-xs font-medium text-slate-200 hover:bg-slate-700"
+              >
+                <Icon icon="lucide:external-link" class="h-3.5 w-3.5" />
+                Nova aba
+              </a>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                class="text-slate-200 hover:bg-slate-800"
+                title="Fechar imagem"
+                aria-label="Fechar imagem"
+                @click="fecharImagemAmpliada"
+              >
+                <Icon icon="lucide:x" class="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+          <div class="flex max-h-[80vh] items-center justify-center bg-slate-950 p-4">
+            <img
+              :src="imagemAmpliada.url"
+              :alt="imagemAmpliada.label"
+              class="max-h-[72vh] w-auto max-w-full rounded-lg object-contain"
+            />
           </div>
         </div>
       </div>

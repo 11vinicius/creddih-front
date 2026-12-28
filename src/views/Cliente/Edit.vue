@@ -15,12 +15,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useTheme, type Theme } from '@/composables/useTheme' // ajusta o caminho se necessário
+import { useTheme } from '@/composables/useTheme' // ajusta o caminho se necessário
 import AdminLayout from '@/components/layout/AdminLayout.vue'
 
 interface Localizacao {
   nome: string
   link_maps: string
+}
+
+type DocumentoKey = 'comprovante_residencia' | 'selfie' | 'rg_frente' | 'rg_verso'
+
+interface DocumentoConfig {
+  key: DocumentoKey
+  urlKey: `${DocumentoKey}_url`
+  label: string
+  accept: string
+  hint: string
 }
 
 const props = defineProps<{
@@ -29,7 +39,7 @@ const props = defineProps<{
 
 const router = useRouter()
 const currentRoute = useRoute()
-const { theme, isDarkMode, toggleTheme, setTheme } = useTheme()
+const { theme, isDarkMode } = useTheme()
 
 const clienteId = computed(() => {
   const fromProp = props.id !== undefined && props.id !== null ? String(props.id).trim() : ''
@@ -51,14 +61,6 @@ const loadErrorMessage = ref('')
 const successMessage = ref('')
 const errorMessage = ref('')
 let redirectTimeout: ReturnType<typeof setTimeout> | null = null
-
-
-const rotuloTema = computed(() => {
-  if (theme.value === 'auto') {
-    return isDarkMode.value ? 'Tema: Auto (Escuro)' : 'Tema: Auto (Claro)'
-  }
-  return isDarkMode.value ? 'Tema: Escuro' : 'Tema: Claro'
-})
 
 const form = reactive({
   status: 'ativo',
@@ -112,6 +114,61 @@ const form = reactive({
     { nome: '', link_maps: '' },
   ] as Localizacao[],
 })
+
+// Documentos / Imagens
+const documentosConfig: DocumentoConfig[] = [
+  {
+    key: 'comprovante_residencia',
+    urlKey: 'comprovante_residencia_url',
+    label: 'Comprovante de Residência',
+    accept: 'image/jpeg,image/jpg,image/png,image/webp',
+    hint: 'JPG, PNG ou WEBP (máx. 5 MB)',
+  },
+  {
+    key: 'selfie',
+    urlKey: 'selfie_url',
+    label: 'Selfie',
+    accept: 'image/jpeg,image/jpg,image/png,image/webp',
+    hint: 'JPG, PNG ou WEBP (máx. 5 MB)',
+  },
+  {
+    key: 'rg_frente',
+    urlKey: 'rg_frente_url',
+    label: 'RG - Frente',
+    accept: 'image/jpeg,image/jpg,image/png,image/webp',
+    hint: 'JPG, PNG ou WEBP (máx. 5 MB)',
+  },
+  {
+    key: 'rg_verso',
+    urlKey: 'rg_verso_url',
+    label: 'RG - Verso',
+    accept: 'image/jpeg,image/jpg,image/png,image/webp',
+    hint: 'JPG, PNG ou WEBP (máx. 5 MB)',
+  },
+]
+
+const documentos = reactive<Record<DocumentoKey, File | null>>({
+  comprovante_residencia: null,
+  selfie: null,
+  rg_frente: null,
+  rg_verso: null,
+})
+
+const previews = reactive<Record<DocumentoKey, string | null>>({
+  comprovante_residencia: null,
+  selfie: null,
+  rg_frente: null,
+  rg_verso: null,
+})
+
+const imagensAtuais = reactive<Record<DocumentoKey, string | null>>({
+  comprovante_residencia: null,
+  selfie: null,
+  rg_frente: null,
+  rg_verso: null,
+})
+
+const fileInputRefs = reactive<Partial<Record<DocumentoKey, HTMLInputElement | null>>>({})
 
 const statusOptions = [
   { value: 'ativo', label: 'Ativo' },
@@ -187,6 +244,61 @@ function onTipoDocumentoChange() {
 }
 // ====================================================
 
+// ===================== IMAGENS ======================
+function setFileInputRef(key: DocumentoKey, el: unknown) {
+  fileInputRefs[key] = el as HTMLInputElement | null
+}
+
+function onDocumentoChange(key: DocumentoKey, event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0] ?? null
+  errorMessage.value = ''
+
+  if (!file) {
+    removerNovaImagem(key)
+    return
+  }
+
+  const tiposPermitidos = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
+  if (!tiposPermitidos.includes(file.type)) {
+    errorMessage.value = 'Formato inválido. Envie uma imagem JPG, PNG ou WEBP.'
+    input.value = ''
+    return
+  }
+
+  const maxBytes = 5 * 1024 * 1024
+  if (file.size > maxBytes) {
+    errorMessage.value = 'A imagem deve ter no máximo 5 MB.'
+    input.value = ''
+    return
+  }
+
+  if (previews[key]) {
+    URL.revokeObjectURL(previews[key]!)
+  }
+
+  documentos[key] = file
+  previews[key] = URL.createObjectURL(file)
+}
+
+function removerNovaImagem(key: DocumentoKey) {
+  if (previews[key]) {
+    URL.revokeObjectURL(previews[key]!)
+    previews[key] = null
+  }
+  documentos[key] = null
+
+  const input = fileInputRefs[key]
+  if (input) {
+    input.value = ''
+  }
+}
+
+function imagemParaExibir(key: DocumentoKey): string | null {
+  return previews[key] || imagensAtuais[key]
+}
+// ====================================================
+
 function normalizarLocalizacoes(raw: unknown): Localizacao[] {
   const base: Localizacao[] = Array.from({ length: 5 }, () => ({ nome: '', link_maps: '' }))
 
@@ -240,6 +352,13 @@ function preencherCliente(payload: Record<string, unknown>) {
 
   // Localizações
   form.localizacoes = normalizarLocalizacoes(payload.localizacoes)
+
+  // Imagens atuais
+  documentosConfig.forEach((doc) => {
+    const url = payload[doc.urlKey]
+    imagensAtuais[doc.key] = typeof url === 'string' && url.trim() ? url : null
+    removerNovaImagem(doc.key)
+  })
 }
 
 async function buscarCep() {
@@ -305,7 +424,53 @@ async function carregarCliente() {
   }
 }
 
-function montarPayload() {
+function appendIfPresent(fd: FormData, key: string, value: string | null) {
+  if (value !== null && value !== '') {
+    fd.append(key, value)
+  }
+}
+
+function montarFormData(): FormData {
+  const fd = new FormData()
+
+  // Necessário para o Laravel interpretar PUT com multipart/form-data
+  fd.append('_method', 'PUT')
+
+  fd.append('status', form.status || 'ativo')
+  fd.append('nome_completo', form.nome_completo.trim())
+  fd.append('tipo_documento', form.tipo_documento || 'CPF')
+  fd.append('cpf', somenteDigitos(form.cpf))
+
+  appendIfPresent(fd, 'empresa_razao_social', form.empresa_razao_social.trim() || null)
+  appendIfPresent(fd, 'cnpj_empresa', somenteDigitos(form.cnpj_empresa) || null)
+  appendIfPresent(fd, 'inscricao_estadual', form.inscricao_estadual.trim() || null)
+  appendIfPresent(fd, 'cep_empresa', somenteDigitos(form.cep_empresa) || null)
+  appendIfPresent(fd, 'telefone_empresa', somenteDigitos(form.telefone_empresa) || null)
+  appendIfPresent(fd, 'email_empresa', form.email_empresa.trim() || null)
+  appendIfPresent(fd, 'endereco_empresa', form.endereco_empresa.trim() || null)
+  appendIfPresent(fd, 'convenio', form.convenio.trim() || null)
+
+  for (let i = 1; i <= 5; i++) {
+    const ddi = (form as any)[`telefone_${i}_ddi`] || '+55'
+    const tel = somenteDigitos((form as any)[`telefone_${i}`])
+    const quem = String((form as any)[`telefone_${i}_quem`] || '').trim()
+
+    if (i <= 3) {
+      fd.append(`telefone_${i}_ddi`, ddi)
+      fd.append(`telefone_${i}`, tel)
+      appendIfPresent(fd, `telefone_${i}_quem`, quem || null)
+    } else if (tel) {
+      fd.append(`telefone_${i}_ddi`, ddi)
+      fd.append(`telefone_${i}`, tel)
+      appendIfPresent(fd, `telefone_${i}_quem`, quem || null)
+    }
+  }
+
+  appendIfPresent(fd, 'cep', somenteDigitos(form.cep) || null)
+  appendIfPresent(fd, 'estado', maskUf(form.estado) || null)
+  appendIfPresent(fd, 'cidade', form.cidade.trim() || null)
+  appendIfPresent(fd, 'endereco', form.endereco.trim() || null)
+
   const localizacoes = form.localizacoes
     .map((loc) => ({
       nome: loc.nome.trim(),
@@ -313,47 +478,19 @@ function montarPayload() {
     }))
     .filter((loc, index) => index < 3 || loc.nome !== '' || loc.link_maps !== '')
 
-  return {
-    status: form.status || 'ativo',
-    nome_completo: form.nome_completo.trim(),
-    tipo_documento: form.tipo_documento || 'CPF',
-    cpf: somenteDigitos(form.cpf),
-    empresa_razao_social: form.empresa_razao_social.trim() || null,
-    cnpj_empresa: somenteDigitos(form.cnpj_empresa) || null,
-    inscricao_estadual: form.inscricao_estadual.trim() || null,
-    cep_empresa: somenteDigitos(form.cep_empresa) || null,
-    telefone_empresa: somenteDigitos(form.telefone_empresa) || null,
-    email_empresa: form.email_empresa.trim() || null,
-    endereco_empresa: form.endereco_empresa.trim() || null,
-    convenio: form.convenio.trim() || null,
+  localizacoes.forEach((loc, index) => {
+    fd.append(`localizacoes[${index}][nome]`, loc.nome)
+    fd.append(`localizacoes[${index}][link_maps]`, loc.link_maps)
+  })
 
-    telefone_1_ddi: form.telefone_1_ddi || '+55',
-    telefone_1: somenteDigitos(form.telefone_1),
-    telefone_1_quem: form.telefone_1_quem.trim() || null,
+  documentosConfig.forEach((doc) => {
+    const file = documentos[doc.key]
+    if (file) {
+      fd.append(doc.key, file)
+    }
+  })
 
-    telefone_2_ddi: form.telefone_2_ddi || '+55',
-    telefone_2: somenteDigitos(form.telefone_2),
-    telefone_2_quem: form.telefone_2_quem.trim() || null,
-
-    telefone_3_ddi: form.telefone_3_ddi || '+55',
-    telefone_3: somenteDigitos(form.telefone_3),
-    telefone_3_quem: form.telefone_3_quem.trim() || null,
-
-    telefone_4_ddi: form.telefone_4_ddi || '+55',
-    telefone_4: somenteDigitos(form.telefone_4) || null,
-    telefone_4_quem: form.telefone_4_quem.trim() || null,
-
-    telefone_5_ddi: form.telefone_5_ddi || '+55',
-    telefone_5: somenteDigitos(form.telefone_5) || null,
-    telefone_5_quem: form.telefone_5_quem.trim() || null,
-
-    cep: somenteDigitos(form.cep) || null,
-    estado: maskUf(form.estado) || null,
-    cidade: form.cidade.trim() || null,
-    endereco: form.endereco.trim() || null,
-
-    localizacoes,
-  }
+  return fd
 }
 
 async function atualizarCliente() {
@@ -362,12 +499,9 @@ async function atualizarCliente() {
   errorMessage.value = ''
 
   try {
-    const payload = montarPayload()
-    const { data } = await api.put(`/clientes/${clienteId.value}`, payload, {
+    const payload = montarFormData()
+    const { data } = await api.post(`/clientes/${clienteId.value}`, payload, {
       timeout: 30000,
-      headers: {
-        'Content-Type': 'application/json',
-      },
     })
 
     successMessage.value = data?.message || 'Cliente atualizado com sucesso!'
@@ -400,6 +534,11 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (redirectTimeout) clearTimeout(redirectTimeout)
+  documentosConfig.forEach((doc) => {
+    if (previews[doc.key]) {
+      URL.revokeObjectURL(previews[doc.key]!)
+    }
+  })
 })
 </script>
 
@@ -423,7 +562,6 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-
             <Button
               type="button"
               variant="outline"
@@ -791,6 +929,68 @@ onBeforeUnmount(() => {
                     placeholder="Link do Google Maps"
                     class="border-none bg-white shadow-xs dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400"
                   />
+                </CardContent>
+              </Card>
+            </div>
+          </CardContent>
+        </Card>
+
+        <!-- DOCUMENTOS / IMAGENS -->
+        <Card class="rounded-2xl border-none bg-white shadow-sm dark:bg-slate-900">
+          <CardContent class="space-y-4">
+            <h2 class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+              Documentos / Imagens
+            </h2>
+
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Card
+                v-for="doc in documentosConfig"
+                :key="doc.key"
+                size="sm"
+                class="rounded-xl border-slate-200/80 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-800/60"
+              >
+                <CardContent class="space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                      {{ doc.label }}
+                    </label>
+                    <Button
+                      v-if="documentos[doc.key]"
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      class="h-7 cursor-pointer px-2 text-xs text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40"
+                      @click="removerNovaImagem(doc.key)"
+                    >
+                      Desfazer troca
+                    </Button>
+                  </div>
+
+                  <input
+                    :ref="(el) => setFileInputRef(doc.key, el)"
+                    type="file"
+                    :accept="doc.accept"
+                    class="block w-full cursor-pointer rounded-lg bg-white px-3 py-2 text-sm text-slate-700 shadow-xs file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-slate-700 hover:file:bg-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:file:bg-slate-700 dark:file:text-slate-100"
+                    @change="onDocumentoChange(doc.key, $event)"
+                  />
+
+                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                    {{ doc.hint }}
+                    <span v-if="!documentos[doc.key] && imagensAtuais[doc.key]">
+                      — deixe vazio para manter a imagem atual.
+                    </span>
+                  </p>
+
+                  <div
+                    v-if="imagemParaExibir(doc.key)"
+                    class="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    <img
+                      :src="imagemParaExibir(doc.key)!"
+                      :alt="`Imagem de ${doc.label}`"
+                      class="h-44 w-full object-cover"
+                    />
+                  </div>
                 </CardContent>
               </Card>
             </div>

@@ -69,11 +69,11 @@ const rawNavItems: NavItem[] = [
     name: 'Pagamentos',
     path: '/financeiro/pagamento',
   },
-  {
-    icon: 'lucide:link-2',
-    name: 'Gerar link',
-    path: '/cliente/gerar-link',
-  },
+  // {
+  //   icon: 'lucide:link-2',
+  //   name: 'Gerar link',
+  //   path: '/cliente/gerar-link',
+  // },
 ]
 
 function filterSubItems(

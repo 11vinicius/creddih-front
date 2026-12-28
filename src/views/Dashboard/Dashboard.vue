@@ -313,8 +313,9 @@ const chartOptions = computed<ApexOptions>(() => ({
         <Button
           :as="RouterLink"
           :to="{ name: 'CadastrosUsuarios' }"
+          variant="default"
           size="lg"
-          class="w-full rounded-xl bg-black text-white shadow-md hover:bg-black-700 focus-visible:ring-blue-500/40 sm:w-auto"
+          class="w-full rounded-xl sm:w-auto"
         >
           <Icon icon="lucide:user-plus" class="h-4 w-4" />
           Cadastrar Cliente
@@ -325,7 +326,7 @@ const chartOptions = computed<ApexOptions>(() => ({
           :to="{ name: 'CadastrosEmprestimos' }"
           variant="outline"
           size="lg"
-          class="w-full rounded-xl border-none bg-white text-gray-700 shadow-md hover:bg-gray-50 focus-visible:ring-blue-500/40 sm:w-auto dark:bg-gray-900/60 dark:text-gray-200 dark:hover:bg-gray-800 dark:shadow-black/30"
+          class="w-full rounded-xl sm:w-auto"
         >
           <Icon icon="lucide:circle-dollar-sign" class="h-4 w-4" />
           Cadastrar Empréstimo

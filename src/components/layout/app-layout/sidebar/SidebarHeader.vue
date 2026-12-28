@@ -11,7 +11,7 @@ defineProps<AppSidebarHeaderProps>()
 
 <template>
   <SidebarHeader class="px-5 py-8">
-    <RouterLink to="/">
+    <RouterLink to="/dashboard">
       <template v-if="showContent">
         <img
           class="dark:hidden"
