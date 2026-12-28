@@ -1,8 +1,54 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink } from 'vue-router'
+import { useTheme } from '@/composables/useTheme'
 
 const logoUrl = '/images/logo/logo.webp'
+
+// --- Theme (integrado ao useTheme.ts com fallback seguro) ---
+let themeContext = null
+try {
+  themeContext = useTheme()
+} catch {
+  themeContext = null
+}
+
+const fallbackTheme = ref('light')
+const fallbackIsDark = ref(false)
+let fallbackMediaQuery = null
+let fallbackMediaHandler = null
+
+const isDarkMode = computed(() =>
+  themeContext ? themeContext.isDarkMode.value : fallbackIsDark.value,
+)
+
+const applyFallbackHtmlClass = (dark) => {
+  if (typeof document === 'undefined') return
+  document.documentElement.classList.toggle('dark', dark)
+}
+
+const syncFallbackTheme = (nextTheme) => {
+  const normalized = nextTheme === 'dark' || nextTheme === 'auto' ? nextTheme : 'light'
+  fallbackTheme.value = normalized
+
+  if (typeof window !== 'undefined') {
+    localStorage.setItem('theme', normalized)
+    const dark =
+      normalized === 'auto'
+        ? window.matchMedia('(prefers-color-scheme: dark)').matches
+        : normalized === 'dark'
+    fallbackIsDark.value = dark
+    applyFallbackHtmlClass(dark)
+  }
+}
+
+const toggleTheme = () => {
+  if (themeContext) {
+    themeContext.toggleTheme()
+    return
+  }
+  syncFallbackTheme(isDarkMode.value ? 'light' : 'dark')
+}
 
 // --- Dashboard Preview Interativo ---
 const activeTab = ref('overview')
@@ -92,6 +138,19 @@ const scrollToTop = () => {
 }
 
 onMounted(() => {
+  if (!themeContext && typeof window !== 'undefined') {
+    const saved = localStorage.getItem('theme')
+    syncFallbackTheme(saved || 'light')
+    fallbackMediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+    fallbackMediaHandler = (e) => {
+      if (fallbackTheme.value === 'auto') {
+        fallbackIsDark.value = e.matches
+        applyFallbackHtmlClass(e.matches)
+      }
+    }
+    fallbackMediaQuery.addEventListener('change', fallbackMediaHandler)
+  }
+
   handleScroll()
   window.addEventListener('scroll', handleScroll, { passive: true })
 
@@ -124,6 +183,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('scroll', handleScroll)
   sectionObserver?.disconnect()
   clearTimeout(pulseTimeout)
+  if (fallbackMediaQuery && fallbackMediaHandler) {
+    fallbackMediaQuery.removeEventListener('change', fallbackMediaHandler)
+  }
 })
 
 // --- Simulador WhatsApp + Pix ---
@@ -208,7 +270,7 @@ const pillars = [
 </script>
 
 <template>
-  <div class="editorial-page">
+  <div :class="['editorial-page', { 'is-dark': isDarkMode }]">
     <header class="topbar">
       <div class="wrap topbar-inner">
         <RouterLink to="/sobre" class="brand" aria-label="Creddih">
@@ -235,9 +297,6 @@ const pillars = [
 
         <div class="actions">
           <RouterLink to="/signin" class="btn-hairline">Entrar</RouterLink>
-          <!-- <button type="button" class="btn-solid" @click="showModal = true">
-            Solicitar acesso
-          </button> -->
         </div>
       </div>
     </header>
@@ -423,6 +482,18 @@ const pillars = [
       </div>
     </footer>
 
+    <!-- FloatButton de Tema -->
+    <button
+      type="button"
+      :class="['theme-float-btn', { 'is-shifted': showScrollTop }]"
+      :aria-label="isDarkMode ? 'Ativar tema claro' : 'Ativar tema escuro'"
+      :title="isDarkMode ? 'Tema escuro ativo — clique para claro' : 'Tema claro ativo — clique para escuro'"
+      :aria-pressed="isDarkMode"
+      @click="toggleTheme"
+    >
+      <span aria-hidden="true">{{ isDarkMode ? '☀️' : '🌙' }}</span>
+    </button>
+
     <button
       v-show="showScrollTop"
       type="button"
@@ -470,12 +541,30 @@ const pillars = [
   --hairline-strong: rgba(15, 23, 42, 0.18);
   --accent: linear-gradient(120deg, #0066ff 0%, #00b8e6 55%, #00c482 100%);
   --mint: #059669;
+  --float-bg: rgba(255, 255, 255, 0.92);
+  --float-shadow: 0 10px 26px rgba(15, 23, 42, 0.12);
+  --backdrop-bg: rgba(15, 23, 42, 0.45);
 
   min-height: 100vh;
   background: var(--ground);
   color: var(--ink);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.editorial-page.is-dark,
+:global(html.dark) .editorial-page {
+  --ink: #f1f5f9;
+  --muted: #94a3b8;
+  --ground: #0b1120;
+  --elevated: #111827;
+  --hairline: rgba(148, 163, 184, 0.16);
+  --hairline-strong: rgba(148, 163, 184, 0.3);
+  --mint: #34d399;
+  --float-bg: rgba(17, 24, 39, 0.92);
+  --float-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  --backdrop-bg: rgba(2, 6, 23, 0.72);
 }
 
 .wrap {
@@ -579,7 +668,7 @@ const pillars = [
 
 .btn-hairline:hover {
   border-color: #0066ff;
-  background: rgba(0, 102, 255, 0.04);
+  background: rgba(0, 102, 255, 0.08);
 }
 
 .btn-solid {
@@ -1073,6 +1162,36 @@ const pillars = [
   color: var(--muted);
 }
 
+/* FloatButton de Tema */
+.theme-float-btn {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 46;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--hairline-strong);
+  background: var(--float-bg);
+  backdrop-filter: blur(12px);
+  color: var(--ink);
+  font-size: 1.15rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: var(--float-shadow);
+  transition: transform 0.22s ease, bottom 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+}
+
+.theme-float-btn.is-shifted {
+  bottom: 84px;
+}
+
+.theme-float-btn:hover {
+  transform: translateY(-2px);
+  border-color: #0066ff;
+}
+
 /* Botão Voltar ao Topo */
 .scroll-top-btn {
   position: fixed;
@@ -1083,7 +1202,7 @@ const pillars = [
   height: 44px;
   border-radius: 50%;
   border: 1px solid var(--hairline-strong);
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--float-bg);
   backdrop-filter: blur(12px);
   color: var(--ink);
   font-size: 1.15rem;
@@ -1091,7 +1210,7 @@ const pillars = [
   display: grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12);
+  box-shadow: var(--float-shadow);
   transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
 }
 
@@ -1107,7 +1226,7 @@ const pillars = [
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(15, 23, 42, 0.45);
+  background: var(--backdrop-bg);
   backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
@@ -1177,7 +1296,9 @@ const pillars = [
 @media (prefers-reduced-motion: reduce) {
   .nav-link::after,
   .anchor-section.is-arriving .wrap,
-  .scroll-top-btn {
+  .scroll-top-btn,
+  .theme-float-btn,
+  .editorial-page {
     animation: none;
     transition: none;
   }
@@ -1217,6 +1338,17 @@ const pillars = [
 
   .kpi-cell {
     border-right: none;
+  }
+
+  .theme-float-btn {
+    right: 18px;
+    bottom: 18px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .theme-float-btn.is-shifted {
+    bottom: 72px;
   }
 
   .scroll-top-btn {
