@@ -211,7 +211,7 @@ const descontoPrevistoBaixa = computed(() => {
                   :disabled="isSubmittingParcelaId === parcela.id"
                   @click="emit('abrirConfirmacao', parcela, 'desconto')"
                 >
-                  Pagar com desconto
+                 Baixar com Desconto
                 </Button>
               </div>
               <div v-else class="py-1.5 text-center text-xs font-medium text-gray-400">
@@ -294,7 +294,7 @@ const descontoPrevistoBaixa = computed(() => {
                         :disabled="isSubmittingParcelaId === parcela.id"
                         @click="emit('abrirConfirmacao', parcela, 'desconto')"
                       >
-                        Pagar com desconto
+                       Baixar com Desconto
                       </Button>
                     </div>
                     <span v-else class="text-xs text-gray-400">

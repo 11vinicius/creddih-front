@@ -7,6 +7,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import {
   Select,
   SelectContent,
   SelectGroup,
@@ -15,6 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
+import { useTheme } from '@/composables/useTheme'
 
 type TabId = 'dados' | 'parcelas' | 'revisao'
 type Periodicidade = 'diario' | 'semanal' | 'quinzenal' | 'mensal'
@@ -70,6 +77,14 @@ const statusOptions: Array<{ value: StatusEmprestimo; label: string }> = [
 ]
 
 const router = useRouter()
+
+let themeContext: ReturnType<typeof useTheme> | null = null
+try {
+  themeContext = useTheme()
+} catch {
+  themeContext = null
+}
+const isDarkMode = computed(() => themeContext?.isDarkMode.value ?? false)
 
 const activeTab = ref<TabId>('dados')
 const isSubmitting = ref(false)
@@ -617,11 +632,13 @@ onBeforeUnmount(() => {
 
 <template>
   <AdminLayout>
-    <div class="w-full max-w-6xl mx-auto p-4 sm:p-6">
+    <div :data-theme="isDarkMode ? 'dark' : 'light'" class="w-full max-w-6xl mx-auto p-4 sm:p-6">
       <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 class="text-2xl font-semibold">Cadastro de empréstimo</h1>
-          <p class="text-sm text-gray-500">
+          <h1 class="text-2xl font-semibold text-gray-900 dark:text-white/90">
+            Cadastro de empréstimo
+          </h1>
+          <p class="text-sm text-gray-500 dark:text-gray-400">
             Configure o empréstimo e confira as parcelas antes de enviar.
           </p>
         </div>
@@ -651,397 +668,406 @@ onBeforeUnmount(() => {
         <AlertDescription>{{ successMessage }}</AlertDescription>
       </Alert>
 
-      <div class="flex flex-col sm:flex-row sm:flex-wrap border-b mb-6 gap-1 sm:gap-2">
+      <!-- ABAS COM CONTRASTE EXPLÍCITO NO LIGHT E DARK -->
+      <div
+        role="tablist"
+        class="flex flex-col sm:flex-row sm:flex-wrap border-b border-gray-200 dark:border-gray-800 mb-6 gap-1 sm:gap-2"
+      >
         <button
           v-for="tab in tabs"
           :key="tab.id"
           type="button"
+          role="tab"
+          :aria-selected="activeTab === tab.id"
           :disabled="!podeAcessarAba(tab.id)"
           @click="selecionarAba(tab.id)"
           class="px-4 py-2.5 sm:px-5 sm:py-3 text-sm font-medium border-b-2 transition-colors cursor-pointer text-left sm:text-center disabled:opacity-50 disabled:cursor-not-allowed"
           :class="activeTab === tab.id
-            ? 'border-primary text-primary'
-            : 'border-transparent text-gray-500 hover:text-gray-900'"
+            ? 'border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400'
+            : 'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'"
         >
           {{ tab.label }}
         </button>
       </div>
 
       <form @submit.prevent="salvarEmprestimo">
+        <!-- ABA 1: DADOS -->
         <div v-if="activeTab === 'dados'" class="space-y-5">
-          <div class="rounded-lg bg-white border p-5">
-            <h2 class="text-lg font-semibold mb-4">Condições do empréstimo</h2>
+          <Card>
+            <CardHeader>
+              <CardTitle>Condições do empréstimo</CardTitle>
+            </CardHeader>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              <div ref="clienteComboboxRef" class="relative">
-                <label class="block text-sm font-medium mb-1">
-                  Cliente <span class="text-red-500">*</span>
-                </label>
+            <CardContent class="space-y-6">
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div ref="clienteComboboxRef" class="relative">
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Cliente <span class="text-red-500">*</span>
+                  </label>
 
-                <template v-if="clientes.length > 0">
-                  <div class="relative flex items-center">
-                    <Input
-                      v-model="clienteSearch"
-                      type="text"
-                      autocomplete="off"
-                      :placeholder="isLoadingClientes ? 'Carregando clientes...' : 'Buscar por nome ou CPF...'"
-                      class="bg-white pl-3 pr-16 dark:bg-gray-900"
-                      @focus="abrirBuscaCliente"
-                      @input="onClienteSearchInput"
-                    />
-                    <button
-                      v-if="clienteSearch"
-                      type="button"
-                      @click="limparClienteSelecionado"
-                      class="absolute right-8 px-1.5 text-xs text-gray-400 hover:text-gray-700 cursor-pointer"
-                      aria-label="Limpar cliente"
-                    >
-                      Limpar
-                    </button>
-                    <button
-                      type="button"
-                      @click="clienteDropdownOpen = !clienteDropdownOpen"
-                      class="absolute right-2 px-1 text-xs text-gray-500 hover:text-gray-800 cursor-pointer"
-                      aria-label="Abrir lista de clientes"
-                    >
-                      ▾
-                    </button>
-                  </div>
-
-                  <div
-                    v-if="clienteDropdownOpen"
-                    class="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-md border bg-white shadow-lg dark:bg-gray-900"
-                  >
-                    <button
-                      v-for="cli in clientesFiltrados"
-                      :key="cli.id"
-                      type="button"
-                      @click="selecionarCliente(cli)"
-                      class="flex w-full flex-col items-start px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
-                      :class="String(cli.id) === String(form.cliente_id) ? 'bg-gray-50 font-medium dark:bg-gray-800/70' : ''"
-                    >
-                      <span class="text-gray-900 dark:text-white">
-                        #{{ cli.id }} — {{ cli.nome_completo }}
-                      </span>
-                      <span v-if="cli.cpf" class="text-xs text-gray-500 dark:text-gray-400">
-                        CPF: {{ formatarCpf(cli.cpf) }}
-                      </span>
-                    </button>
+                  <template v-if="clientes.length > 0">
+                    <div class="relative flex items-center">
+                      <Input
+                        v-model="clienteSearch"
+                        type="text"
+                        autocomplete="off"
+                        :placeholder="isLoadingClientes ? 'Carregando clientes...' : 'Buscar por nome ou CPF...'"
+                        class="bg-white pl-3 pr-20 dark:bg-gray-900"
+                        @focus="abrirBuscaCliente"
+                        @input="onClienteSearchInput"
+                      />
+                      <div class="absolute right-1.5 flex items-center gap-0.5">
+                        <Button
+                          v-if="clienteSearch"
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          class="h-7 px-2 text-xs text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white cursor-pointer"
+                          aria-label="Limpar cliente"
+                          @click="limparClienteSelecionado"
+                        >
+                          Limpar
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          class="h-7 w-7 text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white cursor-pointer"
+                          aria-label="Abrir lista de clientes"
+                          @click="clienteDropdownOpen = !clienteDropdownOpen"
+                        >
+                          ▾
+                        </Button>
+                      </div>
+                    </div>
 
                     <div
-                      v-if="clientesFiltrados.length === 0"
-                      class="px-3 py-3 text-sm text-gray-500"
+                      v-if="clienteDropdownOpen"
+                      class="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-800 dark:bg-gray-900"
                     >
-                      Nenhum cliente encontrado para "{{ clienteSearch }}".
+                      <button
+                        v-for="cli in clientesFiltrados"
+                        :key="cli.id"
+                        type="button"
+                        @click="selecionarCliente(cli)"
+                        class="flex w-full flex-col items-start px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
+                        :class="String(cli.id) === String(form.cliente_id) ? 'bg-gray-50 font-medium dark:bg-gray-800/70' : ''"
+                      >
+                        <span class="text-gray-900 dark:text-white">
+                          #{{ cli.id }} — {{ cli.nome_completo }}
+                        </span>
+                        <span v-if="cli.cpf" class="text-xs text-gray-500 dark:text-gray-400">
+                          CPF: {{ formatarCpf(cli.cpf) }}
+                        </span>
+                      </button>
+
+                      <div
+                        v-if="clientesFiltrados.length === 0"
+                        class="px-3 py-3 text-sm text-gray-500 dark:text-gray-400"
+                      >
+                        Nenhum cliente encontrado para "{{ clienteSearch }}".
+                      </div>
                     </div>
+                  </template>
+
+                  <Input
+                    v-else
+                    v-model="form.cliente_id"
+                    type="number"
+                    min="1"
+                    placeholder="ID do cliente (ex: 4)"
+                    @input="stepErrorMessage = ''"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Valor principal (R$) <span class="text-red-500">*</span>
+                  </label>
+                  <Input
+                    v-model="form.valor_principal"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    @input="stepErrorMessage = ''"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Taxa de juros (%)
+                  </label>
+                  <Input
+                    v-model="form.taxa_juros_mensal"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Quantidade de parcelas <span class="text-red-500">*</span>
+                  </label>
+                  <Input
+                    v-model="form.quantidade_parcelas"
+                    type="number"
+                    min="1"
+                    max="120"
+                    @input="stepErrorMessage = ''"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Periodicidade
+                  </label>
+                  <Select v-model="form.periodicidade">
+                    <SelectTrigger class="w-full h-10 bg-white cursor-pointer dark:bg-gray-900">
+                      <SelectValue placeholder="Selecione a periodicidade" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem
+                          v-for="item in periodicidadeOptions"
+                          :key="item.value"
+                          :value="item.value"
+                        >
+                          {{ item.label }}
+                        </SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div v-if="form.periodicidade === 'diario'">
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Dias de cobrança <span class="text-red-500">*</span>
+                  </label>
+                  <Select v-model="form.tipo_cobranca_diaria">
+                    <SelectTrigger class="w-full h-10 bg-white cursor-pointer dark:bg-gray-900">
+                      <SelectValue placeholder="Selecione os dias" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem
+                          v-for="item in tipoCobrancaDiariaOptions"
+                          :key="item.value"
+                          :value="item.value"
+                        >
+                          {{ item.label }}
+                        </SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Data de contratação <span class="text-red-500">*</span>
+                  </label>
+                  <Input
+                    v-model="form.data_contratacao"
+                    type="date"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Primeiro vencimento <span class="text-red-500">*</span>
+                  </label>
+                  <Input
+                    v-model="form.primeiro_vencimento"
+                    type="date"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Taxa de abertura (R$)
+                  </label>
+                  <Input
+                    v-model="form.taxa_abertura"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Status
+                  </label>
+                  <Select v-model="form.status">
+                    <SelectTrigger class="w-full h-10 bg-white cursor-pointer dark:bg-gray-900">
+                      <SelectValue placeholder="Selecione o status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem
+                          v-for="item in statusOptions"
+                          :key="item.value"
+                          :value="item.value"
+                        >
+                          {{ item.label }}
+                        </SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div class="border-t border-gray-200 dark:border-gray-800 pt-5">
+                <h3 class="text-base font-semibold text-gray-800 dark:text-white/90 mb-3">
+                  Mora e multa por atraso
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Multa (%)</label>
+                    <Input v-model="form.multa_percentual" type="number" step="0.01" min="0" max="100" />
                   </div>
-                </template>
 
-                <Input
-                  v-else
-                  v-model="form.cliente_id"
-                  type="number"
-                  min="1"
-                  placeholder="ID do cliente (ex: 4)"
-                  @input="stepErrorMessage = ''"
-                />
-              </div>
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Mora / dia (%)</label>
+                    <Input v-model="form.mora_diaria_percentual" type="number" step="0.001" min="0" max="100" />
+                  </div>
 
-              <div>
-                <label class="block text-sm font-medium mb-1">
-                  Valor principal (R$) <span class="text-red-500">*</span>
-                </label>
-                <Input
-                  v-model="form.valor_principal"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  @input="stepErrorMessage = ''"
-                />
-              </div>
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Mora mín. (R$)</label>
+                    <Input v-model="form.mora_minima" type="number" step="0.01" min="0" />
+                  </div>
 
-              <div>
-                <label class="block text-sm font-medium mb-1">
-                  Taxa de juros (%)
-                </label>
-                <Input
-                  v-model="form.taxa_juros_mensal"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                />
-              </div>
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Carência (dias)</label>
+                    <Input v-model="form.carencia_dias" type="number" step="1" min="0" max="365" />
+                  </div>
 
-              <div>
-                <label class="block text-sm font-medium mb-1">
-                  Quantidade de parcelas <span class="text-red-500">*</span>
-                </label>
-                <Input
-                  v-model="form.quantidade_parcelas"
-                  type="number"
-                  min="1"
-                  max="120"
-                  @input="stepErrorMessage = ''"
-                />
-              </div>
-
-              <div>
-                <label class="block text-sm font-medium mb-1">Periodicidade</label>
-                <Select v-model="form.periodicidade">
-                  <SelectTrigger class="w-full h-10 bg-white cursor-pointer dark:bg-gray-900">
-                    <SelectValue placeholder="Selecione a periodicidade" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem
-                        v-for="item in periodicidadeOptions"
-                        :key="item.value"
-                        :value="item.value"
-                      >
-                        {{ item.label }}
-                      </SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div v-if="form.periodicidade === 'diario'">
-                <label class="block text-sm font-medium mb-1">
-                  Dias de cobrança <span class="text-red-500">*</span>
-                </label>
-                <Select v-model="form.tipo_cobranca_diaria">
-                  <SelectTrigger class="w-full h-10 bg-white cursor-pointer dark:bg-gray-900">
-                    <SelectValue placeholder="Selecione os dias" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem
-                        v-for="item in tipoCobrancaDiariaOptions"
-                        :key="item.value"
-                        :value="item.value"
-                      >
-                        {{ item.label }}
-                      </SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <label class="block text-sm font-medium mb-1">
-                  Data de contratação <span class="text-red-500">*</span>
-                </label>
-                <Input
-                  v-model="form.data_contratacao"
-                  type="date"
-                />
-              </div>
-
-              <div>
-                <label class="block text-sm font-medium mb-1">
-                  Primeiro vencimento <span class="text-red-500">*</span>
-                </label>
-                <Input
-                  v-model="form.primeiro_vencimento"
-                  type="date"
-                />
-              </div>
-
-              <div>
-                <label class="block text-sm font-medium mb-1">Taxa de abertura (R$)</label>
-                <Input
-                  v-model="form.taxa_abertura"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                />
-              </div>
-
-              <div>
-                <label class="block text-sm font-medium mb-1">Status</label>
-                <Select v-model="form.status">
-                  <SelectTrigger class="w-full h-10 bg-white cursor-pointer dark:bg-gray-900">
-                    <SelectValue placeholder="Selecione o status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem
-                        v-for="item in statusOptions"
-                        :key="item.value"
-                        :value="item.value"
-                      >
-                        {{ item.label }}
-                      </SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div class="mt-6 border-t pt-5">
-              <h3 class="text-base font-semibold mb-3">Mora e multa por atraso</h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                <div>
-                  <label class="block text-sm font-medium mb-1">Multa (%)</label>
-                  <Input
-                    v-model="form.multa_percentual"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="100"
-                  />
-                </div>
-
-                <div>
-                  <label class="block text-sm font-medium mb-1">Mora / dia (%)</label>
-                  <Input
-                    v-model="form.mora_diaria_percentual"
-                    type="number"
-                    step="0.001"
-                    min="0"
-                    max="100"
-                  />
-                </div>
-
-                <div>
-                  <label class="block text-sm font-medium mb-1">Mora mín. (R$)</label>
-                  <Input
-                    v-model="form.mora_minima"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                  />
-                </div>
-
-                <div>
-                  <label class="block text-sm font-medium mb-1">Carência (dias)</label>
-                  <Input
-                    v-model="form.carencia_dias"
-                    type="number"
-                    step="1"
-                    min="0"
-                    max="365"
-                  />
-                </div>
-
-                <div>
-                  <label class="block text-sm font-medium mb-1">Teto (× emprestado)</label>
-                  <Input
-                    v-model="form.teto_divida"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                  />
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Teto (× emprestado)</label>
+                    <Input v-model="form.teto_divida" type="number" step="0.01" min="0" />
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div class="mt-5">
-              <label class="block text-sm font-medium mb-1">Observações</label>
-              <textarea
-                v-model="form.observacoes"
-                rows="3"
-                placeholder="Ex: Teste API"
-                class="w-full rounded-md border p-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-          </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Observações</label>
+                <textarea
+                  v-model="form.observacoes"
+                  rows="3"
+                  placeholder="Ex: Teste API"
+                  class="w-full rounded-md border border-gray-200 bg-white p-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40 dark:border-gray-800 dark:bg-gray-900 dark:text-white"
+                />
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
-        <div v-if="activeTab === 'parcelas'">
-          <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 mb-4">
-            <div class="rounded-lg bg-white border p-5">
-              <h2 class="text-lg font-semibold">Cronograma de parcelas</h2>
-              <p class="text-sm text-gray-500">
-                Valor médio da parcela: <strong>R$ {{ valorParcelaResumo.toFixed(2) }}</strong>
-                · Total estimado: <strong>R$ {{ valorTotalResumo.toFixed(2) }}</strong>
-                <span v-if="resumoDiasCobranca"> · Cobrança: <strong>{{ resumoDiasCobranca }}</strong></span>
-              </p>
-            </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              class="w-full sm:w-auto cursor-pointer"
-              @click="gerarParcelasAutomaticas"
-            >
-              Recalcular automaticamente
-            </Button>
-          </div>
-
-          <div class="divide-y divide-gray-200 border rounded-lg bg-white md:hidden dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900/40">
-            <div
-              v-for="(parcela, index) in parcelas"
-              :key="`m-${parcela.numero}`"
-              class="space-y-3 p-4"
-            >
-              <div class="text-sm font-semibold text-gray-900 dark:text-white">
-                Parcela #{{ index + 1 }}
+        <!-- ABA 2: PARCELAS -->
+        <div v-if="activeTab === 'parcelas'" class="space-y-4">
+          <Card size="sm">
+            <CardContent class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">
+                  Cronograma de parcelas
+                </h2>
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                  Valor médio da parcela: <strong class="text-gray-900 dark:text-white">R$ {{ valorParcelaResumo.toFixed(2) }}</strong>
+                  · Total estimado: <strong class="text-gray-900 dark:text-white">R$ {{ valorTotalResumo.toFixed(2) }}</strong>
+                  <span v-if="resumoDiasCobranca">
+                    · Cobrança: <strong class="text-gray-900 dark:text-white">{{ resumoDiasCobranca }}</strong>
+                  </span>
+                </p>
               </div>
-              <div class="space-y-1">
-                <label class="block text-xs text-gray-500 dark:text-gray-400">Vencimento</label>
-                <Input
-                  v-model="parcela.vencimento"
-                  type="date"
-                  @change="parcelasEditadasManualmente = true"
-                />
-              </div>
-              <div class="space-y-1">
-                <label class="block text-xs text-gray-500 dark:text-gray-400">Valor (R$)</label>
-                <Input
-                  v-model.number="parcela.valor"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  @input="parcelasEditadasManualmente = true"
-                />
-              </div>
-            </div>
-            <div v-if="parcelas.length === 0" class="p-6 text-center text-sm text-gray-500">
-              Nenhuma parcela gerada.
-            </div>
-          </div>
 
-          <div class="hidden overflow-x-auto border bg-white rounded-lg md:block">
-            <table class="w-full text-sm text-left">
-              <thead class="bg-gray-50 border-b">
-                <tr>
-                  <th class="px-4 py-3 font-medium">Nº</th>
-                  <th class="px-4 py-3 font-medium">Vencimento</th>
-                  <th class="px-4 py-3 font-medium">Valor (R$)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="(parcela, index) in parcelas"
-                  :key="parcela.numero"
-                  class="border-b last:border-b-0"
-                >
-                  <td class="px-4 py-2.5 font-medium">{{ index + 1 }}</td>
-                  <td class="px-4 py-2.5">
-                    <Input
-                      v-model="parcela.vencimento"
-                      type="date"
-                      class="h-9"
-                      @change="parcelasEditadasManualmente = true"
-                    />
-                  </td>
-                  <td class="px-4 py-2.5">
-                    <Input
-                      v-model.number="parcela.valor"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      class="h-9 w-36"
-                      @input="parcelasEditadasManualmente = true"
-                    />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                class="w-full sm:w-auto cursor-pointer"
+                @click="gerarParcelasAutomaticas"
+              >
+                Recalcular automaticamente
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card size="sm" class="p-0 overflow-hidden md:hidden">
+            <div class="divide-y divide-gray-200 dark:divide-gray-800">
+              <div
+                v-for="(parcela, index) in parcelas"
+                :key="`m-${parcela.numero}`"
+                class="space-y-3 p-4"
+              >
+                <div class="text-sm font-semibold text-gray-900 dark:text-white">
+                  Parcela #{{ index + 1 }}
+                </div>
+                <div class="space-y-1">
+                  <label class="block text-xs text-gray-500 dark:text-gray-400">Vencimento</label>
+                  <Input
+                    v-model="parcela.vencimento"
+                    type="date"
+                    @change="parcelasEditadasManualmente = true"
+                  />
+                </div>
+                <div class="space-y-1">
+                  <label class="block text-xs text-gray-500 dark:text-gray-400">Valor (R$)</label>
+                  <Input
+                    v-model.number="parcela.valor"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    @input="parcelasEditadasManualmente = true"
+                  />
+                </div>
+              </div>
+              <div v-if="parcelas.length === 0" class="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                Nenhuma parcela gerada.
+              </div>
+            </div>
+          </Card>
+
+          <Card class="hidden p-0 overflow-hidden md:block">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-gray-50 border-b border-gray-200 dark:bg-gray-900 dark:border-gray-800">
+                  <tr>
+                    <th class="px-4 py-3 font-medium text-gray-700 dark:text-gray-300">Nº</th>
+                    <th class="px-4 py-3 font-medium text-gray-700 dark:text-gray-300">Vencimento</th>
+                    <th class="px-4 py-3 font-medium text-gray-700 dark:text-gray-300">Valor (R$)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                  <tr
+                    v-for="(parcela, index) in parcelas"
+                    :key="parcela.numero"
+                  >
+                    <td class="px-4 py-2.5 font-medium text-gray-900 dark:text-white">{{ index + 1 }}</td>
+                    <td class="px-4 py-2.5">
+                      <Input
+                        v-model="parcela.vencimento"
+                        type="date"
+                        class="h-9"
+                        @change="parcelasEditadasManualmente = true"
+                      />
+                    </td>
+                    <td class="px-4 py-2.5">
+                      <Input
+                        v-model.number="parcela.valor"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        class="h-9 w-36"
+                        @input="parcelasEditadasManualmente = true"
+                      />
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </Card>
         </div>
 
+        <!-- ABA 3: REVISÃO -->
         <div v-if="activeTab === 'revisao'" class="space-y-5">
           <div>
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
@@ -1050,7 +1076,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900/60">
+            <Card size="sm">
               <p class="text-xs text-gray-500 dark:text-gray-400">Cliente</p>
               <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
                 {{
@@ -1059,31 +1085,31 @@ onBeforeUnmount(() => {
                     : form.cliente_id ? `#${form.cliente_id}` : '—'
                 }}
               </p>
-            </div>
+            </Card>
 
-            <div class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900/60">
+            <Card size="sm">
               <p class="text-xs text-gray-500 dark:text-gray-400">Valor principal</p>
               <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
                 R$ {{ (Number(form.valor_principal) || 0).toFixed(2) }}
               </p>
-            </div>
+            </Card>
 
-            <div class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900/60">
+            <Card size="sm">
               <p class="text-xs text-gray-500 dark:text-gray-400">Valor médio da parcela</p>
               <p class="mt-1 text-sm font-semibold text-gray-900 dark:text-white">
                 R$ {{ valorParcelaResumo.toFixed(2) }}
               </p>
-            </div>
+            </Card>
 
-            <div class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900/60">
+            <Card size="sm">
               <p class="text-xs text-gray-500 dark:text-gray-400">Total estimado</p>
               <p class="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
                 R$ {{ valorTotalResumo.toFixed(2) }}
               </p>
-            </div>
+            </Card>
           </div>
 
-          <div class="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900/40">
+          <Card class="p-0 overflow-hidden">
             <dl class="divide-y divide-gray-100 text-sm dark:divide-gray-800">
               <div class="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-3">
                 <dt class="text-gray-500 dark:text-gray-400">Taxa de juros</dt>
@@ -1131,9 +1157,9 @@ onBeforeUnmount(() => {
                 </dd>
               </div>
             </dl>
-          </div>
+          </Card>
 
-          <div class="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900/40">
+          <Card class="p-0 overflow-hidden">
             <div class="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-gray-900 dark:border-gray-800 dark:text-white">
               Parcelas ({{ payloadPreview.parcelas.length }})
             </div>
@@ -1189,10 +1215,10 @@ onBeforeUnmount(() => {
                 </tbody>
               </table>
             </div>
-          </div>
+          </Card>
         </div>
 
-        <div class="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t pt-5">
+        <div class="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-gray-200 dark:border-gray-800 pt-5">
           <Button
             v-if="activeTab !== 'dados'"
             type="button"
@@ -1209,6 +1235,7 @@ onBeforeUnmount(() => {
             <Button
               v-if="activeTab !== 'revisao'"
               type="button"
+              variant="default"
               class="w-full sm:w-auto cursor-pointer"
               :disabled="isSubmitting"
               @click="proximaAba"
@@ -1219,6 +1246,7 @@ onBeforeUnmount(() => {
             <Button
               v-else
               type="submit"
+              variant="default"
               class="w-full sm:w-auto cursor-pointer"
               :disabled="isSubmitting"
             >
