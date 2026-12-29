@@ -70,11 +70,11 @@ async function handleLogout() {
 }
 
 const route = useRoute()
-const { open, isMobile, isHovered } = useSidebar()
+const { open, isMobile } = useSidebar()
 
 const pathname = computed(() => route.path)
 
-const showContent = computed(() => open.value || isHovered.value || isMobile.value)
+const showContent = computed(() => open.value || isMobile.value)
 
 const openSubmenu = ref<{ type: MenuType; index: number } | null>(
   findMatchingSubmenu(pathname.value),
@@ -114,7 +114,6 @@ const handleSubmenuToggle = (index: number, menuType: MenuType) => {
           />
         </div>
       </nav>
-      <!-- <SidebarWidget v-if="showContent" /> -->
     </SidebarContent>
 
     <div data-slot="sidebar-footer" class="mt-auto space-y-3 border-t px-5 py-4">

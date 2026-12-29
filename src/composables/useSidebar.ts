@@ -17,7 +17,7 @@ export interface SidebarContextType {
   setOpenMobile: (open: boolean) => void
   /** viewport is below the xl breakpoint */
   isMobile: Ref<boolean>
-  isHovered: Ref<boolean>
+  isHovered: ComputedRef<boolean>
   setIsHovered: (isHovered: boolean) => void
   toggleSidebar: () => void
 
@@ -45,7 +45,7 @@ export function useSidebarProvider(defaultOpen = true) {
   const open = ref(readSidebarCookie(defaultOpen))
   const openMobile = ref(false)
   const isMobile = ref(false)
-  const isHovered = ref(false)
+  const isHovered = computed(() => false)
   const isCompact = ref(false)
   const activeItem = ref<string | null>(null)
   const openSubmenu = ref<string | null>(null)
@@ -62,7 +62,6 @@ export function useSidebarProvider(defaultOpen = true) {
 
   const setOpen = (value: boolean) => {
     open.value = value
-    // This sets the cookie to keep the sidebar state.
     document.cookie = `${SIDEBAR_COOKIE_NAME}=${value}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
   }
 
@@ -70,7 +69,6 @@ export function useSidebarProvider(defaultOpen = true) {
     openMobile.value = value
   }
 
-  // Helper to toggle the sidebar.
   const toggleSidebar = () => {
     if (isMobile.value) {
       setOpenMobile(!openMobile.value)
@@ -83,8 +81,8 @@ export function useSidebarProvider(defaultOpen = true) {
     setOpenMobile(!openMobile.value)
   }
 
-  const setIsHovered = (value: boolean) => {
-    isHovered.value = value
+  const setIsHovered = (_value: boolean) => {
+    // Expansão por hover desativada: só muda no clique do botão de expandir
   }
 
   const setActiveItem = (item: string | null) => {
@@ -95,7 +93,6 @@ export function useSidebarProvider(defaultOpen = true) {
     openSubmenu.value = openSubmenu.value === item ? null : item
   }
 
-  // Adds a keyboard shortcut to toggle the sidebar.
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
       event.preventDefault()
@@ -109,7 +106,6 @@ export function useSidebarProvider(defaultOpen = true) {
     handleResize()
     window.addEventListener('resize', handleResize)
     window.addEventListener('keydown', handleKeyDown)
-    // Close mobile sidebar on route change
     removeAfterEach = router.afterEach(() => {
       openMobile.value = false
     })

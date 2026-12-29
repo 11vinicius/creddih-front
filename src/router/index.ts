@@ -33,6 +33,22 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/whatsapp',
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: '',
+          name: 'servicosWhatsapp',
+          component: () => import('../views/Whatsapp/Servicos.vue'),
+        },
+        {
+          path: 'cobranca',
+          name: 'cobranca',
+          component: () => import('../views/Whatsapp/Cobrancas.vue'),
+        },
+      ],
+    },
+    {
       path: '/cliente',
       meta: { requiresAuth: true },
       children: [

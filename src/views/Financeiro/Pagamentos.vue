@@ -77,18 +77,6 @@ const dataReferencia = ref(hojeISO())
 const totalRecebidoApi = ref(0)
 const pagamentos = ref<PagamentoItem[]>([])
 
-const ciclarTema = () => {
-  const ordem: Theme[] = ['light', 'dark', 'auto']
-  const atual = ordem.indexOf(theme.value)
-  setTheme(ordem[(atual + 1) % ordem.length])
-}
-
-const rotuloTema = computed(() => {
-  if (theme.value === 'auto') {
-    return isDarkMode.value ? 'Tema: Auto (Escuro)' : 'Tema: Auto (Claro)'
-  }
-  return isDarkMode.value ? 'Tema: Escuro' : 'Tema: Claro'
-})
 
 const formatarMoeda = (valor: number) =>
   new Intl.NumberFormat('pt-BR', {
@@ -297,16 +285,7 @@ onMounted(() => {
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              class="rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              :aria-pressed="isDarkMode"
-              @click="ciclarTema"
-              @contextmenu.prevent="toggleTheme"
-            >
-              {{ rotuloTema }}
-            </Button>
+           
 
             <Button
               variant="outline"
