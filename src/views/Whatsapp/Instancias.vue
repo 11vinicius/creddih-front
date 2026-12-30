@@ -21,6 +21,7 @@ interface UserContactItem {
   user_id: number
   whatsapp: string | null
   whatsapp_instance?: string | null
+  line_id?: number | null
   status?: SessionStatus | string | null
 }
 
@@ -30,35 +31,23 @@ interface LineSessionItem {
   phone_e164?: string | null
   session_key?: string | null
   status?: SessionStatus | string | null
+  qr?: string | null
 }
 
-interface ConnectResponse {
-  whatsapp_instance?: string
+interface LineActionResponse {
   status?: SessionStatus
   qr_data_url?: string | null
   qr?: string | null
+  error?: string | null
+  whatsapp_instance?: string
   line?: LineSessionItem
   data?: {
-    whatsapp_instance?: string
     status?: SessionStatus
     qr_data_url?: string | null
     qr?: string | null
+    error?: string | null
+    whatsapp_instance?: string
     line?: LineSessionItem
-  }
-}
-
-interface StatusResponse {
-  status?: SessionStatus
-  qr_data_url?: string | null
-  qr?: string | null
-  whatsapp_instance?: string
-  phone?: string | null
-  data?: {
-    status?: SessionStatus
-    qr_data_url?: string | null
-    qr?: string | null
-    whatsapp_instance?: string
-    phone?: string | null
   }
 }
 
@@ -78,6 +67,7 @@ const isDark = computed(() => {
 })
 
 const contacts = ref<UserContactItem[]>([])
+const linesMap = ref<Record<string, number>>({})
 const loading = ref(false)
 const connectingId = ref<number | null>(null)
 const deletingId = ref<number | null>(null)
@@ -94,6 +84,8 @@ const qrDataUrl = ref<string | null>(null)
 const qrStatus = ref<SessionStatus>('starting')
 const qrError = ref<string | null>(null)
 let pollTimer: ReturnType<typeof setInterval> | null = null
+let pollAttempts = 0
+const MAX_POLL_ATTEMPTS = 24 // ~60s a cada 2500ms
 
 function maskPhone(value: string | null | undefined): string {
   if (!value) return ''
@@ -114,7 +106,13 @@ function formatPhone(phone: string | null | undefined): string {
 function extractItems<T>(payload: any): T[] {
   if (!payload) return []
   if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload.lines)) return payload.lines
+  if (Array.isArray(payload.data?.lines)) return payload.data.lines
+  if (Array.isArray(payload.data?.data)) return payload.data.data
   if (Array.isArray(payload.data)) return payload.data
+  if (payload.line && typeof payload.line === 'object' && 'id' in payload.line) {
+    return [payload.line as T]
+  }
   if (payload.data && typeof payload.data === 'object' && 'id' in payload.data) {
     return [payload.data as T]
   }
@@ -135,6 +133,7 @@ function stopPolling() {
     clearInterval(pollTimer)
     pollTimer = null
   }
+  pollAttempts = 0
 }
 
 function closeQrModal() {
@@ -164,13 +163,35 @@ const filteredContacts = computed(() => {
   })
 })
 
+function indexLines(lines: LineSessionItem[]) {
+  const map: Record<string, number> = {}
+  for (const line of lines) {
+    if (line.session_key) map[`key:${line.session_key}`] = line.id
+    const phoneDigits = (line.phone_e164 || '').replace(/\D/g, '')
+    if (phoneDigits) map[`phone:${phoneDigits}`] = line.id
+  }
+  linesMap.value = map
+}
+
 async function fetchContacts() {
   loading.value = true
   errorMessage.value = null
 
   try {
-    const { data } = await api.get('/user-contacts')
-    contacts.value = extractItems<UserContactItem>(data)
+    const [contactsRes, linesRes] = await Promise.allSettled([
+      api.get('/user-contacts'),
+      api.get('/lines'),
+    ])
+
+    if (contactsRes.status === 'fulfilled') {
+      contacts.value = extractItems<UserContactItem>(contactsRes.value.data)
+    } else {
+      throw contactsRes.reason
+    }
+
+    if (linesRes.status === 'fulfilled') {
+      indexLines(extractItems<LineSessionItem>(linesRes.value.data))
+    }
   } catch (err: any) {
     errorMessage.value =
       err?.response?.data?.message || 'Não foi possível carregar os contatos.'
@@ -179,61 +200,112 @@ async function fetchContacts() {
   }
 }
 
-async function resolveLineId(contact: UserContactItem): Promise<number | null> {
-  const { data } = await api.get('/lines')
-  const lines = extractItems<LineSessionItem>(data)
-
+function getKnownLineId(contact: UserContactItem): number | null {
+  if (contact.line_id) return contact.line_id
+  const key = contact.whatsapp_instance || `contact-${contact.id}`
+  if (linesMap.value[`key:${key}`]) return linesMap.value[`key:${key}`]
   const digits = (contact.whatsapp || '').replace(/\D/g, '')
-  const match = lines.find(
-    (l) =>
-      (contact.whatsapp_instance && l.session_key === contact.whatsapp_instance) ||
-      (digits && (l.phone_e164 || '').replace(/\D/g, '') === digits)
-  )
-
-  if (match) return match.id
-
-  const { data: created } = await api.post('/lines', {
-    label: `Contato #${contact.id}`,
-    phone_e164: digits || `contact-${contact.id}`,
-    session_key: contact.whatsapp_instance || `contact-${contact.id}`,
-  })
-
-  return created?.data?.id ?? created?.id ?? null
+  if (digits && linesMap.value[`phone:${digits}`]) return linesMap.value[`phone:${digits}`]
+  return null
 }
 
-async function checkQrStatusOnce(contact: UserContactItem, lineId: number) {
-  refreshingQr.value = true
-  qrError.value = null
+function applyLinePayload(contact: UserContactItem, rawData: LineActionResponse) {
+  const linePayload = rawData?.line ?? rawData?.data?.line ?? rawData?.data ?? rawData
+  const lineObj = linePayload as LineSessionItem
+  const instanceKey =
+    lineObj?.session_key ??
+    rawData?.whatsapp_instance ??
+    rawData?.data?.whatsapp_instance
+
+  if (lineObj?.id) {
+    contact.line_id = lineObj.id
+    activeLineId.value = lineObj.id
+  }
+
+  if (instanceKey) {
+    contact.whatsapp_instance = instanceKey
+    if (lineObj?.id) {
+      linesMap.value[`key:${instanceKey}`] = lineObj.id
+    }
+  }
+
+  const nextStatus = (
+    lineObj?.status ??
+    rawData?.status ??
+    rawData?.data?.status ??
+    'starting'
+  ) as SessionStatus
+
+  qrStatus.value = nextStatus
+
+  const qrRaw =
+    rawData?.qr_data_url ??
+    rawData?.data?.qr_data_url ??
+    rawData?.qr ??
+    rawData?.data?.qr ??
+    lineObj?.qr ??
+    null
+
+  const normalizedQr = normalizeQrImage(qrRaw)
+  if (normalizedQr) {
+    qrDataUrl.value = normalizedQr
+  }
+
+  const payloadError = rawData?.error ?? rawData?.data?.error
+  if (payloadError && nextStatus !== 'connected') {
+    qrError.value = payloadError
+  }
+}
+
+async function checkQrStatusOnce(
+  contact: UserContactItem,
+  lineId: number,
+  silent = false
+) {
+  if (!silent) {
+    refreshingQr.value = true
+    qrError.value = null
+  }
 
   try {
-    const { data } = await api.get<StatusResponse>(`/lines/${lineId}/status`)
-    const payload = data?.data ?? data
+    const { data } = await api.get<LineActionResponse>(`/lines/${lineId}/status`)
+    applyLinePayload(contact, data)
 
-    if (payload?.whatsapp_instance) {
-      contact.whatsapp_instance = payload.whatsapp_instance
-    }
-
-    const nextStatus = (payload?.status || 'starting') as SessionStatus
-    qrStatus.value = nextStatus
-
-    const nextQr = normalizeQrImage(payload?.qr_data_url ?? payload?.qr)
-    if (nextQr) {
-      qrDataUrl.value = nextQr
-    }
-
-    if (nextStatus === 'connected') {
+    if (qrStatus.value === 'connected') {
       contact.status = 'connected'
       qrDataUrl.value = null
+      qrError.value = null
       stopPolling()
       feedbackMessage.value = `WhatsApp conectado para ${formatPhone(contact.whatsapp)}.`
       await fetchContacts()
     }
   } catch (err: any) {
-    qrError.value =
-      err?.response?.data?.message || 'Não foi possível atualizar o status do QR Code.'
+    if (!silent) {
+      qrError.value =
+        err?.response?.data?.message || 'Não foi possível atualizar o status do QR Code.'
+    }
   } finally {
-    refreshingQr.value = false
+    if (!silent) {
+      refreshingQr.value = false
+    }
   }
+}
+
+function startQrPolling(contact: UserContactItem, lineId: number) {
+  stopPolling()
+  pollTimer = setInterval(() => {
+    const currentStatus = qrStatus.value as SessionStatus
+    if (!qrModalOpen.value || currentStatus === 'connected') {
+      stopPolling()
+      return
+    }
+    pollAttempts += 1
+    if (pollAttempts > MAX_POLL_ATTEMPTS) {
+      stopPolling()
+      return
+    }
+    void checkQrStatusOnce(contact, lineId, true)
+  }, 2500)
 }
 
 async function connectContact(contact: UserContactItem) {
@@ -242,7 +314,6 @@ async function connectContact(contact: UserContactItem) {
   stopPolling()
   connectingId.value = contact.id
   activeContact.value = contact
-  activeLineId.value = null
   qrDataUrl.value = null
   qrStatus.value = 'starting'
   qrError.value = null
@@ -251,29 +322,24 @@ async function connectContact(contact: UserContactItem) {
   feedbackMessage.value = null
 
   try {
-    const lineId = await resolveLineId(contact)
+    const lineId = getKnownLineId(contact)
     if (!lineId) {
-      throw new Error('Não foi possível localizar ou criar a linha do WhatsApp.')
+      throw new Error('Linha não encontrada para este contato.')
     }
     activeLineId.value = lineId
 
-    const { data } = await api.post<ConnectResponse>(`/lines/${lineId}/connect`)
-    const payload = data?.data ?? data
-
-    const instanceKey = payload?.whatsapp_instance ?? payload?.line?.session_key
-    if (instanceKey) {
-      contact.whatsapp_instance = instanceKey
-    }
-
-    qrStatus.value = (payload?.status || payload?.line?.status || 'qr') as SessionStatus
-    qrDataUrl.value = normalizeQrImage(payload?.qr_data_url ?? payload?.qr)
+    // Uma única requisição principal de conexão
+    const { data } = await api.post<LineActionResponse>(`/lines/${lineId}/connect`)
+    applyLinePayload(contact, data)
 
     if (qrStatus.value === 'connected') {
       contact.status = 'connected'
+      qrDataUrl.value = null
       feedbackMessage.value = `WhatsApp conectado para ${formatPhone(contact.whatsapp)}.`
       await fetchContacts()
+    } else if (!qrDataUrl.value) {
+      startQrPolling(contact, lineId)
     }
-    // Sem polling automático ao abrir o modal: atualização apenas sob demanda (Atualizar QR)
   } catch (err: any) {
     const msg =
       err?.response?.data?.message ||
@@ -568,7 +634,7 @@ onBeforeUnmount(() => {
                 variant="outline"
                 class="w-full sm:w-auto"
                 :disabled="refreshingQr"
-                @click="checkQrStatusOnce(activeContact, activeLineId)"
+                @click="checkQrStatusOnce(activeContact, activeLineId, false)"
               >
                 <Icon
                   icon="lucide:refresh-cw"
