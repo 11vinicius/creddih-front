@@ -3,9 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table'
-import { api } from '@/services/api' // ajuste o caminho para o seu api.ts
-import { cn } from '@/utils/cn'
+import { api } from '@/services/api'
 import { Icon } from '@iconify/vue'
 
 interface PerfilGerente {
@@ -16,9 +14,6 @@ interface PerfilGerente {
   telefone: string | null
   documento: string | null
   cpf?: string | null
-  whatsapp?: string | null
-  chave_pix?: string | null
-  pix?: string | null
   observacoes: string | null
 }
 
@@ -28,10 +23,21 @@ interface GerenteItem {
   email: string
   ativo: boolean
   cpf?: string | null
-  whatsapp?: string | null
   documento?: string | null
-  chave_pix?: string | null
   perfil_gerente?: PerfilGerente | null
+}
+
+interface UserContactItem {
+  id: number
+  user_id: number
+  whatsapp: string | null
+  whatsapp_instance?: string | null
+}
+
+interface UserPixKeyItem {
+  id: number
+  user_id: number
+  chave_pix: string | null
 }
 
 interface UsuarioCompleto {
@@ -39,10 +45,7 @@ interface UsuarioCompleto {
   name: string
   email: string
   cpf?: string | null
-  whatsapp?: string | null
   documento?: string | null
-  chave_pix?: string | null
-  pix?: string | null
   owner_id: number | null
   ativo: boolean
   email_verified_at: string | null
@@ -55,52 +58,74 @@ interface UsuarioCompleto {
 
 const usuario = ref<UsuarioCompleto | null>(null)
 const gerentes = ref<GerenteItem[]>([])
+const userContacts = ref<UserContactItem[]>([])
+const userPixKeys = ref<UserPixKeyItem[]>([])
+
 const loading = ref(false)
-const salvando = ref(false)
 const salvandoUsuario = ref(false)
+const salvandoWhatsApp = ref(false)
+const salvandoPix = ref(false)
+const excluindoWhatsAppId = ref<number | null>(null)
+const excluindoPixId = ref<number | null>(null)
 const errorMessage = ref<string | null>(null)
 const feedbackMessage = ref<string | null>(null)
 
-const modalAdicionarAberto = ref(false)
 const modalEditarUsuarioAberto = ref(false)
-
-const formGerente = reactive({
-  name: '',
-  email: '',
-  password: '',
-  comissao_percentual: 15,
-  telefone: '',
-  documento: '',
-  observacoes: '',
-})
+const modalWhatsAppAberto = ref(false)
+const modalPixAberto = ref(false)
 
 const formUsuario = reactive({
   name: '',
   email: '',
   cpf: '',
-  whatsapp: '',
-  chave_pix: '',
   password: '',
 })
 
-const isAdmin = computed(() => {
-  const roles = usuario.value?.roles ?? []
-  return roles.includes('admin') && usuario.value?.owner_id === null
+const formWhatsApp = reactive({
+  whatsapp: '',
 })
 
+const formPix = reactive({
+  chave_pix: '',
+})
+
+function maskCpf(value: string | null | undefined): string {
+  if (!value) return ''
+  const digits = value.replace(/\D/g, '').slice(0, 11)
+  if (digits.length <= 3) return digits
+  if (digits.length <= 6) return digits.replace(/(\d{3})(\d+)/, '$1.$2')
+  if (digits.length <= 9) return digits.replace(/(\d{3})(\d{3})(\d+)/, '$1.$2.$3')
+  return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/, '$1.$2.$3-$4')
+}
+
+function maskPhone(value: string | null | undefined): string {
+  if (!value) return ''
+  const digits = value.replace(/\D/g, '').slice(0, 11)
+  if (digits.length === 0) return ''
+  if (digits.length <= 2) return `(${digits}`
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`
+  if (digits.length <= 10) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`
+  }
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`
+}
+
 function formatCpf(cpf: string | null | undefined): string {
-  if (!cpf) return '—'
-  const digits = cpf.replace(/\D/g, '')
-  if (digits.length !== 11) return cpf
-  return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
+  return maskCpf(cpf) || '—'
 }
 
 function formatPhone(phone: string | null | undefined): string {
-  if (!phone) return '—'
-  const digits = phone.replace(/\D/g, '')
-  if (digits.length === 11) return digits.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3')
-  if (digits.length === 10) return digits.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3')
-  return phone
+  return maskPhone(phone) || '—'
+}
+
+function onWhatsappInput(event: Event) {
+  const target = event.target as HTMLInputElement
+  formWhatsApp.whatsapp = maskPhone(target.value)
+}
+
+function onCpfInput(event: Event) {
+  const target = event.target as HTMLInputElement
+  formUsuario.cpf = maskCpf(target.value)
 }
 
 const cpfUsuario = computed(() => {
@@ -114,26 +139,34 @@ const cpfUsuario = computed(() => {
   )
 })
 
-const whatsappUsuario = computed(() => {
-  const u = usuario.value
-  return (
-    u?.whatsapp ||
-    u?.perfil_gerente?.whatsapp ||
-    u?.perfil_gerente?.telefone ||
-    null
-  )
+const whatsappResumo = computed(() => {
+  if (!userContacts.value.length) return '—'
+  const primeiro = formatPhone(userContacts.value[0]?.whatsapp)
+  return userContacts.value.length > 1
+    ? `${primeiro} (+${userContacts.value.length - 1})`
+    : primeiro
 })
 
-const chavePixUsuario = computed(() => {
-  const u = usuario.value
-  return (
-    u?.chave_pix ||
-    u?.pix ||
-    u?.perfil_gerente?.chave_pix ||
-    u?.perfil_gerente?.pix ||
-    null
-  )
+const chavePixResumo = computed(() => {
+  if (!userPixKeys.value.length) return '—'
+  const primeira = userPixKeys.value[0]?.chave_pix || '—'
+  return userPixKeys.value.length > 1
+    ? `${primeira} (+${userPixKeys.value.length - 1})`
+    : primeira
 })
+
+function extractItems<T>(payload: any): T[] {
+  if (!payload) return []
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload.data)) return payload.data
+  if (payload.data && typeof payload.data === 'object' && 'id' in payload.data) {
+    return [payload.data as T]
+  }
+  if (typeof payload === 'object' && 'id' in payload) {
+    return [payload as T]
+  }
+  return []
+}
 
 function statusBadgeClass(ativo: boolean): string {
   return ativo
@@ -141,24 +174,12 @@ function statusBadgeClass(ativo: boolean): string {
     : 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
 }
 
-function abrirModalAdicionar() {
-  errorMessage.value = null
-  modalAdicionarAberto.value = true
-}
-
-function fecharModalAdicionar() {
-  if (salvando.value) return
-  modalAdicionarAberto.value = false
-}
-
 function abrirModalEditarUsuario() {
   if (!usuario.value) return
   errorMessage.value = null
   formUsuario.name = usuario.value.name
   formUsuario.email = usuario.value.email
-  formUsuario.cpf = cpfUsuario.value ?? ''
-  formUsuario.whatsapp = whatsappUsuario.value ?? ''
-  formUsuario.chave_pix = chavePixUsuario.value ?? ''
+  formUsuario.cpf = maskCpf(cpfUsuario.value)
   formUsuario.password = ''
   modalEditarUsuarioAberto.value = true
 }
@@ -166,6 +187,43 @@ function abrirModalEditarUsuario() {
 function fecharModalEditarUsuario() {
   if (salvandoUsuario.value) return
   modalEditarUsuarioAberto.value = false
+}
+
+function abrirModalWhatsApp() {
+  errorMessage.value = null
+  formWhatsApp.whatsapp = ''
+  modalWhatsAppAberto.value = true
+}
+
+function fecharModalWhatsApp() {
+  if (salvandoWhatsApp.value) return
+  modalWhatsAppAberto.value = false
+}
+
+function abrirModalPix() {
+  errorMessage.value = null
+  formPix.chave_pix = ''
+  modalPixAberto.value = true
+}
+
+function fecharModalPix() {
+  if (salvandoPix.value) return
+  modalPixAberto.value = false
+}
+
+async function fetchContatoEPix() {
+  const [contactRes, pixRes] = await Promise.allSettled([
+    api.get('/user-contacts'),
+    api.get('/pix-keys'),
+  ])
+
+  if (contactRes.status === 'fulfilled') {
+    userContacts.value = extractItems<UserContactItem>(contactRes.value.data)
+  }
+
+  if (pixRes.status === 'fulfilled') {
+    userPixKeys.value = extractItems<UserPixKeyItem>(pixRes.value.data)
+  }
 }
 
 async function fetchConfiguracoes() {
@@ -184,6 +242,8 @@ async function fetchConfiguracoes() {
         gerentes.value = data.data ?? []
       }
     }
+
+    await fetchContatoEPix()
   } catch (err: any) {
     errorMessage.value =
       err?.response?.data?.message || 'Não foi possível carregar as configurações.'
@@ -204,8 +264,6 @@ async function salvarUsuario() {
       name: formUsuario.name.trim(),
       email: formUsuario.email.trim(),
       cpf: formUsuario.cpf.replace(/\D/g, '') || null,
-      whatsapp: formUsuario.whatsapp.replace(/\D/g, '') || null,
-      chave_pix: formUsuario.chave_pix.trim() || null,
     }
 
     if (formUsuario.password.trim()) {
@@ -237,80 +295,95 @@ async function salvarUsuario() {
   }
 }
 
-async function cadastrarGerente() {
-  salvando.value = true
+async function adicionarWhatsApp() {
+  salvandoWhatsApp.value = true
   errorMessage.value = null
   feedbackMessage.value = null
 
-  try {
-    await api.post('/gerentes', {
-      name: formGerente.name.trim(),
-      email: formGerente.email.trim(),
-      password: formGerente.password,
-      comissao_percentual: Number(formGerente.comissao_percentual),
-      telefone: formGerente.telefone.replace(/\D/g, '') || null,
-      documento: formGerente.documento.replace(/\D/g, '') || null,
-      observacoes: formGerente.observacoes.trim() || null,
-    })
-
-    feedbackMessage.value = 'Gerente cadastrado com sucesso.'
-    formGerente.name = ''
-    formGerente.email = ''
-    formGerente.password = ''
-    formGerente.comissao_percentual = 15
-    formGerente.telefone = ''
-    formGerente.documento = ''
-    formGerente.observacoes = ''
-    modalAdicionarAberto.value = false
-
-    await fetchConfiguracoes()
-  } catch (err: any) {
-    errorMessage.value =
-      err?.response?.data?.message || 'Erro ao cadastrar gerente.'
-  } finally {
-    salvando.value = false
-  }
-}
-
-async function alternarAtivo(gerente: GerenteItem) {
-  errorMessage.value = null
-  feedbackMessage.value = null
-
-  try {
-    if (gerente.ativo) {
-      await api.delete(`/gerentes/${gerente.id}`)
-      feedbackMessage.value = 'Gerente desativado com sucesso.'
-    } else {
-      await api.patch(`/gerentes/${gerente.id}`, { ativo: true })
-      feedbackMessage.value = 'Gerente reativado com sucesso.'
-    }
-
-    await fetchConfiguracoes()
-  } catch (err: any) {
-    errorMessage.value =
-      err?.response?.data?.message || 'Erro ao atualizar status do gerente.'
-  }
-}
-
-async function atualizarComissao(gerenteId: number, valor: string) {
-  errorMessage.value = null
-  feedbackMessage.value = null
-
-  const comissao = Number(valor)
-  if (Number.isNaN(comissao) || comissao < 0 || comissao > 100) {
-    errorMessage.value = 'Informe uma comissão válida entre 0 e 100.'
+  const whatsappDigits = formWhatsApp.whatsapp.replace(/\D/g, '')
+  if (!whatsappDigits) {
+    errorMessage.value = 'Informe um número de WhatsApp válido.'
+    salvandoWhatsApp.value = false
     return
   }
 
   try {
-    await api.patch(`/gerentes/${gerenteId}`, {
-      comissao_percentual: comissao,
-    })
-    feedbackMessage.value = 'Comissão atualizada com sucesso.'
-    await fetchConfiguracoes()
+    await api.post('/user-contacts', { whatsapp: whatsappDigits })
+    feedbackMessage.value = 'Número de WhatsApp adicionado com sucesso.'
+    formWhatsApp.whatsapp = ''
+    modalWhatsAppAberto.value = false
+    await fetchContatoEPix()
   } catch (err: any) {
     errorMessage.value =
-      err?.response?.data?.message || 'Erro ao atualizar comissão.'
+      err?.response?.data?.message || 'Erro ao adicionar WhatsApp.'
+  } finally {
+    salvandoWhatsApp.value = false
+  }
+}
+
+async function excluirWhatsApp(id: number) {
+  if (excluindoWhatsAppId.value !== null) return
+
+  excluindoWhatsAppId.value = id
+  errorMessage.value = null
+  feedbackMessage.value = null
+
+  try {
+    await api.delete(`/user-contacts/${id}`)
+    userContacts.value = userContacts.value.filter((item) => item.id !== id)
+    feedbackMessage.value = 'Número de WhatsApp excluído com sucesso.'
+    await fetchContatoEPix()
+  } catch (err: any) {
+    errorMessage.value =
+      err?.response?.data?.message || 'Erro ao excluir WhatsApp.'
+  } finally {
+    excluindoWhatsAppId.value = null
+  }
+}
+
+async function adicionarPix() {
+  salvandoPix.value = true
+  errorMessage.value = null
+  feedbackMessage.value = null
+
+  const chavePix = formPix.chave_pix.trim()
+  if (!chavePix) {
+    errorMessage.value = 'Informe uma chave PIX válida.'
+    salvandoPix.value = false
+    return
+  }
+
+  try {
+    await api.post('/pix-keys', { chave_pix: chavePix })
+    feedbackMessage.value = 'Chave PIX adicionada com sucesso.'
+    formPix.chave_pix = ''
+    modalPixAberto.value = false
+    await fetchContatoEPix()
+  } catch (err: any) {
+    errorMessage.value =
+      err?.response?.data?.message || 'Erro ao adicionar chave PIX.'
+  } finally {
+    salvandoPix.value = false
+  }
+}
+
+async function excluirPix(id: number) {
+  if (excluindoPixId.value !== null) return
+
+  excluindoPixId.value = id
+  errorMessage.value = null
+  feedbackMessage.value = null
+
+  try {
+    await api.delete(`/pix-keys/${id}`)
+    userPixKeys.value = userPixKeys.value.filter((item) => item.id !== id)
+    feedbackMessage.value = 'Chave PIX excluída com sucesso.'
+    await fetchContatoEPix()
+  } catch (err: any) {
+    errorMessage.value =
+      err?.response?.data?.message || 'Erro ao excluir chave PIX.'
+  } finally {
+    excluindoPixId.value = null
   }
 }
 
@@ -331,7 +404,7 @@ onMounted(() => {
             Configurações
           </h1>
           <p class="text-xs text-gray-500 sm:text-sm dark:text-gray-400">
-            Dados da conta, permissões e gestão de gerentes.
+            Dados da conta, permissões, números de WhatsApp e chaves PIX.
           </p>
         </div>
 
@@ -385,11 +458,11 @@ onMounted(() => {
         v-if="loading && !usuario"
         class="rounded-2xl border border-gray-200 bg-white px-4 py-10 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/3 dark:text-gray-400"
       >
-        Carregando configurações...
+        A carregar configurações...
       </div>
 
       <template v-else-if="usuario">
-        <!-- Dados do usuário -->
+        <!-- Dados da conta -->
         <div
           class="rounded-2xl border border-gray-200 bg-white p-4 sm:p-6 dark:border-gray-800 dark:bg-white/3"
         >
@@ -398,13 +471,15 @@ onMounted(() => {
               <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Dados da Conta</h2>
               <span class="font-mono text-xs text-gray-400">#{{ usuario.id }}</span>
             </div>
-            <div class="flex items-center gap-2">
+
+            <div class="flex flex-wrap items-center gap-2">
               <span
                 class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
                 :class="statusBadgeClass(usuario.ativo)"
               >
                 {{ usuario.ativo ? 'Ativo' : 'Inativo' }}
               </span>
+
               <Button
                 type="button"
                 variant="outline"
@@ -420,7 +495,7 @@ onMounted(() => {
 
           <div class="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Usuário</p>
+              <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Utilizador</p>
               <p class="mt-0.5 font-medium text-gray-800 dark:text-white/90">{{ usuario.name }}</p>
             </div>
 
@@ -436,12 +511,12 @@ onMounted(() => {
 
             <div>
               <p class="text-xs font-medium text-gray-500 dark:text-gray-400">WhatsApp</p>
-              <p class="mt-0.5 text-gray-800 dark:text-gray-200">{{ formatPhone(whatsappUsuario) }}</p>
+              <p class="mt-0.5 text-gray-800 dark:text-gray-200">{{ whatsappResumo }}</p>
             </div>
 
             <div>
               <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Chave PIX</p>
-              <p class="mt-0.5 text-gray-800 dark:text-gray-200">{{ chavePixUsuario || '—' }}</p>
+              <p class="mt-0.5 text-gray-800 dark:text-gray-200">{{ chavePixResumo }}</p>
             </div>
 
             <div>
@@ -457,21 +532,269 @@ onMounted(() => {
               </div>
               <p v-else class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">—</p>
             </div>
-
-            <div v-if="usuario.perfil_gerente">
-              <p class="text-xs font-medium text-gray-500 dark:text-gray-400">Comissão vinculada</p>
-              <p class="mt-0.5 font-medium text-gray-800 dark:text-white/90">
-                {{ usuario.perfil_gerente.comissao_percentual }}%
-              </p>
-            </div>
           </div>
         </div>
 
-        <!-- Gerentes (apenas admin) -->
-        
+        <!-- Seções separadas: Números (user_contacts) e Chaves PIX (user_pix_keys) -->
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <!-- Listagem Números de WhatsApp -->
+          <div
+            class="rounded-2xl border border-gray-200 bg-white p-4 sm:p-6 dark:border-gray-800 dark:bg-white/3"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3.5 dark:border-gray-800">
+              <div>
+                <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Números de WhatsApp</h2>
+                <p class="text-xs text-gray-500 dark:text-gray-400">Tabela user_contacts</p>
+              </div>
+              <Button type="button" size="sm" @click="abrirModalWhatsApp">
+                <Icon icon="lucide:plus" class="h-4 w-4" />
+                Adicionar
+              </Button>
+            </div>
+
+            <div v-if="userContacts.length" class="mt-4 space-y-2.5">
+              <div
+                v-for="item in userContacts"
+                :key="item.id"
+                class="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-slate-50/70 px-4 py-3 dark:border-gray-800 dark:bg-white/5"
+              >
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-gray-800 dark:text-white/90">
+                    {{ formatPhone(item.whatsapp) }}
+                  </p>
+                  <p class="font-mono text-[11px] text-gray-400">#{{ item.id }}</p>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  :disabled="excluindoWhatsAppId === item.id"
+                  @click="excluirWhatsApp(item.id)"
+                >
+                  <Icon
+                    :icon="excluindoWhatsAppId === item.id ? 'lucide:loader-2' : 'lucide:trash-2'"
+                    class="h-4 w-4"
+                    :class="{ 'animate-spin': excluindoWhatsAppId === item.id }"
+                  />
+                  {{ excluindoWhatsAppId === item.id ? 'A excluir...' : 'Excluir' }}
+                </Button>
+              </div>
+            </div>
+
+            <div
+              v-else
+              class="mt-4 rounded-xl border border-dashed border-gray-200 px-4 py-6 text-center text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400"
+            >
+              Nenhum número de WhatsApp registado.
+            </div>
+          </div>
+
+          <!-- Listagem Chaves PIX -->
+          <div
+            class="rounded-2xl border border-gray-200 bg-white p-4 sm:p-6 dark:border-gray-800 dark:bg-white/3"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3.5 dark:border-gray-800">
+              <div>
+                <h2 class="text-base font-semibold text-gray-800 dark:text-white/90">Chaves PIX</h2>
+                <p class="text-xs text-gray-500 dark:text-gray-400">Tabela user_pix_keys</p>
+              </div>
+              <Button type="button" variant="outline" size="sm" @click="abrirModalPix">
+                <Icon icon="lucide:plus" class="h-4 w-4" />
+                Adicionar
+              </Button>
+            </div>
+
+            <div v-if="userPixKeys.length" class="mt-4 space-y-2.5">
+              <div
+                v-for="item in userPixKeys"
+                :key="item.id"
+                class="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-slate-50/70 px-4 py-3 dark:border-gray-800 dark:bg-white/5"
+              >
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-medium text-gray-800 dark:text-white/90">
+                    {{ item.chave_pix || '—' }}
+                  </p>
+                  <p class="font-mono text-[11px] text-gray-400">#{{ item.id }}</p>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  :disabled="excluindoPixId === item.id"
+                  @click="excluirPix(item.id)"
+                >
+                  <Icon
+                    :icon="excluindoPixId === item.id ? 'lucide:loader-2' : 'lucide:trash-2'"
+                    class="h-4 w-4"
+                    :class="{ 'animate-spin': excluindoPixId === item.id }"
+                  />
+                  {{ excluindoPixId === item.id ? 'A excluir...' : 'Excluir' }}
+                </Button>
+              </div>
+            </div>
+
+            <div
+              v-else
+              class="mt-4 rounded-xl border border-dashed border-gray-200 px-4 py-6 text-center text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400"
+            >
+              Nenhuma chave PIX registada.
+            </div>
+          </div>
+        </div>
       </template>
 
-      <!-- Modal Editar Dados do Usuário -->
+      <!-- Modal Adicionar Número de WhatsApp (user_contacts) -->
+      <div
+        v-if="modalWhatsAppAberto"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
+        @click.self="fecharModalWhatsApp"
+      >
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-md sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900">
+          <div class="flex shrink-0 items-start justify-between border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
+            <div>
+              <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">
+                Adicionar número de WhatsApp
+              </h2>
+              <p class="text-sm text-gray-500 dark:text-gray-400">
+                Guarda na tabela user_contacts.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              title="Fechar"
+              aria-label="Fechar"
+              @click="fecharModalWhatsApp"
+            >
+              <Icon icon="lucide:x" class="h-4 w-4" />
+            </Button>
+          </div>
+
+          <form class="flex flex-1 flex-col justify-between overflow-y-auto" @submit.prevent="adicionarWhatsApp">
+            <div class="space-y-4 px-5 py-4 sm:px-6">
+              <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
+                  Número de WhatsApp
+                </label>
+                <Input
+                  :model-value="formWhatsApp.whatsapp"
+                  type="tel"
+                  inputmode="numeric"
+                  maxlength="15"
+                  class="text-base"
+                  placeholder="(65) 99999-9999"
+                  @input="onWhatsappInput"
+                />
+              </div>
+            </div>
+
+            <div class="flex shrink-0 items-center justify-end gap-2 border-t border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                :disabled="salvandoWhatsApp"
+                class="flex-1 sm:flex-initial"
+                @click="fecharModalWhatsApp"
+              >
+                <Icon icon="lucide:x" class="h-4 w-4" />
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                :disabled="salvandoWhatsApp"
+                class="flex-1 sm:flex-initial"
+              >
+                <Icon
+                  :icon="salvandoWhatsApp ? 'lucide:loader-2' : 'lucide:check'"
+                  class="h-4 w-4"
+                  :class="{ 'animate-spin': salvandoWhatsApp }"
+                />
+                {{ salvandoWhatsApp ? 'A adicionar...' : 'Adicionar' }}
+              </Button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal Adicionar Chave PIX (user_pix_keys) -->
+      <div
+        v-if="modalPixAberto"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
+        @click.self="fecharModalPix"
+      >
+        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-md sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900">
+          <div class="flex shrink-0 items-start justify-between border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
+            <div>
+              <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">
+                Adicionar chave PIX
+              </h2>
+              <p class="text-sm text-gray-500 dark:text-gray-400">
+                Guarda na tabela user_pix_keys.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              title="Fechar"
+              aria-label="Fechar"
+              @click="fecharModalPix"
+            >
+              <Icon icon="lucide:x" class="h-4 w-4" />
+            </Button>
+          </div>
+
+          <form class="flex flex-1 flex-col justify-between overflow-y-auto" @submit.prevent="adicionarPix">
+            <div class="space-y-4 px-5 py-4 sm:px-6">
+              <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
+                  Chave PIX
+                </label>
+                <Input
+                  v-model="formPix.chave_pix"
+                  type="text"
+                  class="text-base"
+                  placeholder="CPF, e-mail, telefone ou chave aleatória"
+                />
+              </div>
+            </div>
+
+            <div class="flex shrink-0 items-center justify-end gap-2 border-t border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                :disabled="salvandoPix"
+                class="flex-1 sm:flex-initial"
+                @click="fecharModalPix"
+              >
+                <Icon icon="lucide:x" class="h-4 w-4" />
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                :disabled="salvandoPix"
+                class="flex-1 sm:flex-initial"
+              >
+                <Icon
+                  :icon="salvandoPix ? 'lucide:loader-2' : 'lucide:check'"
+                  class="h-4 w-4"
+                  :class="{ 'animate-spin': salvandoPix }"
+                />
+                {{ salvandoPix ? 'A adicionar...' : 'Adicionar' }}
+              </Button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal Editar Dados do Utilizador -->
       <div
         v-if="modalEditarUsuarioAberto"
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
@@ -482,7 +805,7 @@ onMounted(() => {
             <div>
               <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">Editar dados da conta</h2>
               <p class="text-sm text-gray-500 dark:text-gray-400">
-                Atualize suas informações pessoais, WhatsApp e chave PIX.
+                Atualize as suas informações pessoais e palavra-passe.
               </p>
             </div>
             <Button
@@ -501,42 +824,37 @@ onMounted(() => {
             <div class="grid grid-cols-1 gap-4 px-5 py-4 sm:grid-cols-2 sm:px-6">
               <div>
                 <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Nome</label>
-                <Input v-model="formUsuario.name" type="text" required />
+                <Input v-model="formUsuario.name" type="text" required class="text-base" />
               </div>
 
               <div>
                 <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">E-mail</label>
-                <Input v-model="formUsuario.email" type="email" required />
-              </div>
-
-              <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">CPF</label>
-                <Input v-model="formUsuario.cpf" type="text" placeholder="000.000.000-00" />
-              </div>
-
-              <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">WhatsApp</label>
-                <Input v-model="formUsuario.whatsapp" type="tel" placeholder="(65) 99999-9999" />
+                <Input v-model="formUsuario.email" type="email" required class="text-base" />
               </div>
 
               <div class="sm:col-span-2">
-                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Chave PIX</label>
+                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">CPF</label>
                 <Input
-                  v-model="formUsuario.chave_pix"
+                  :model-value="formUsuario.cpf"
                   type="text"
-                  placeholder="E-mail, CPF, telefone ou chave aleatória"
+                  inputmode="numeric"
+                  maxlength="14"
+                  placeholder="000.000.000-00"
+                  class="text-base"
+                  @input="onCpfInput"
                 />
               </div>
 
               <div class="sm:col-span-2">
                 <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
-                  Nova senha (opcional)
+                  Nova palavra-passe (opcional)
                 </label>
                 <Input
                   v-model="formUsuario.password"
                   type="password"
                   minlength="8"
-                  placeholder="Deixe em branco para manter a senha atual"
+                  class="text-base"
+                  placeholder="Deixe em branco para manter a palavra-passe atual"
                 />
               </div>
             </div>
@@ -564,119 +882,12 @@ onMounted(() => {
                   class="h-4 w-4"
                   :class="{ 'animate-spin': salvandoUsuario }"
                 />
-                {{ salvandoUsuario ? 'Salvando...' : 'Salvar alterações' }}
+                {{ salvandoUsuario ? 'A guardar...' : 'Guardar alterações' }}
               </Button>
             </div>
           </form>
         </div>
       </div>
-
-      <!-- Modal Adicionar Gerente -->
-      <!-- <div
-        v-if="modalAdicionarAberto"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4"
-        @click.self="fecharModalAdicionar"
-      >
-        <div class="flex h-dvh w-screen max-w-none flex-col overflow-hidden rounded-none border border-gray-200 bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-2xl dark:border-gray-800 dark:bg-gray-900">
-          <div class="flex shrink-0 items-start justify-between border-b border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
-            <div>
-              <h2 class="text-lg font-semibold text-gray-800 dark:text-white/90">Adicionar gerente</h2>
-              <p class="text-sm text-gray-500 dark:text-gray-400">
-                Cria o acesso do gerente vinculado à sua conta com percentual de comissão.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              title="Fechar"
-              aria-label="Fechar"
-              @click="fecharModalAdicionar"
-            >
-              <Icon icon="lucide:x" class="h-4 w-4" />
-            </Button>
-          </div>
-
-          <form class="flex flex-1 flex-col justify-between overflow-y-auto" @submit.prevent="cadastrarGerente">
-            <div class="grid grid-cols-1 gap-4 px-5 py-4 sm:grid-cols-2 sm:px-6">
-              <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Nome</label>
-                <Input v-model="formGerente.name" type="text" required placeholder="Nome completo" />
-              </div>
-
-              <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">E-mail</label>
-                <Input v-model="formGerente.email" type="email" required placeholder="gerente@exemplo.com" />
-              </div>
-
-              <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Senha</label>
-                <Input
-                  v-model="formGerente.password"
-                  type="password"
-                  required
-                  minlength="8"
-                  placeholder="Mínimo 8 caracteres"
-                />
-              </div>
-
-              <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Comissão (%)</label>
-                <Input
-                  v-model.number="formGerente.comissao_percentual"
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  max="100"
-                  required
-                />
-              </div>
-
-              <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Telefone</label>
-                <Input v-model="formGerente.telefone" type="text" placeholder="65999999999" />
-              </div>
-
-              <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Documento / CPF</label>
-                <Input v-model="formGerente.documento" type="text" placeholder="12345678900" />
-              </div>
-
-              <div class="sm:col-span-2">
-                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">Observações</label>
-                <Input v-model="formGerente.observacoes" type="text" placeholder="Ex.: Gerente da região norte" />
-              </div>
-            </div>
-
-            <div class="flex shrink-0 items-center justify-end gap-2 border-t border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                :disabled="salvando"
-                class="flex-1 sm:flex-initial"
-                @click="fecharModalAdicionar"
-              >
-                <Icon icon="lucide:x" class="h-4 w-4" />
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                :disabled="salvando"
-                class="flex-1 sm:flex-initial"
-              >
-                <Icon
-                  :icon="salvando ? 'lucide:loader-2' : 'lucide:check'"
-                  class="h-4 w-4"
-                  :class="{ 'animate-spin': salvando }"
-                />
-                {{ salvando ? 'Salvando...' : 'Salvar gerente' }}
-              </Button>
-            </div>
-          </form>
-        </div>
-      </div> -->
     </div>
   </AdminLayout>
 </template>
