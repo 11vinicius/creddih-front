@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Icon } from '@iconify/vue'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
 import { Button } from '@/components/ui/button'
@@ -12,21 +12,88 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { api } from '@/services/api'
+import { useTheme, type ThemeContext } from '@/composables/useTheme'
+
+type SessionStatus = 'disconnected' | 'starting' | 'qr' | 'connected'
 
 interface UserContactItem {
   id: number
   user_id: number
   whatsapp: string | null
   whatsapp_instance?: string | null
+  status?: SessionStatus | string | null
 }
+
+interface LineSessionItem {
+  id: number
+  label?: string
+  phone_e164?: string | null
+  session_key?: string | null
+  status?: SessionStatus | string | null
+}
+
+interface ConnectResponse {
+  whatsapp_instance?: string
+  status?: SessionStatus
+  qr_data_url?: string | null
+  qr?: string | null
+  line?: LineSessionItem
+  data?: {
+    whatsapp_instance?: string
+    status?: SessionStatus
+    qr_data_url?: string | null
+    qr?: string | null
+    line?: LineSessionItem
+  }
+}
+
+interface StatusResponse {
+  status?: SessionStatus
+  qr_data_url?: string | null
+  qr?: string | null
+  whatsapp_instance?: string
+  phone?: string | null
+  data?: {
+    status?: SessionStatus
+    qr_data_url?: string | null
+    qr?: string | null
+    whatsapp_instance?: string
+    phone?: string | null
+  }
+}
+
+let themeContext: ThemeContext | null = null
+try {
+  themeContext = useTheme()
+} catch {
+  themeContext = null
+}
+
+const isDark = computed(() => {
+  if (themeContext) return themeContext.isDarkMode.value
+  if (typeof document !== 'undefined') {
+    return document.documentElement.classList.contains('dark')
+  }
+  return false
+})
 
 const contacts = ref<UserContactItem[]>([])
 const loading = ref(false)
 const connectingId = ref<number | null>(null)
 const deletingId = ref<number | null>(null)
+const refreshingQr = ref(false)
 const search = ref('')
 const errorMessage = ref<string | null>(null)
 const feedbackMessage = ref<string | null>(null)
+
+// Estado do modal de QR Code
+const qrModalOpen = ref(false)
+const activeContact = ref<UserContactItem | null>(null)
+const activeLineId = ref<number | null>(null)
+const qrDataUrl = ref<string | null>(null)
+const qrStatus = ref<SessionStatus>('starting')
+const qrError = ref<string | null>(null)
+let pollTimer: ReturnType<typeof setInterval> | null = null
 
 function maskPhone(value: string | null | undefined): string {
   if (!value) return ''
@@ -55,6 +122,31 @@ function extractItems<T>(payload: any): T[] {
     return [payload as T]
   }
   return []
+}
+
+function normalizeQrImage(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  if (raw.startsWith('data:image')) return raw
+  return `data:image/png;base64,${raw}`
+}
+
+function stopPolling() {
+  if (pollTimer !== null) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+function closeQrModal() {
+  stopPolling()
+  qrModalOpen.value = false
+  qrError.value = null
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && qrModalOpen.value) {
+    closeQrModal()
+  }
 }
 
 const filteredContacts = computed(() => {
@@ -87,22 +179,109 @@ async function fetchContacts() {
   }
 }
 
+async function resolveLineId(contact: UserContactItem): Promise<number | null> {
+  const { data } = await api.get('/lines')
+  const lines = extractItems<LineSessionItem>(data)
+
+  const digits = (contact.whatsapp || '').replace(/\D/g, '')
+  const match = lines.find(
+    (l) =>
+      (contact.whatsapp_instance && l.session_key === contact.whatsapp_instance) ||
+      (digits && (l.phone_e164 || '').replace(/\D/g, '') === digits)
+  )
+
+  if (match) return match.id
+
+  const { data: created } = await api.post('/lines', {
+    label: `Contato #${contact.id}`,
+    phone_e164: digits || `contact-${contact.id}`,
+    session_key: contact.whatsapp_instance || `contact-${contact.id}`,
+  })
+
+  return created?.data?.id ?? created?.id ?? null
+}
+
+async function checkQrStatusOnce(contact: UserContactItem, lineId: number) {
+  refreshingQr.value = true
+  qrError.value = null
+
+  try {
+    const { data } = await api.get<StatusResponse>(`/lines/${lineId}/status`)
+    const payload = data?.data ?? data
+
+    if (payload?.whatsapp_instance) {
+      contact.whatsapp_instance = payload.whatsapp_instance
+    }
+
+    const nextStatus = (payload?.status || 'starting') as SessionStatus
+    qrStatus.value = nextStatus
+
+    const nextQr = normalizeQrImage(payload?.qr_data_url ?? payload?.qr)
+    if (nextQr) {
+      qrDataUrl.value = nextQr
+    }
+
+    if (nextStatus === 'connected') {
+      contact.status = 'connected'
+      qrDataUrl.value = null
+      stopPolling()
+      feedbackMessage.value = `WhatsApp conectado para ${formatPhone(contact.whatsapp)}.`
+      await fetchContacts()
+    }
+  } catch (err: any) {
+    qrError.value =
+      err?.response?.data?.message || 'Não foi possível atualizar o status do QR Code.'
+  } finally {
+    refreshingQr.value = false
+  }
+}
+
 async function connectContact(contact: UserContactItem) {
   if (connectingId.value !== null || deletingId.value !== null) return
 
+  stopPolling()
   connectingId.value = contact.id
+  activeContact.value = contact
+  activeLineId.value = null
+  qrDataUrl.value = null
+  qrStatus.value = 'starting'
+  qrError.value = null
+  qrModalOpen.value = true
   errorMessage.value = null
   feedbackMessage.value = null
 
   try {
-    const { data } = await api.post(`/user-contacts/${contact.id}/connect`)
-    if (data?.whatsapp_instance) {
-      contact.whatsapp_instance = data.whatsapp_instance
+    const lineId = await resolveLineId(contact)
+    if (!lineId) {
+      throw new Error('Não foi possível localizar ou criar a linha do WhatsApp.')
     }
-    feedbackMessage.value = `Conexão iniciada para ${formatPhone(contact.whatsapp)}.`
+    activeLineId.value = lineId
+
+    const { data } = await api.post<ConnectResponse>(`/lines/${lineId}/connect`)
+    const payload = data?.data ?? data
+
+    const instanceKey = payload?.whatsapp_instance ?? payload?.line?.session_key
+    if (instanceKey) {
+      contact.whatsapp_instance = instanceKey
+    }
+
+    qrStatus.value = (payload?.status || payload?.line?.status || 'qr') as SessionStatus
+    qrDataUrl.value = normalizeQrImage(payload?.qr_data_url ?? payload?.qr)
+
+    if (qrStatus.value === 'connected') {
+      contact.status = 'connected'
+      feedbackMessage.value = `WhatsApp conectado para ${formatPhone(contact.whatsapp)}.`
+      await fetchContacts()
+    }
+    // Sem polling automático ao abrir o modal: atualização apenas sob demanda (Atualizar QR)
   } catch (err: any) {
-    errorMessage.value =
-      err?.response?.data?.message || 'Erro ao conectar contato.'
+    const msg =
+      err?.response?.data?.message ||
+      err?.message ||
+      'Erro ao gerar QR Code de conexão.'
+    qrStatus.value = 'disconnected'
+    qrError.value = msg
+    errorMessage.value = msg
   } finally {
     connectingId.value = null
   }
@@ -118,6 +297,11 @@ async function deleteContact(id: number) {
   try {
     await api.delete(`/user-contacts/${id}`)
     contacts.value = contacts.value.filter((item) => item.id !== id)
+    if (activeContact.value?.id === id) {
+      closeQrModal()
+      activeContact.value = null
+      activeLineId.value = null
+    }
     feedbackMessage.value = 'Contato excluído com sucesso.'
   } catch (err: any) {
     errorMessage.value =
@@ -133,6 +317,12 @@ watch(search, () => {
 
 onMounted(() => {
   fetchContacts()
+  window.addEventListener('keydown', handleKeydown)
+})
+
+onBeforeUnmount(() => {
+  stopPolling()
+  window.removeEventListener('keydown', handleKeydown)
 })
 </script>
 
@@ -214,7 +404,7 @@ onMounted(() => {
                 v-model="search"
                 type="text"
                 placeholder="Buscar por ID, número ou instância..."
-                class="h-9 w-full rounded-lg border border-gray-200 bg-white pr-3 pl-9 text-sm text-gray-800 outline-none focus:border-slate-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                class="h-9 w-full rounded-lg border border-gray-200 bg-white pr-3 pl-9 text-base text-gray-800 outline-none focus:border-slate-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
               />
             </div>
 
@@ -271,7 +461,7 @@ onMounted(() => {
                         @click="connectContact(contact)"
                       >
                         <Icon
-                          :icon="connectingId === contact.id ? 'lucide:loader-2' : 'lucide:plug'"
+                          :icon="connectingId === contact.id ? 'lucide:loader-2' : 'lucide:qr-code'"
                           class="h-4 w-4"
                           :class="{ 'animate-spin': connectingId === contact.id }"
                         />
@@ -300,6 +490,104 @@ onMounted(() => {
           </div>
         </CardContent>
       </Card>
+
+      <!-- Modal de QR Code do WhatsApp -->
+      <Teleport to="body">
+        <div
+          v-if="qrModalOpen"
+          class="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
+          :class="{ dark: isDark }"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wa-qr-modal-title"
+          @click.self="closeQrModal"
+        >
+          <div class="flex h-dvh w-full flex-col justify-between bg-white p-5 text-gray-900 sm:h-auto sm:max-w-md sm:rounded-2xl sm:border sm:border-gray-200 sm:p-6 dark:bg-slate-950 dark:text-slate-100 dark:sm:border-slate-800">
+            <div class="flex items-start justify-between gap-3 border-b border-gray-200 pb-4 dark:border-slate-800">
+              <div>
+                <h2 id="wa-qr-modal-title" class="text-base font-semibold text-gray-900 dark:text-white">
+                  Conectar WhatsApp
+                </h2>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-slate-400">
+                  {{ activeContact ? formatPhone(activeContact.whatsapp) : '' }}
+                  <span v-if="activeContact?.whatsapp_instance">
+                    • {{ activeContact.whatsapp_instance }}
+                  </span>
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Fechar modal"
+                @click="closeQrModal"
+              >
+                <Icon icon="lucide:x" class="h-4 w-4" />
+              </Button>
+            </div>
+
+            <div class="my-6 flex flex-col items-center justify-center text-center">
+              <div
+                v-if="qrError"
+                class="w-full rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-200"
+              >
+                {{ qrError }}
+              </div>
+
+              <div
+                v-else-if="qrStatus === 'connected'"
+                class="flex flex-col items-center gap-3 py-6 text-emerald-600 dark:text-emerald-300"
+              >
+                <Icon icon="lucide:check-circle-2" class="h-14 w-14" />
+                <p class="text-sm font-medium">WhatsApp conectado com sucesso!</p>
+              </div>
+
+              <template v-else-if="qrDataUrl">
+                <div class="rounded-2xl border border-gray-200 bg-white p-3 shadow-md dark:border-slate-700">
+                  <img
+                    :src="qrDataUrl"
+                    alt="QR Code para conectar o WhatsApp"
+                    class="h-60 w-60 object-contain"
+                  />
+                </div>
+                <p class="mt-4 text-xs text-gray-500 dark:text-slate-400">
+                  Abra o WhatsApp no celular &gt; <strong>Aparelhos conectados</strong> &gt; <strong>Conectar aparelho</strong>.
+                </p>
+              </template>
+
+              <div v-else class="flex flex-col items-center gap-3 py-10 text-gray-600 dark:text-slate-300">
+                <Icon icon="lucide:loader-2" class="h-10 w-10 animate-spin text-cyan-500" />
+                <p class="text-sm">Gerando QR Code...</p>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <Button
+                v-if="activeContact && activeLineId && qrStatus !== 'connected'"
+                type="button"
+                variant="outline"
+                class="w-full sm:w-auto"
+                :disabled="refreshingQr"
+                @click="checkQrStatusOnce(activeContact, activeLineId)"
+              >
+                <Icon
+                  icon="lucide:refresh-cw"
+                  class="h-4 w-4"
+                  :class="{ 'animate-spin': refreshingQr }"
+                />
+                Atualizar QR
+              </Button>
+              <Button
+                type="button"
+                class="w-full bg-gradient-to-r from-blue-600 to-cyan-500 text-white sm:w-auto"
+                @click="closeQrModal"
+              >
+                Fechar
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Teleport>
     </div>
   </AdminLayout>
 </template>
