@@ -46,6 +46,11 @@ const router = createRouter({
           name: 'cobranca',
           component: () => import('../views/Whatsapp/Cobrancas.vue'),
         },
+        {
+          path: 'instancias',
+          name: 'instancias',
+          component: () => import('../views/Whatsapp/Instancias.vue'),
+        },
       ],
     },
     {
