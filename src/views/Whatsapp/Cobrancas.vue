@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
 import { Button } from '@/components/ui/button'
@@ -58,6 +59,8 @@ interface ClienteCobrancaGroup {
   valorTotal: number
   parcelas: ParcelaItem[]
 }
+
+const router = useRouter()
 
 const loading = ref(false)
 const errorMessage = ref('')
@@ -147,6 +150,13 @@ const getDueBadge = (parcela: ParcelaItem) => {
   if (diff < 0) return `${Math.abs(diff)}d`
   if (diff === 0) return 'Hoje'
   return `${diff}d`
+}
+
+const goToAutomacao = (group?: ClienteCobrancaGroup) => {
+  router.push({
+    path: '/whatsapp/automacao',
+   
+  })
 }
 
 const fetchParcelas = async () => {
@@ -294,6 +304,27 @@ const cobrarAgora = (group: ClienteCobrancaGroup) => {
 <template>
   <AdminLayout>
     <div class="mx-auto w-full max-w-7xl space-y-5">
+      <!-- Cabeçalho com botão de criar automação -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold text-gray-900 dark:text-white">
+            Cobranças
+          </h1>
+          <p class="text-sm text-gray-500 dark:text-gray-400">
+            Acompanhe parcelas vencidas, do dia e dispare cobranças.
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          class="bg-gradient-to-r from-[#2563eb] via-[#06b6d4] to-[#3b82f6] text-white shadow-sm hover:opacity-95 cursor-pointer"
+          @click="goToAutomacao()"
+        >
+          <Icon icon="lucide:sparkles" class="mr-2 h-4 w-4" />
+          Criar automação
+        </Button>
+      </div>
+
       <!-- KPIs -->
       <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card size="sm" class="rounded-2xl border-gray-200/80 shadow-xs">

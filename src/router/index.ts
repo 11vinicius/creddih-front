@@ -51,6 +51,11 @@ const router = createRouter({
           name: 'instancias',
           component: () => import('../views/Whatsapp/Instancias.vue'),
         },
+        {
+          path: 'automacao',
+          name: 'automacao',
+          component: () => import('../views/Whatsapp/Automacao.vue'),
+        },
       ],
     },
     {
