@@ -1,4 +1,4 @@
-<script setup lang="ts">
+ <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import GridShape from '@/components/common/CommonGridShape.vue'
 import ThemeToggler from '@/components/full-width-pages/auth/ThemeToggler.vue'
@@ -22,9 +22,9 @@ import ThemeToggler from '@/components/full-width-pages/auth/ThemeToggler.vue'
         </div>
       </div>
 
-      <!-- <div class="fixed end-6 bottom-6 z-50 hidden sm:block">
+      <div class="fixed end-6 bottom-6 z-50 hidden sm:block">
         <ThemeToggler />
-      </div> -->
+      </div>
     </div>
   </div>
 </template>

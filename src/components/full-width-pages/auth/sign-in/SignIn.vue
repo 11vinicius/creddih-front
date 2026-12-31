@@ -3,7 +3,6 @@ import { ref } from 'vue'
 import { isAxiosError } from 'axios'
 import { useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
@@ -60,10 +59,25 @@ const onSubmit = handleSubmit(async () => {
   <div class="flex w-full flex-1 flex-col lg:w-1/2">
     <div class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
       <div class="mb-12 flex max-w-xs flex-col items-center lg:hidden">
-        <img width="236" height="50" src="/images/logo/logo.webp" alt="Logo" />
+        <!-- Tema claro -->
+        <img
+          width="236"
+          height="50"
+          src="/images/logo/logo-dark.webp"
+          alt="creddih"
+          class="block h-auto w-auto dark:hidden"
+        />
+        <!-- Tema escuro -->
+        <img
+          width="236"
+          height="50"
+          src="/images/logo/logo-white.webp"
+          alt="creddih"
+          class="hidden h-auto w-auto dark:block"
+        />
       </div>
 
-    <h1 class="mb-8 text-xl font-bold text-gray-800 dark:text-white/90">Login</h1>
+      <h1 class="mb-8 text-xl font-bold text-gray-800 dark:text-white/90">Login</h1>
       <form class="space-y-5" novalidate @submit="onSubmit">
         <Field :data-invalid="Boolean(errorOf('email'))">
           <FieldLabel class="mb-1.5 block">
