@@ -30,12 +30,12 @@ const services: WhatsAppServiceItem[] = [
     icon: 'lucide:message-circle',
     to: '/whatsapp/conversas',
   },
-  {
-    title: 'Recados',
-    description: 'Disparo direcionado para clientes quitados com instância selecionada.',
-    icon: 'lucide:message-square',
-    to: '/whatsapp/recados',
-  },
+  // {
+  //   title: 'Recados',
+  //   description: 'Disparo direcionado para clientes quitados com instância selecionada.',
+  //   icon: 'lucide:message-square',
+  //   to: '/whatsapp/recados',
+  // },
   {
     title: 'Instâncias',
     description: 'Crie, conecte e gerencie instâncias e convênios vinculados.',
