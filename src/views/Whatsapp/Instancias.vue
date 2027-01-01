@@ -68,9 +68,10 @@ const isDark = computed(() => {
 
 const contacts = ref<UserContactItem[]>([])
 const linesMap = ref<Record<string, number>>({})
+const lineStatusMap = ref<Record<number, SessionStatus>>({})
 const loading = ref(false)
 const connectingId = ref<number | null>(null)
-const deletingId = ref<number | null>(null)
+const disconnectingId = ref<number | null>(null)
 const refreshingQr = ref(false)
 const search = ref('')
 const errorMessage = ref<string | null>(null)
@@ -88,6 +89,55 @@ let pollAttempts = 0
 let isPollingRequest = false
 const MAX_POLL_ATTEMPTS = 30
 const POLL_INTERVAL_MS = 3500
+
+function normalizeStatus(status: unknown): SessionStatus {
+  const value = String(status || '').toLowerCase()
+  if (value === 'connected' || value === 'ready' || value === 'online') {
+    return 'connected'
+  }
+  if (value === 'qr' || value === 'qrcode') return 'qr'
+  if (value === 'starting' || value === 'loading' || value === 'authenticated') {
+    return 'starting'
+  }
+  return 'disconnected'
+}
+
+function getContactStatus(contact: UserContactItem): SessionStatus {
+  const lineId = getKnownLineId(contact)
+  if (lineId && lineStatusMap.value[lineId]) {
+    return lineStatusMap.value[lineId]
+  }
+  if (contact.status) {
+    return normalizeStatus(contact.status)
+  }
+  return 'disconnected'
+}
+
+function statusLabel(status: SessionStatus): string {
+  switch (status) {
+    case 'connected':
+      return 'Conectado'
+    case 'qr':
+      return 'Aguardando QR'
+    case 'starting':
+      return 'Iniciando'
+    default:
+      return 'Desconectado'
+  }
+}
+
+function statusBadgeClass(status: SessionStatus): string {
+  switch (status) {
+    case 'connected':
+      return 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30 dark:text-emerald-300'
+    case 'qr':
+      return 'bg-amber-500/15 text-amber-700 border-amber-500/30 dark:text-amber-300'
+    case 'starting':
+      return 'bg-sky-500/15 text-sky-700 border-sky-500/30 dark:text-sky-300'
+    default:
+      return 'bg-slate-500/15 text-slate-700 border-slate-500/30 dark:text-slate-300'
+  }
+}
 
 function maskPhone(value: string | null | undefined): string {
   if (!value) return ''
@@ -174,13 +224,18 @@ const filteredContacts = computed(() => {
 
 function indexLines(lines: LineSessionItem[]) {
   const map: Record<string, number> = {}
+  const statusMap: Record<number, SessionStatus> = {}
   for (const line of lines) {
     if (line.session_key) map[`key:${line.session_key}`] = line.id
     for (const digits of normalizePhoneDigits(line.phone_e164)) {
       map[`phone:${digits}`] = line.id
     }
+    if (line.id) {
+      statusMap[line.id] = normalizeStatus(line.status)
+    }
   }
   linesMap.value = map
+  lineStatusMap.value = statusMap
 }
 
 async function fetchContacts() {
@@ -235,15 +290,25 @@ function applyLinePayload(contact: UserContactItem, rawData: LineActionResponse)
     if (lineObj?.id) linesMap.value[`key:${instanceKey}`] = lineObj.id
   }
 
-  const nextStatus = (lineObj?.status ?? rawData?.status ?? rawData?.data?.status ?? 'starting') as SessionStatus
+  const nextStatus = normalizeStatus(
+    lineObj?.status ?? rawData?.status ?? rawData?.data?.status ?? 'starting',
+  )
   qrStatus.value = nextStatus
   contact.status = nextStatus
+  if (contact.line_id) {
+    lineStatusMap.value = {
+      ...lineStatusMap.value,
+      [contact.line_id]: nextStatus,
+    }
+  }
 
   const qrRaw = rawData?.qr_data_url ?? rawData?.data?.qr_data_url ?? rawData?.qr ?? rawData?.data?.qr ?? lineObj?.qr_data_url ?? null
   const normalizedQr = normalizeQrImage(qrRaw)
   if (normalizedQr && nextStatus !== 'connected') {
     qrDataUrl.value = normalizedQr
     qrError.value = null
+  } else if (nextStatus === 'disconnected' || nextStatus === 'connected') {
+    qrDataUrl.value = null
   }
 
   const payloadError = rawData?.error ?? rawData?.data?.error
@@ -320,7 +385,7 @@ async function checkQrStatusOnce(contact: UserContactItem, lineId: number, silen
 }
 
 async function connectContact(contact: UserContactItem) {
-  if (connectingId.value !== null || deletingId.value !== null) return
+  if (connectingId.value !== null || disconnectingId.value !== null) return
 
   stopPolling()
   connectingId.value = contact.id
@@ -356,25 +421,40 @@ async function connectContact(contact: UserContactItem) {
   }
 }
 
-async function deleteContact(id: number) {
-  if (deletingId.value !== null || connectingId.value !== null) return
-  deletingId.value = id
+async function disconnectContact(contact: UserContactItem) {
+  if (disconnectingId.value !== null || connectingId.value !== null) return
+
+  disconnectingId.value = contact.id
   errorMessage.value = null
   feedbackMessage.value = null
 
   try {
-    await api.delete(`/user-contacts/${id}`)
-    contacts.value = contacts.value.filter((item) => item.id !== id)
-    if (activeContact.value?.id === id) {
+    const lineId = await resolveOrCreateLineId(contact)
+    const { data } = await api.post<LineActionResponse>(`/lines/${lineId}/logout`)
+
+    applyLinePayload(contact, {
+      ...data,
+      status: 'disconnected',
+      qr_data_url: null,
+      qr: null,
+    })
+    contact.status = 'disconnected'
+
+    if (activeContact.value?.id === contact.id) {
+      qrDataUrl.value = null
+      qrStatus.value = 'disconnected'
+      qrError.value = null
       closeQrModal()
-      activeContact.value = null
-      activeLineId.value = null
     }
-    feedbackMessage.value = 'Contato excluído com sucesso.'
+
+    feedbackMessage.value = `Sessão desconectada para ${formatPhone(contact.whatsapp)}.`
   } catch (err: any) {
-    errorMessage.value = err?.response?.data?.message || 'Erro ao excluir contato.'
+    errorMessage.value =
+      err?.response?.data?.error ||
+      err?.response?.data?.message ||
+      'Erro ao desconectar a sessão do WhatsApp.'
   } finally {
-    deletingId.value = null
+    disconnectingId.value = null
   }
 }
 
@@ -442,6 +522,7 @@ onBeforeUnmount(() => {
                   <TableCell :is-header="true" class="px-4 py-3 font-medium">ID</TableCell>
                   <TableCell :is-header="true" class="px-4 py-3 font-medium">WhatsApp</TableCell>
                   <TableCell :is-header="true" class="px-4 py-3 font-medium">Instância</TableCell>
+                  <TableCell :is-header="true" class="px-4 py-3 font-medium">Status</TableCell>
                   <TableCell :is-header="true" class="px-4 py-3 font-medium">Usuário</TableCell>
                   <TableCell :is-header="true" class="px-4 py-3 text-right font-medium">Ações</TableCell>
                 </TableRow>
@@ -452,16 +533,38 @@ onBeforeUnmount(() => {
                   <TableCell class="px-4 py-3 font-mono text-xs text-gray-500 dark:text-gray-400">#{{ contact.id }}</TableCell>
                   <TableCell class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">{{ formatPhone(contact.whatsapp) }}</TableCell>
                   <TableCell class="px-4 py-3 text-gray-600 dark:text-gray-300">{{ contact.whatsapp_instance || '—' }}</TableCell>
+                  <TableCell class="px-4 py-3">
+                    <span
+                      class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium"
+                      :class="statusBadgeClass(getContactStatus(contact))"
+                    >
+                      {{ statusLabel(getContactStatus(contact)) }}
+                    </span>
+                  </TableCell>
                   <TableCell class="px-4 py-3 font-mono text-xs text-gray-500 dark:text-gray-400">#{{ contact.user_id }}</TableCell>
                   <TableCell class="px-4 py-3 text-right">
                     <div class="inline-flex items-center justify-end gap-2">
-                      <Button type="button" variant="default" size="sm" :disabled="connectingId === contact.id || deletingId === contact.id" @click="connectContact(contact)">
+                      <Button
+                        v-if="getContactStatus(contact) !== 'connected'"
+                        type="button"
+                        variant="default"
+                        size="sm"
+                        :disabled="connectingId === contact.id || disconnectingId === contact.id"
+                        @click="connectContact(contact)"
+                      >
                         <Icon :icon="connectingId === contact.id ? 'lucide:loader-2' : 'lucide:qr-code'" class="h-4 w-4" :class="{ 'animate-spin': connectingId === contact.id }" />
                         {{ connectingId === contact.id ? 'Conectando...' : 'Conectar' }}
                       </Button>
-                      <Button type="button" variant="destructive" size="sm" :disabled="deletingId === contact.id || connectingId === contact.id" @click="deleteContact(contact.id)">
-                        <Icon :icon="deletingId === contact.id ? 'lucide:loader-2' : 'lucide:trash-2'" class="h-4 w-4" :class="{ 'animate-spin': deletingId === contact.id }" />
-                        {{ deletingId === contact.id ? 'Excluindo...' : 'Excluir' }}
+                      <Button
+                        v-if="getContactStatus(contact) === 'connected'"
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        :disabled="disconnectingId === contact.id || connectingId === contact.id"
+                        @click="disconnectContact(contact)"
+                      >
+                        <Icon :icon="disconnectingId === contact.id ? 'lucide:loader-2' : 'lucide:log-out'" class="h-4 w-4" :class="{ 'animate-spin': disconnectingId === contact.id }" />
+                        {{ disconnectingId === contact.id ? 'Desconectando...' : 'Desconectar' }}
                       </Button>
                     </div>
                   </TableCell>
