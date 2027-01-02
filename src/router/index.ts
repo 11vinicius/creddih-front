@@ -11,10 +11,6 @@ const router = createRouter({
   },
   routes: [
     {
-      path: '/',
-      redirect: '/sobre',
-    },
-    {
       path: '/dashboard',
       name: 'Dashboard',
       component: () => import('../views/Dashboard/Dashboard.vue'),
@@ -124,9 +120,10 @@ const router = createRouter({
       component: () => import('../views/Auth/Signin.vue'),
     },
     {
-      path: '/sobre',
+      path: '/',
       name: 'Sobre',
       component: () => import('../views/InstitutionalView.vue'),
+      meta: { public: true },
     },
   ],
 })
@@ -141,7 +138,7 @@ function hasToken(): boolean {
 router.beforeEach((to, from, next) => {
   document.title = to.meta.title ? `${to.meta.title} | Creddih` : 'Creddih'
 
-  if (to.meta.public || to.path.startsWith('/cadastro/')) {
+  if (to.meta.public || to.name === '/' || to.path.startsWith('/cadastro/')) {
     return next()
   }
 
