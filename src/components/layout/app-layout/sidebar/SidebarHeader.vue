@@ -15,7 +15,7 @@ defineProps<AppSidebarHeaderProps>()
       <template v-if="showContent">
         <img
           class="dark:hidden"
-          src="/images/logo/logo.webp"
+          src="/images/logo/logo-dark.webp"
           alt="Logo"
           width="150"
           height="40"
